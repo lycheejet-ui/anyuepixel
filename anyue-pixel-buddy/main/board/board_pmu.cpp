@@ -90,9 +90,10 @@ esp_err_t board_pmu_init(void)
     s_pmu.enableTemperatureMeasure();
     s_pmu.disableTSPinMeasure();
 
-    // 保留物理长按关机能力（SYSTEM_POWER_OFF）
+    // 保留物理长按关机能力（SYSTEM_POWER_OFF），设 6s 硬件兜底超时以便先播完软件关机隐去动画
     s_pmu.enableLongPressShutdown();
     s_pmu.setLongPressPowerOFF();
+    s_pmu.setPowerKeyPressOffTime(XPOWERS_POWEROFF_6S);
 
     // 配置电源按键与充放电相关 IRQ 状态位（供软件轮询）
     s_pmu.disableIRQ(XPOWERS_AXP2101_ALL_IRQ);
@@ -173,4 +174,20 @@ board_pmu_key_event_t board_pmu_poll_key_event(void)
 
     xSemaphoreGive(s_pmu_mutex);
     return evt;
+}
+
+esp_err_t board_pmu_shutdown(void)
+{
+    if (!s_pmu_ready || s_pmu_mutex == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    if (xSemaphoreTake(s_pmu_mutex, pdMS_TO_TICKS(200)) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+
+    ESP_LOGI(TAG, "发送 AXP2101 系统关机指令");
+    s_pmu.shutdown();
+    xSemaphoreGive(s_pmu_mutex);
+    return ESP_OK;
 }

@@ -10,6 +10,7 @@
 #include "board_keys.h"
 #include "board_pmu.h"
 #include "settings_store.h"
+#include "ui_splash.h"
 
 static const char *TAG = "power_manager";
 
@@ -18,8 +19,10 @@ static const char *TAG = "power_manager";
 #define RUNTIME_MIN_ELAPSED_US      (10LL * 60LL * 1000000LL) /* 至少观察 10 分钟 */
 #define RUNTIME_MIN_SOC_DROP        2
 #define RUNTIME_MAX_MINUTES         (48U * 60U)
+#define SHUTDOWN_ANIM_WAIT_MS       2800U
 
 static SemaphoreHandle_t s_pwr_mutex = NULL;
+static SemaphoreHandle_t s_shutdown_done_sem = NULL;
 static bool s_started = false;
 static power_state_t s_state = POWER_STATE_ACTIVE;
 static board_pmu_status_t s_pmu_status = { .soc_percent = -1 };
@@ -31,8 +34,10 @@ static app_settings_t s_settings = {
 };
 static int64_t s_last_activity_us = 0;
 static bool s_timeout_inhibited = false;
+static bool s_shutting_down = false;
 static volatile bool s_toggle_requested = false;
 static volatile bool s_force_off_requested = false;
+static volatile bool s_shutdown_requested = false;
 
 /* 剩余续航平滑估算器状态 */
 typedef struct {
@@ -164,18 +169,83 @@ static void transition_to_active(void)
     board_audio_set_mute(restore_muted);
 }
 
+static void on_shutdown_anim_done(void *arg)
+{
+    (void)arg;
+    if (s_shutdown_done_sem != NULL) {
+        xSemaphoreGive(s_shutdown_done_sem);
+    }
+}
+
+static void perform_graceful_shutdown(void)
+{
+    if (s_shutting_down) {
+        return;
+    }
+    s_shutting_down = true;
+    s_shutdown_requested = false;
+    s_toggle_requested = false;
+    s_force_off_requested = false;
+
+    ESP_LOGI(TAG, "开始执行关机流程：播放 Logo 渐隐画面并断电");
+    power_manager_set_timeout_inhibited(true);
+    board_audio_set_mute(true);
+
+    // 若当前处于息屏状态，先唤醒显示以便用户看到关机隐去动画
+    xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+    power_state_t cur_state = s_state;
+    xSemaphoreGive(s_pwr_mutex);
+    if (cur_state == POWER_STATE_DISPLAY_OFF) {
+        transition_to_active();
+    }
+
+    if (s_shutdown_done_sem != NULL) {
+        (void)xSemaphoreTake(s_shutdown_done_sem, 0);
+    }
+
+    if (board_display_lock(500)) {
+        ui_splash_play_shutdown(on_shutdown_anim_done, NULL);
+        board_display_unlock();
+
+        if (s_shutdown_done_sem != NULL) {
+            if (xSemaphoreTake(s_shutdown_done_sem, pdMS_TO_TICKS(SHUTDOWN_ANIM_WAIT_MS)) != pdTRUE) {
+                ESP_LOGW(TAG, "等待关机动画完成超时，继续执行断电");
+            }
+        }
+    } else {
+        ESP_LOGW(TAG, "获取 LVGL 锁失败，跳过关机动画直接断电");
+    }
+
+    board_display_set_brightness(0);
+    esp_err_t ret = board_pmu_shutdown();
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "PMU 关机指令返回: %s，回退至显示关闭", esp_err_to_name(ret));
+        board_display_enter_off();
+    }
+}
+
 static void power_manager_task(void *arg)
 {
     (void)arg;
     uint32_t poll_tick = 0;
 
     while (1) {
+        if (s_shutting_down) {
+            vTaskDelay(pdMS_TO_TICKS(PWR_TASK_PERIOD_MS));
+            continue;
+        }
+
         // 1. 轮询 AXP2101 PWRON 按键事件与 GPIO18 备用物理键
         board_pmu_key_event_t pmu_key = board_pmu_poll_key_event();
         bool gpio18_pressed = board_keys_poll_user_press();
 
-        if (pmu_key == BOARD_PMU_KEY_LONG_PRESS) {
-            ESP_LOGW(TAG, "检测到 AXP2101 PWRON 长按事件（按 PMU 硬件关机流程处理）");
+        if (pmu_key == BOARD_PMU_KEY_LONG_PRESS || s_shutdown_requested) {
+            ESP_LOGW(TAG, "触发系统关机 (PWR长按=%d, 软件请求=%d)",
+                     pmu_key == BOARD_PMU_KEY_LONG_PRESS ? 1 : 0,
+                     s_shutdown_requested ? 1 : 0);
+            perform_graceful_shutdown();
+            vTaskDelay(pdMS_TO_TICKS(PWR_TASK_PERIOD_MS));
+            continue;
         }
 
         if (pmu_key == BOARD_PMU_KEY_SHORT_PRESS || gpio18_pressed || s_toggle_requested) {
@@ -240,6 +310,12 @@ esp_err_t power_manager_init(void)
     if (s_pwr_mutex == NULL) {
         s_pwr_mutex = xSemaphoreCreateMutex();
         if (s_pwr_mutex == NULL) {
+            return ESP_ERR_NO_MEM;
+        }
+    }
+    if (s_shutdown_done_sem == NULL) {
+        s_shutdown_done_sem = xSemaphoreCreateBinary();
+        if (s_shutdown_done_sem == NULL) {
             return ESP_ERR_NO_MEM;
         }
     }
@@ -322,6 +398,11 @@ void power_manager_toggle_display(void)
 void power_manager_enter_display_off(void)
 {
     s_force_off_requested = true;
+}
+
+void power_manager_request_shutdown(void)
+{
+    s_shutdown_requested = true;
 }
 
 esp_err_t power_manager_set_brightness(uint8_t brightness, bool persist)

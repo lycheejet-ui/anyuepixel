@@ -60,6 +60,13 @@ esp_err_t board_pmu_read_status(board_pmu_status_t *out);
  */
 board_pmu_key_event_t board_pmu_poll_key_event(void);
 
+/**
+ * @brief 通过 AXP2101 执行系统软件关机（关闭除 VRTC 外的全部电源通道）
+ *
+ * @return esp_err_t ESP_OK 表示已发送关机指令
+ */
+esp_err_t board_pmu_shutdown(void);
+
 #ifdef __cplusplus
 }
 #endif
