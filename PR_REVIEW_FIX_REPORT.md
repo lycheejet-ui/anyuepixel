@@ -4,7 +4,8 @@
 - **head 分支**：`liuhao320:feat/boot-shutdown-logo-splash`
 - **基线**：`main` @ `9ba16b7`（已合入本 PR 分支，保留原作者提交）
 - **工具链**：ESP-IDF v6.0.2 / Waveshare BSP 2.0.1 / LVGL 9.6.0 / esp_lvgl_adapter 0.6.4
-- **本次提交**：见 PR 最新 commit（`fix: implement Anyue logo transitions and harden shutdown rollback`）
+- **本次提交**：`c72349b` — `fix: implement Anyue logo transitions and harden shutdown rollback`
+- **同步提交**：`b6afac8` — `chore: 同步 main 分支（角色改名与品牌素材包）至 PR 分支`
 
 > 重要：本报告中的**实机验证项全部标记为 NOT TESTED**。本次仅完成代码实现、编译验证与静态/离线校验，未烧录、未在真实硬件上运行。不得将任何离线校验描述为硬件测试。
 
@@ -228,4 +229,11 @@ W (xxxx) power_manager: 关机回滚完成，系统恢复正常运行（静音=0
 
 - 本次修改作为**独立提交**追加在原作者的提交之后，未 amend、未 rebase、未 force push，原作者提交历史完整保留。
 - `main` 的两个新提交通过 merge commit 合入 PR 分支，未改写历史。
+
+| 提交 | 说明 |
+|---|---|
+| `0f5d1ee` | 原作者：`feat: 添加悦先行 Logo 开机浮现与关机渐隐画面`（未改动） |
+| `b6afac8` | 同步 `main`（角色改名 + 品牌素材包）至 PR 分支 |
+| `c72349b` | 本次修复与动画重做 |
+
 - PR 地址：<https://github.com/lycheejet-ui/anyuepixel/pull/1>
