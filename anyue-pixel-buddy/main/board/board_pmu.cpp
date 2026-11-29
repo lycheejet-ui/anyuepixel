@@ -182,6 +182,13 @@ esp_err_t board_pmu_shutdown(void)
         return ESP_ERR_INVALID_STATE;
     }
 
+#ifdef ANYUE_FAULT_INJECT_SHUTDOWN_FAIL
+    // 仅用于验证关机失败回滚的故障注入，默认不参与编译。
+    // 通过 -DANYUE_FAULT_INJECT_SHUTDOWN_FAIL=1 构建，禁止用于发布固件。
+    ESP_LOGW(TAG, "故障注入：模拟 PMU 关机失败");
+    return ESP_ERR_TIMEOUT;
+#endif
+
     if (xSemaphoreTake(s_pmu_mutex, pdMS_TO_TICKS(200)) != pdTRUE) {
         return ESP_ERR_TIMEOUT;
     }

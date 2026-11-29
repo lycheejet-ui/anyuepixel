@@ -9,7 +9,7 @@ idf_component_register(
         "board/board_rtc.c"
         "services/power_manager.c"
         "services/settings_store.c"
-        "ui/assets/img_company_logo.c"
+        "ui/assets/img_brand_logo.c"
         "ui/ui_hw_baseline.c"
         "ui/ui_settings.c"
         "ui/ui_splash.c"
@@ -28,3 +28,10 @@ target_compile_options(
     PRIVATE
         -Wno-attributes
 )
+
+# 关机失败回滚的故障注入开关（默认关闭，仅用于验证，禁止进入发布固件）
+# 启用方式：idf.py -DANYUE_FAULT_INJECT_SHUTDOWN_FAIL=1 build
+if(ANYUE_FAULT_INJECT_SHUTDOWN_FAIL)
+    message(WARNING "已启用 ANYUE_FAULT_INJECT_SHUTDOWN_FAIL：该固件会模拟关机失败，禁止用于发布")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE ANYUE_FAULT_INJECT_SHUTDOWN_FAIL=1)
+endif()

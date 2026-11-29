@@ -19,7 +19,10 @@ static const char *TAG = "power_manager";
 #define RUNTIME_MIN_ELAPSED_US      (10LL * 60LL * 1000000LL) /* 至少观察 10 分钟 */
 #define RUNTIME_MIN_SOC_DROP        2
 #define RUNTIME_MAX_MINUTES         (48U * 60U)
-#define SHUTDOWN_ANIM_WAIT_MS       2800U
+#define SHUTDOWN_ANIM_WAIT_MS       4200U  /* 关机动画 3.6 s + 余量 */
+#define SHUTDOWN_LOCK_TIMEOUT_MS    500U
+#define SHUTDOWN_ROLLBACK_LOCK_MS   2000U
+#define SHUTDOWN_VERIFY_MS          3000U  /* 下发断电后仍存活则认为未生效 */
 
 static SemaphoreHandle_t s_pwr_mutex = NULL;
 static SemaphoreHandle_t s_shutdown_done_sem = NULL;
@@ -38,6 +41,20 @@ static bool s_shutting_down = false;
 static volatile bool s_toggle_requested = false;
 static volatile bool s_force_off_requested = false;
 static volatile bool s_shutdown_requested = false;
+
+/**
+ * 关机流程的“关机前状态快照”。
+ *
+ * 关机失败时必须按快照精确还原，而不是无条件取消静音或清除超时抑制，
+ * 否则会覆盖用户原本的设置。
+ */
+typedef struct {
+    bool muted;
+    bool timeout_inhibited;
+    power_state_t state;
+} shutdown_ctx_t;
+
+static shutdown_ctx_t s_shutdown_ctx = { .state = POWER_STATE_ACTIVE };
 
 /* 剩余续航平滑估算器状态 */
 typedef struct {
@@ -177,25 +194,83 @@ static void on_shutdown_anim_done(void *arg)
     }
 }
 
+/**
+ * @brief 关机失败后的完整回滚
+ *
+ * 依次完成：清理 splash 遮罩 → 还原音频静音 → 还原超时抑制并重新开始息屏计时
+ * → 复位关机标志 → 恢复显示亮度。执行完毕后电源管理任务恢复正常轮询，
+ * 用户可以再次发起关机。
+ *
+ * @param anim_played 是否已经播放过关机动画（决定是否需要清理 splash 对象）
+ */
+static void shutdown_rollback(bool anim_played)
+{
+    ESP_LOGE(TAG, "开始回滚关机流程（动画已播放=%d）", anim_played ? 1 : 0);
+
+    if (anim_played) {
+        // 删除黑色遮罩与舞台对象，否则界面会停留在黑屏
+        if (board_display_lock(SHUTDOWN_ROLLBACK_LOCK_MS)) {
+            ui_splash_abort();
+            board_display_unlock();
+        } else {
+            ESP_LOGE(TAG, "回滚时获取 LVGL 锁失败，改为直接关闭显示避免黑屏残留");
+            board_display_enter_off();
+        }
+    }
+
+    // 按快照还原静音状态，而不是无条件取消静音
+    if (board_audio_is_ready()) {
+        board_audio_set_mute(s_shutdown_ctx.muted);
+    }
+
+    if (s_pwr_mutex != NULL) {
+        xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+        s_timeout_inhibited = s_shutdown_ctx.timeout_inhibited;
+        s_last_activity_us = esp_timer_get_time();   // 重新开始息屏计时
+        s_state = POWER_STATE_ACTIVE;
+        s_shutting_down = false;
+        s_shutdown_requested = false;
+        s_toggle_requested = false;
+        s_force_off_requested = false;
+        xSemaphoreGive(s_pwr_mutex);
+    } else {
+        s_shutting_down = false;
+    }
+
+    // 确保显示与触摸可用（亮度恢复为当前设置）
+    board_display_set_brightness((int)s_settings.brightness);
+
+    ESP_LOGW(TAG, "关机回滚完成，系统恢复正常运行（静音=%d，超时抑制=%d）",
+             s_shutdown_ctx.muted ? 1 : 0, s_shutdown_ctx.timeout_inhibited ? 1 : 0);
+}
+
 static void perform_graceful_shutdown(void)
 {
     if (s_shutting_down) {
         return;
     }
+
+    // 1. 记录关机前状态，供失败回滚精确还原
+    xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+    s_shutdown_ctx.muted = s_settings.muted;
+    s_shutdown_ctx.timeout_inhibited = s_timeout_inhibited;
+    s_shutdown_ctx.state = s_state;
     s_shutting_down = true;
     s_shutdown_requested = false;
     s_toggle_requested = false;
     s_force_off_requested = false;
-
-    ESP_LOGI(TAG, "开始执行关机流程：播放 Logo 渐隐画面并断电");
-    power_manager_set_timeout_inhibited(true);
-    board_audio_set_mute(true);
-
-    // 若当前处于息屏状态，先唤醒显示以便用户看到关机隐去动画
-    xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
-    power_state_t cur_state = s_state;
     xSemaphoreGive(s_pwr_mutex);
-    if (cur_state == POWER_STATE_DISPLAY_OFF) {
+
+    ESP_LOGI(TAG, "开始关机流程：播放品牌渐隐画面并断电");
+
+    // 2. 准备阶段：抑制息屏、静音音频
+    power_manager_set_timeout_inhibited(true);
+    if (board_audio_is_ready()) {
+        board_audio_set_mute(true);
+    }
+
+    // 3. 若当前处于息屏状态，先唤醒显示以便用户看到关机动画
+    if (s_shutdown_ctx.state == POWER_STATE_DISPLAY_OFF) {
         transition_to_active();
     }
 
@@ -203,9 +278,12 @@ static void perform_graceful_shutdown(void)
         (void)xSemaphoreTake(s_shutdown_done_sem, 0);
     }
 
-    if (board_display_lock(500)) {
+    // 4. 播放关机动画，动画完成后由信号量通知，不阻塞 LVGL 任务
+    bool anim_played = false;
+    if (board_display_lock(SHUTDOWN_LOCK_TIMEOUT_MS)) {
         ui_splash_play_shutdown(on_shutdown_anim_done, NULL);
         board_display_unlock();
+        anim_played = true;
 
         if (s_shutdown_done_sem != NULL) {
             if (xSemaphoreTake(s_shutdown_done_sem, pdMS_TO_TICKS(SHUTDOWN_ANIM_WAIT_MS)) != pdTRUE) {
@@ -216,12 +294,29 @@ static void perform_graceful_shutdown(void)
         ESP_LOGW(TAG, "获取 LVGL 锁失败，跳过关机动画直接断电");
     }
 
+    // 5. 尝试 PMU 断电
     board_display_set_brightness(0);
     esp_err_t ret = board_pmu_shutdown();
+
     if (ret != ESP_OK) {
-        ESP_LOGW(TAG, "PMU 关机指令返回: %s，回退至显示关闭", esp_err_to_name(ret));
-        board_display_enter_off();
+        ESP_LOGE(TAG, "PMU 关机指令失败: %s", esp_err_to_name(ret));
+        shutdown_rollback(anim_played);
+        return;
     }
+
+    // 6. 成功：释放舞台对象，仅保留纯黑底板，避免断电前主界面闪出
+    if (anim_played && board_display_lock(SHUTDOWN_LOCK_TIMEOUT_MS)) {
+        ui_splash_shutdown_settle();
+        board_display_unlock();
+    }
+    ESP_LOGI(TAG, "PMU 关机指令已下发");
+
+    // 7. 正常情况下电源会立即切断，以下代码不会被执行。
+    //    若仍能运行到此处，说明 PMU 未能真正断电（例如 VBUS 供电时拒绝关机），
+    //    必须回滚，避免停留在黑屏且按键无响应的状态。
+    vTaskDelay(pdMS_TO_TICKS(SHUTDOWN_VERIFY_MS));
+    ESP_LOGE(TAG, "PMU 关机指令未生效（可能由 VBUS 供电），执行回滚");
+    shutdown_rollback(anim_played);
 }
 
 static void power_manager_task(void *arg)
