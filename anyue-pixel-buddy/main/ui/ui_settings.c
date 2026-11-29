@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "esp_log.h"
 #include "power_manager.h"
+#include "ui_hw_baseline.h"
 #include "ui_wifi.h"
 #include "wifi_manager.h"
 
@@ -131,6 +132,13 @@ static void on_wifi_config_clicked(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
         ESP_LOGI(TAG, "打开 Wi-Fi 配置面板");
         ui_wifi_open();
+    }
+}
+
+static void on_diagnostics_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+        ui_hw_baseline_show_diagnostics();
     }
 }
 
@@ -330,6 +338,28 @@ void ui_settings_init(lv_obj_t *parent)
     lv_obj_set_style_text_font(wifi_btn_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
     lv_obj_set_style_text_color(wifi_btn_lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
     lv_obj_center(wifi_btn_lbl);
+
+    // 7. 硬件诊断入口（原硬件基线读数迁至独立面板）
+    lv_obj_t *diag_card = create_section_card(list, 72);
+    lv_obj_t *diag_lbl = lv_label_create(diag_card);
+    lv_label_set_text(diag_lbl, LV_SYMBOL_SETTINGS " Hardware Diagnostics");
+    lv_obj_set_style_text_font(diag_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_style_text_color(diag_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
+    lv_obj_align(diag_lbl, LV_ALIGN_LEFT_MID, 0, 0);
+
+    lv_obj_t *diag_btn = lv_button_create(diag_card);
+    lv_obj_set_size(diag_btn, 120, 40);
+    lv_obj_align(diag_btn, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_set_style_bg_color(diag_btn, lv_color_hex(0x1E3A5F), LV_PART_MAIN);
+    lv_obj_set_style_radius(diag_btn, 10, LV_PART_MAIN);
+    lv_obj_set_style_shadow_width(diag_btn, 0, LV_PART_MAIN);
+    lv_obj_add_event_cb(diag_btn, on_diagnostics_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *diag_btn_lbl = lv_label_create(diag_btn);
+    lv_label_set_text(diag_btn_lbl, "Open");
+    lv_obj_set_style_text_font(diag_btn_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_style_text_color(diag_btn_lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+    lv_obj_center(diag_btn_lbl);
 
     ui_wifi_init(parent);
 }

@@ -8,12 +8,15 @@ idf_component_register(
         "board/board_pmu.cpp"
         "board/board_rtc.c"
         "services/api_client.c"
+        "services/pet_state.c"
         "services/power_manager.c"
         "services/settings_store.c"
         "services/time_sync.c"
         "services/wifi_manager.c"
         "ui/assets/img_brand_logo.c"
+        "ui/assets/pet_anim_data.c"
         "ui/ui_hw_baseline.c"
+        "ui/ui_pet.c"
         "ui/ui_settings.c"
         "ui/ui_splash.c"
         "ui/ui_wifi.c"
@@ -23,6 +26,8 @@ idf_component_register(
         "services"
         "ui"
         "ui/assets"
+    EMBED_FILES
+        "ui/assets/xiaoyue_sheet.bin"
 )
 
 # 复用 02_lvgl_demo_v9 的做法：规避 LVGL IRAM 属性宏在 GCC 15 下的 section 冲突告警

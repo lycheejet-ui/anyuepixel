@@ -11,6 +11,7 @@
 #include "board_keys.h"
 #include "board_pmu.h"
 #include "board_rtc.h"
+#include "pet_state.h"
 #include "power_manager.h"
 #include "settings_store.h"
 #include "time_sync.h"
@@ -52,7 +53,12 @@ void app_main(void)
     // 4. 启动共享电源管理与息屏/按键轮询服务
     ESP_ERROR_CHECK(power_manager_init());
 
-    // 5. 网络基础：Wi-Fi 连接管理、SNTP 校时、后端 API 客户端
+    // 5. 数字宠物状态（NVS 持久化，离线优先）
+    if (pet_state_init() != ESP_OK) {
+        ESP_LOGW(TAG, "宠物状态初始化失败，本次互动数据不会保存");
+    }
+
+    // 6. 网络基础：Wi-Fi 连接管理、SNTP 校时、后端 API 客户端
     //    三者均为非阻塞初始化，失败不阻断本地功能（宠物与本地记录离线优先）
     if (wifi_manager_init() != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi 服务初始化失败，设备将以离线模式运行");
@@ -70,7 +76,7 @@ void app_main(void)
         ESP_LOGW(TAG, "后端地址无效，天气/行情/语音功能将不可用");
     }
 
-    // 6. 在 LVGL 互斥锁保护下构建硬件基线界面与开机品牌动画
+    // 7. 在 LVGL 互斥锁保护下构建主界面与开机品牌动画
     if (board_display_lock(-1)) {
         ui_hw_baseline_create();
         ui_splash_play_boot();
