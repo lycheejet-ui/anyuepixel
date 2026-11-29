@@ -2,7 +2,7 @@
 
 广州安粤信息科技有限公司品牌桌面伴侣设备固件（ESP32-S3）。
 
-产品定位为**品牌化的实用型桌搭终端**，V1 聚焦四个应用：像素数字宠物「安小巡」、时钟与天气、股票行情、语音助手「小跃」。不是游戏掌机。
+产品定位为**品牌化的实用型桌搭终端**，V1 聚焦四个应用：像素数字宠物、时钟与天气、股票行情、语音助手。四个应用共享同一个角色 **小悦（Xiaoyue）**——她既是桌面上的像素机器人，也是语音助手的人设。不是游戏掌机。
 
 ---
 
@@ -12,7 +12,8 @@
 |---|---|---|
 | 第一阶段 | 官方 LVGL 9 基线示例验证（显示、触摸链路打通） | 已完成 |
 | 第二阶段 | BSP 硬件基线与电源管理：显示/触摸、PMU、RTC、IMU、按键、音频、设置面板 | 已完成 |
-| 第三阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 待开发 |
+| 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 素材就绪，待接入 |
+| 第四阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 待开发 |
 
 第二阶段已实现：共享 I²C1 总线上的 AXP2101 电源管理、PCF85063 RTC、QMI8658 IMU，ES8311/ES7210 音频通路，GPIO18 按键，以及 NVS 持久化的亮度/音量设置与息屏策略。
 
@@ -30,13 +31,41 @@
 
 完整引脚映射与硬件约束见 [`AGENTS.md`](AGENTS.md)。
 
+## 品牌素材
+
+### `xiaoyue_pack/` — 小悦像素形象
+
+48×48 逻辑像素，设备上按整数 10× 放大到 480×480。
+
+- `frames_native_48/`、`frames_x10_480/` 原始帧与预放大帧
+- `spritesheet_native_48.png` + `spritesheet.json` 精灵表与动画时序
+- `gif/`、`scenes/` 动画预览与场景背景
+- `xiaoyue_generate.py` 生成脚本
+
+内置动画：`idle` / `blink` / `walk` / `scan` / `found` / `route` / `done`。
+
+### `logo_anim_pack/` — 「悦先行」开关机动画
+
+480×480 @ 25 fps，白底（light）与深色（dark）两版。
+
+- 开机 `boot_*`：4.0 s / 100 帧
+- 关机 `shutdown_*`：3.6 s / 90 帧
+- 逐帧 PNG 序列、MP4/GIF 预览、静态定格图、透明分层 logo
+- `logo_anim.py` 生成脚本
+
+两个动画均以纯黑起始、纯黑收尾，与屏幕点亮/熄灭衔接。
+
+> **接入注意**：480×480 RGB565 单帧约 450 KB，100 帧开机动画原始存储需约 45 MB，远超 16 MB Flash。必须在「LVGL 程序化重建（推荐，几乎不占存储）」「构建期 JPEG/RLE 帧序列（需实测预算）」「降低帧数」三者中择一并实测。详见 [`AGENTS.md`](AGENTS.md) 第 6 节。
+
 ## 仓库结构
 
 ```
 anyuepixel/
-├── AGENTS.md                  # 工程规则：产品范围、引脚映射、架构与安全约束
+├── AGENTS.md                  # 工程规则：产品范围、引脚映射、架构、素材与安全约束
 ├── PRODUCT_SPEC.md            # V1 产品规格
 ├── REUSE_AUDIT.md             # 官方仓库源码资产复用与许可证审计
+├── xiaoyue_pack/              # ★ 小悦像素形象与动画素材
+├── logo_anim_pack/            # ★ 「悦先行」开关机动画素材
 ├── anyue-pixel-buddy/         # ★ 产品固件工程（ESP-IDF 项目根）
 │   ├── main/
 │   │   ├── app_main.c         # 启动流程编排
@@ -108,9 +137,11 @@ cd ESP32-S3-Touch-AMOLED-2.16 && git checkout e8e5d13
 
 ## 文档索引
 
-- [`AGENTS.md`](AGENTS.md) — 工程规则与引脚约束（实现前必读）
+- [`AGENTS.md`](AGENTS.md) — 工程规则、引脚约束与素材规范（实现前必读）
 - [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md) — V1 产品规格
 - [`REUSE_AUDIT.md`](REUSE_AUDIT.md) — 源码资产复用与许可证审计
+- [`xiaoyue_pack/README.md`](xiaoyue_pack/README.md) — 小悦形象包说明
+- [`logo_anim_pack/README.md`](logo_anim_pack/README.md) — 开关机动画包说明
 
 ---
 
