@@ -1,0 +1,23 @@
+menu "ANYUE Pixel Buddy"
+
+    config ANYUE_API_BASE_URL
+        string "Backend API base URL"
+        default ""
+        help
+            自建 HTTPS 网关地址，例如 https://api.example.com。
+            必须以 https:// 开头；留空表示后端未配置，天气/行情/语音功能保持禁用。
+            此处只填地址，不得写入任何 API 密钥或令牌。
+
+    config ANYUE_NTP_SERVER
+        string "SNTP server"
+        default "pool.ntp.org"
+        help
+            开机后用于校时的 NTP 服务器。
+
+    config ANYUE_DEFAULT_CITY_ID
+        string "Default weather city id"
+        default "guangzhou"
+        help
+            天气接口使用的默认城市标识，需与后端 /v1/weather 的 city_id 一致。
+
+endmenu

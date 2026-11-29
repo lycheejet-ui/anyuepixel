@@ -11,6 +11,7 @@
 #include "board_rtc.h"
 #include "power_manager.h"
 #include "ui_settings.h"
+#include "wifi_manager.h"
 
 static const char *TAG = "ui_hw_baseline";
 
@@ -19,6 +20,7 @@ static const char *TAG = "ui_hw_baseline";
 
 static lv_obj_t *s_status_time_lbl = NULL;
 static lv_obj_t *s_status_bat_lbl = NULL;
+static lv_obj_t *s_status_wifi_lbl = NULL;
 static lv_obj_t *s_pmu_line1_lbl = NULL;
 static lv_obj_t *s_pmu_line2_lbl = NULL;
 static lv_obj_t *s_rtc_lbl = NULL;
@@ -213,7 +215,22 @@ static void refresh_timer_cb(lv_timer_t *timer)
                               (double)imu.gyro_x, (double)imu.gyro_y, (double)imu.gyro_z);
     }
 
-    // 4. 若设置面板已打开，同步刷新实时电量
+    // 4. 刷新 Wi-Fi 状态指示（已连接=青色，连接中=琥珀，未连接=灰色）
+    if (s_status_wifi_lbl != NULL) {
+        wifi_mgr_status_t wifi;
+        wifi_manager_get_status(&wifi);
+        uint32_t wifi_color = 0x64748B;
+        if (wifi.state == WIFI_MGR_STATE_CONNECTED) {
+            wifi_color = 0x22D3EE;
+        } else if (wifi.state == WIFI_MGR_STATE_CONNECTING ||
+                   wifi.state == WIFI_MGR_STATE_RECONNECTING ||
+                   wifi.state == WIFI_MGR_STATE_SCANNING) {
+            wifi_color = 0xFFB020;
+        }
+        lv_obj_set_style_text_color(s_status_wifi_lbl, lv_color_hex(wifi_color), LV_PART_MAIN);
+    }
+
+    // 5. 若设置面板已打开，同步刷新实时电量
     if (ui_settings_is_open()) {
         ui_settings_refresh(&snap);
     }
@@ -253,6 +270,13 @@ void ui_hw_baseline_create(void)
     lv_obj_set_style_text_font(s_status_bat_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
     lv_obj_set_style_text_color(s_status_bat_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
     lv_obj_align(s_status_bat_lbl, LV_ALIGN_RIGHT_MID, -58, 0);
+
+    // 网络状态指示：颜色区分已连接 / 连接中 / 未连接
+    s_status_wifi_lbl = lv_label_create(topbar);
+    lv_label_set_text(s_status_wifi_lbl, LV_SYMBOL_WIFI);
+    lv_obj_set_style_text_font(s_status_wifi_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_status_wifi_lbl, lv_color_hex(0x64748B), LV_PART_MAIN);
+    lv_obj_align(s_status_wifi_lbl, LV_ALIGN_RIGHT_MID, -186, 0);
 
     create_action_btn(topbar, LV_SYMBOL_SETTINGS, lv_color_hex(0xD92B2B),
                       416, -6, 46, 36, on_settings_clicked);

@@ -1,0 +1,179 @@
+# ANYUE Pixel Buddy — 后端 API 契约（V1）
+
+设备端只访问**自建 HTTPS 网关**。DeepSeek、天气、行情供应商的密钥全部留在服务端，固件中不出现任何凭据。
+
+- 设备侧契约常量：`anyue-pixel-buddy/main/services/api_contract.h`
+- 设备侧传输实现：`anyue-pixel-buddy/main/services/api_client.c`
+- 网关地址由编译期 `CONFIG_ANYUE_API_BASE_URL` 注入，必须为 `https://`
+
+---
+
+## 1. 通用约定
+
+| 项目 | 约定 |
+|---|---|
+| 传输 | 仅 HTTPS，TLS 1.2+，服务器证书使用 ESP-IDF CA bundle 校验 |
+| 编码 | 请求与响应均为 UTF-8 JSON（语音接口除外，见 §2.4） |
+| 时间戳 | 一律为 **Unix 秒（UTC）**，整数字段 |
+| 金额 | 一律为 **定点整数**：价格与涨跌额 ×1000，涨跌幅用基点（1% = 100） |
+| 响应大小 | 单次响应体不超过 **8 KB**，超出会被设备截断 |
+| 超时 | 设备端单次请求 8 s |
+| 重试 | 设备对 `429` 与 `5xx` 最多重试 3 次（0.5 s / 1 s 退避）；`4xx` 不重试 |
+
+### 1.1 鉴权
+
+```
+Authorization: Bearer <device_token>
+X-Device-Id: <32 位十六进制设备标识>
+```
+
+`device_token` 按设备签发，可单独吊销。网关侧需按设备做速率限制（建议每设备 60 次/分钟，行情类单独限流）。
+
+### 1.2 错误响应
+
+非 2xx 时返回：
+
+```json
+{ "error": { "code": "rate_limited", "message": "too many requests" } }
+```
+
+设备只根据 HTTP 状态码决策（是否重试），`code` 用于服务端排障与日志。
+
+---
+
+## 2. 接口
+
+### 2.1 天气
+
+```
+GET /v1/weather?city_id=guangzhou
+```
+
+```json
+{
+  "city": "guangzhou",
+  "city_name": "广州",
+  "condition": "多云",
+  "icon": "04d",
+  "temp_c": 26,
+  "feels_like_c": 28,
+  "humidity_pct": 72,
+  "updated_at": 1796054400
+}
+```
+
+要求：
+
+- 网关必须缓存，刷新间隔不短于 **30 分钟**，避免设备轮询击穿到供应商。
+- `updated_at` 是**数据本身的时间**，不是网关响应时间；设备据此显示「数据更新时间」与离线/过期标记。
+- `icon` 使用 OpenWeatherMap 图标代码体系（`01d`…`50n`），设备侧只做映射。
+- 供应商许可：面向商业/宣传设备必须使用允许该用途的数据源，并在必要时履行署名义务。Open-Meteo 免费端点仅限非商业，不得直接用于量产出货。
+
+### 2.2 行情报价
+
+```
+GET /v1/market/quote?instrument=SSE:000001
+```
+
+```json
+{
+  "instrument": "SSE:000001",
+  "name": "上证指数",
+  "last": 3387450,
+  "change": 12450,
+  "change_pct_bp": 37,
+  "market_open": true,
+  "delayed": false,
+  "quote_at": 1796054400
+}
+```
+
+- `last` / `change` 为 ×1000 定点整数：`3387450` 表示 `3387.450`。
+- `change_pct_bp` 为基点：`37` 表示 `0.37%`。
+- `delayed=true` 时设备必须显示「延迟」标记；**不得**把延迟数据当作实时数据展示。
+- `quote_at` 为报价时间，设备直接显示，不做时区假设（按设备本地时区渲染）。
+- 数据源必须有明确的展示与再分发授权；禁止使用未公开的抓取接口作为生产源。
+
+### 2.3 代码解析
+
+```
+GET /v1/market/lookup?code=600000
+```
+
+```json
+{ "instrument": "SSE:600000", "name": "浦发银行", "ambiguous": false }
+```
+
+同一代码在多个市场存在时返回 `ambiguous: true` 与候选项，设备需让用户确认：
+
+```json
+{
+  "ambiguous": true,
+  "candidates": [
+    { "instrument": "SSE:600000", "name": "浦发银行" },
+    { "instrument": "SZSE:600000", "name": "示例标的" }
+  ]
+}
+```
+
+### 2.4 语音助手
+
+V1 采用**按住说话 → 整段上传**，不做流式。
+
+```
+POST /v1/assistant/turn
+Content-Type: audio/wav
+X-Device-Id: <id>
+```
+
+请求体为 16 kHz / 16-bit / 单声道 WAV（由设备 ES7210 双麦采集后下行混音）。
+
+响应：
+
+```json
+{
+  "reply_text": "好的，已记录待办：明天下午三点开会。",
+  "actions": [
+    {
+      "type": "todo_create",
+      "status": "pending_confirmation",
+      "payload": { "title": "开会", "due_at": 1796142000 }
+    }
+  ],
+  "tts_url": "https://api.example.com/v1/tts/8f2c1a.wav",
+  "tts_expires_at": 1796058000
+}
+```
+
+约束：
+
+- `actions.type` 必须在白名单内：`todo_create` / `todo_list` / `todo_complete` / `reminder_create` / `reminder_list` / `reminder_cancel` / `note_create` / `note_list` / `note_delete`。设备会二次校验，未知类型一律丢弃。
+- 破坏性操作（删除、取消）与歧义时间必须由 `status: "pending_confirmation"` 返回，设备确认后才落库。
+- `tts_url` 需在 `tts_expires_at` 前有效；设备直接下载播放，不解析内容。
+- 默认**不保留原始录音**；如为排障临时开启，须明确告知并设置短保留期。
+- 模型不得直接下发设备控制指令，只能产出上述结构化动作提案。
+
+---
+
+## 3. 设备侧行为对照
+
+| 场景 | 设备行为 |
+|---|---|
+| 后端地址为空 | `api_client` 保持禁用，天气/行情/语音显示「未配置」，本地功能不受影响 |
+| 网络未连接 | 请求不发出，界面显示离线状态；Wi-Fi 恢复后自动重连并重新校时 |
+| HTTP 4xx | 不重试，界面显示错误，保留上一次有效缓存 |
+| HTTP 429 / 5xx | 退避重试 3 次，仍失败则显示离线并保留缓存 |
+| 响应超过 8 KB | 截断并记录告警，交由 JSON 解析失败处理 |
+| 证书校验失败 | 请求失败，不降级为明文 |
+
+---
+
+## 4. 上线前检查清单
+
+- [ ] 网关强制 HTTPS，禁用弱套件，证书链完整
+- [ ] 按设备签发并轮换 `device_token`，支持吊销
+- [ ] 每设备限流已生效，异常流量有告警
+- [ ] 天气/行情供应商许可覆盖「商业展示 + 再分发」
+- [ ] 行情延迟数据在响应中如实标记 `delayed`
+- [ ] 服务端日志不记录原始录音与笔记正文
+- [ ] 网关缓存与超时配置已压测

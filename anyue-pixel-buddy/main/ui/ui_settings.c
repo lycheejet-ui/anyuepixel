@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include "esp_log.h"
 #include "power_manager.h"
+#include "ui_wifi.h"
+#include "wifi_manager.h"
 
 static const char *TAG = "ui_settings";
 
@@ -18,6 +20,7 @@ static lv_obj_t *s_mute_switch = NULL;
 static lv_obj_t *s_timeout_dropdown = NULL;
 static lv_obj_t *s_batt_label = NULL;
 static lv_obj_t *s_runtime_label = NULL;
+static lv_obj_t *s_wifi_label = NULL;
 static bool s_syncing = false;
 
 static lv_obj_t *create_section_card(lv_obj_t *parent, lv_coord_t h)
@@ -120,6 +123,14 @@ static void on_power_off_clicked(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
         ESP_LOGI(TAG, "用户点击系统关机按钮");
         power_manager_request_shutdown();
+    }
+}
+
+static void on_wifi_config_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+        ESP_LOGI(TAG, "打开 Wi-Fi 配置面板");
+        ui_wifi_open();
     }
 }
 
@@ -290,13 +301,37 @@ void ui_settings_init(lv_obj_t *parent)
     lv_obj_set_style_text_color(wake_hint, lv_color_hex(0x94A3B8), LV_PART_MAIN);
     lv_obj_align(wake_hint, LV_ALIGN_BOTTOM_LEFT, 0, -2);
 
-    // 6. Wi-Fi 占位提示（下一里程碑补齐扫描与密码键盘）
-    lv_obj_t *wifi_card = create_section_card(list, 62);
-    lv_obj_t *wifi_lbl = lv_label_create(wifi_card);
-    lv_label_set_text(wifi_lbl, LV_SYMBOL_WIFI " Wi-Fi Config: Scheduled in Milestone 3");
-    lv_obj_set_style_text_font(wifi_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(wifi_lbl, lv_color_hex(0x94A3B8), LV_PART_MAIN);
-    lv_obj_align(wifi_lbl, LV_ALIGN_LEFT_MID, 0, 0);
+    // 6. Wi-Fi 配置入口
+    lv_obj_t *wifi_card = create_section_card(list, 96);
+    lv_obj_t *wifi_title = lv_label_create(wifi_card);
+    lv_label_set_text(wifi_title, LV_SYMBOL_WIFI " Wi-Fi");
+    lv_obj_set_style_text_font(wifi_title, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_style_text_color(wifi_title, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
+    lv_obj_align(wifi_title, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    s_wifi_label = lv_label_create(wifi_card);
+    lv_label_set_text(s_wifi_label, "Not configured");
+    lv_obj_set_style_text_font(s_wifi_label, &lv_font_montserrat_12, LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_wifi_label, lv_color_hex(0x94A3B8), LV_PART_MAIN);
+    lv_obj_set_width(s_wifi_label, 260);
+    lv_label_set_long_mode(s_wifi_label, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_align(s_wifi_label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+
+    lv_obj_t *wifi_btn = lv_button_create(wifi_card);
+    lv_obj_set_size(wifi_btn, 120, 40);
+    lv_obj_align(wifi_btn, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_set_style_bg_color(wifi_btn, lv_color_hex(0x1E3A5F), LV_PART_MAIN);
+    lv_obj_set_style_radius(wifi_btn, 10, LV_PART_MAIN);
+    lv_obj_set_style_shadow_width(wifi_btn, 0, LV_PART_MAIN);
+    lv_obj_add_event_cb(wifi_btn, on_wifi_config_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *wifi_btn_lbl = lv_label_create(wifi_btn);
+    lv_label_set_text(wifi_btn_lbl, "Configure");
+    lv_obj_set_style_text_font(wifi_btn_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_style_text_color(wifi_btn_lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+    lv_obj_center(wifi_btn_lbl);
+
+    ui_wifi_init(parent);
 }
 
 void ui_settings_open(void)
@@ -338,8 +373,30 @@ bool ui_settings_is_open(void)
     return !lv_obj_is_hidden(s_overlay);
 }
 
+static void refresh_wifi_label(void)
+{
+    if (s_wifi_label == NULL) {
+        return;
+    }
+
+    wifi_mgr_status_t st;
+    wifi_manager_get_status(&st);
+
+    if (st.connected) {
+        lv_label_set_text_fmt(s_wifi_label, "%s  |  %s", st.ssid, st.ip);
+    } else if (st.ssid[0] != '\0') {
+        lv_label_set_text_fmt(s_wifi_label, "%s  |  %s", wifi_manager_state_name(st.state), st.ssid);
+    } else if (st.has_saved_config) {
+        lv_label_set_text(s_wifi_label, wifi_manager_state_name(st.state));
+    } else {
+        lv_label_set_text(s_wifi_label, "Not configured");
+    }
+}
+
 void ui_settings_refresh(const power_snapshot_t *snap)
 {
+    refresh_wifi_label();
+
     if (snap == NULL || s_batt_label == NULL || s_runtime_label == NULL) {
         return;
     }

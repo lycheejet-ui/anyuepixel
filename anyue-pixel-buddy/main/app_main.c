@@ -1,6 +1,10 @@
+#include <stdio.h>
+
 #include "esp_err.h"
 #include "esp_log.h"
 #include "nvs_flash.h"
+#include "sdkconfig.h"
+#include "api_client.h"
 #include "board_audio.h"
 #include "board_display.h"
 #include "board_imu.h"
@@ -9,8 +13,10 @@
 #include "board_rtc.h"
 #include "power_manager.h"
 #include "settings_store.h"
+#include "time_sync.h"
 #include "ui_hw_baseline.h"
 #include "ui_splash.h"
+#include "wifi_manager.h"
 
 static const char *TAG = "app_main";
 
@@ -46,7 +52,25 @@ void app_main(void)
     // 4. 启动共享电源管理与息屏/按键轮询服务
     ESP_ERROR_CHECK(power_manager_init());
 
-    // 5. 在 LVGL 互斥锁保护下构建第二阶段硬件基线界面与开机 Logo 动态浮现画面
+    // 5. 网络基础：Wi-Fi 连接管理、SNTP 校时、后端 API 客户端
+    //    三者均为非阻塞初始化，失败不阻断本地功能（宠物与本地记录离线优先）
+    if (wifi_manager_init() != ESP_OK) {
+        ESP_LOGE(TAG, "Wi-Fi 服务初始化失败，设备将以离线模式运行");
+    }
+    if (time_sync_init(CONFIG_ANYUE_NTP_SERVER, "CST-8") != ESP_OK) {
+        ESP_LOGW(TAG, "SNTP 初始化失败，时间将仅依赖硬件 RTC");
+    }
+
+    api_client_config_t api_cfg = {0};
+    snprintf(api_cfg.base_url, sizeof(api_cfg.base_url), "%s", CONFIG_ANYUE_API_BASE_URL);
+    api_cfg.timeout_ms = 8000;
+    api_cfg.max_attempts = 3;
+    api_cfg.retry_delay_ms = 500;
+    if (api_client_init(&api_cfg) != ESP_OK) {
+        ESP_LOGW(TAG, "后端地址无效，天气/行情/语音功能将不可用");
+    }
+
+    // 6. 在 LVGL 互斥锁保护下构建硬件基线界面与开机品牌动画
     if (board_display_lock(-1)) {
         ui_hw_baseline_create();
         ui_splash_play_boot();
@@ -56,5 +80,5 @@ void app_main(void)
         return;
     }
 
-    ESP_LOGI(TAG, "ANYUE PIXEL BUDDY 第二阶段硬件基线与电源管理启动完成");
+    ESP_LOGI(TAG, "ANYUE PIXEL BUDDY 启动完成（网络层就绪=%d）", wifi_manager_is_ready() ? 1 : 0);
 }

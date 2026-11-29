@@ -12,12 +12,15 @@
 |---|---|---|
 | 第一阶段 | 官方 LVGL 9 基线示例验证（显示、触摸链路打通） | 已完成 |
 | 第二阶段 | BSP 硬件基线与电源管理：显示/触摸、PMU、RTC、IMU、按键、音频、设置面板 | 已完成 |
-| 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 开关机动画已完成；宠物形象待接入 |
-| 第四阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 待开发 |
+| 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 已完成（开关机动画；宠物形象素材就绪待接入） |
+| 第四阶段 | 网络基础：Wi-Fi 连接、SNTP 校时、后端契约与 HTTPS 客户端 | 已完成 |
+| 第五阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 待开发 |
 
 第二阶段已实现：共享 I²C1 总线上的 AXP2101 电源管理、PCF85063 RTC、QMI8658 IMU，ES8311/ES7210 音频通路，GPIO18 按键，以及 NVS 持久化的亮度/音量设置与息屏策略。
 
 第三阶段已完成「悦先行」开/关机动画：从 `logo_anim_pack` 原始位图拆出「悦」「先」「行」三个字形与红弧（A8 掩码，共 52.1 KB），由 `ui_splash.c` 以 LVGL 动画驱动，开机 4.0 s、关机 3.6 s；关机失败可完整回滚。数字宠物的精灵渲染尚未接入。
+
+第四阶段已完成网络基础：`wifi_manager` 提供扫描/连接/断开/忘记与退避自动重连，凭据由 ESP-IDF 写入 NVS 且不打印密码；`time_sync` 通过 SNTP 校时并回写 PCF85063 RTC；`api_client` 强制 HTTPS + CA 校验，带超时与退避重试；后端契约见 [`BACKEND_API.md`](BACKEND_API.md)。设置面板已提供可用的 Wi-Fi 配置界面，主界面顶栏显示网络状态。网关地址通过 `CONFIG_ANYUE_API_BASE_URL` 注入，留空即保持离线模式。
 
 ## 硬件平台
 
@@ -66,15 +69,18 @@ anyuepixel/
 ├── AGENTS.md                  # 工程规则：产品范围、引脚映射、架构、素材与安全约束
 ├── PRODUCT_SPEC.md            # V1 产品规格
 ├── REUSE_AUDIT.md             # 官方仓库源码资产复用与许可证审计
+├── BACKEND_API.md             # 后端 API 契约（供网关实现方对接）
 ├── xiaoyue_pack/              # ★ 小悦像素形象与动画素材
 ├── logo_anim_pack/            # ★ 「悦先行」开关机动画素材
 ├── anyue-pixel-buddy/         # ★ 产品固件工程（ESP-IDF 项目根）
 │   ├── main/
 │   │   ├── app_main.c         # 启动流程编排
 │   │   ├── board/             # 板级驱动：display / audio / imu / keys / pmu / rtc
-│   │   ├── services/          # 服务层：电源管理、设置持久化
-│   │   └── ui/                # LVGL 界面：硬件基线仪表盘、系统设置面板
+│   │   ├── services/          # 服务层：电源管理、设置持久化、Wi-Fi、SNTP、HTTPS 客户端
+│   │   ├── ui/                # LVGL 界面：硬件仪表盘、设置面板、Wi-Fi 配置、品牌动画
+│   │   └── Kconfig.projbuild  # 后端地址、NTP 服务器、默认城市
 │   ├── components/XPowersLib/ # AXP2101 驱动（MIT）
+│   ├── tools/                 # 品牌素材生成脚本
 │   ├── partitions.csv         # 分区表（8 MB factory + 7 MB SPIFFS）
 │   ├── sdkconfig.defaults     # 构建基线配置
 │   └── dependencies.lock      # 组件版本锁定
@@ -106,6 +112,23 @@ idf.py -p /dev/cu.usbmodemXXXX flash monitor
 ```
 
 `sdkconfig` 与 `managed_components/` 为本地生成内容，不纳入版本管理；克隆后首次构建会自动依据 `sdkconfig.defaults` 与 `dependencies.lock` 还原。
+
+## 后端与网络配置
+
+后端地址与 NTP 服务器通过 Kconfig 注入，不写在源码里：
+
+```bash
+cd anyue-pixel-buddy
+idf.py menuconfig      # ANYUE Pixel Buddy → Backend API base URL / SNTP server
+```
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `CONFIG_ANYUE_API_BASE_URL` | 空 | 必须以 `https://` 开头；留空则天气/行情/语音保持禁用，本地功能不受影响 |
+| `CONFIG_ANYUE_NTP_SERVER` | `pool.ntp.org` | 开机校时使用的 NTP 服务器 |
+| `CONFIG_ANYUE_DEFAULT_CITY_ID` | `guangzhou` | 天气接口的默认城市标识 |
+
+设备只访问自建网关，第三方密钥全部留在服务端；接口定义见 [`BACKEND_API.md`](BACKEND_API.md)。
 
 ## 参考仓库
 
@@ -142,6 +165,7 @@ cd ESP32-S3-Touch-AMOLED-2.16 && git checkout e8e5d13
 - [`AGENTS.md`](AGENTS.md) — 工程规则、引脚约束与素材规范（实现前必读）
 - [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md) — V1 产品规格
 - [`REUSE_AUDIT.md`](REUSE_AUDIT.md) — 源码资产复用与许可证审计
+- [`BACKEND_API.md`](BACKEND_API.md) — 后端 API 契约（网关实现方对接用）
 - [`xiaoyue_pack/README.md`](xiaoyue_pack/README.md) — 小悦形象包说明
 - [`logo_anim_pack/README.md`](logo_anim_pack/README.md) — 开关机动画包说明
 
