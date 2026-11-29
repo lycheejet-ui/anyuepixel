@@ -1,7 +1,7 @@
 # ESP32-S3-Touch-AMOLED-2.16 官方仓库源代码资产审计报告
 
 > **审计对象**：本地参考仓库 `ESP32-S3-Touch-AMOLED-2.16/`（Git 提交 `e8e5d13`）及已解析托管组件 `anyue-pixel-buddy/managed_components/`  
-> **目标产品**：**ANYUE PIXEL BUDDY V1**（数字宠物“安小巡”、时钟与实时天气、股票行情、DeepSeek 语音助手“小跃”）  
+> **目标产品**：**ANYUE PIXEL BUDDY V1**（角色“小悦”驱动的数字宠物与 DeepSeek 语音助手、时钟与实时天气、股票行情）  
 > **审计原则**：严格以磁盘实际存在的源代码与构建配置文件为依据；仅存在于出厂二进制镜像中的符号，绝不视为“已有公开源码”。本审计全程只读，未修改任何官方仓库文件或 `anyue-pixel-buddy/` 基线工程。
 
 ---
@@ -31,8 +31,8 @@
 | `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/02_lvgl_demo_v9/` | 最简 LVGL 9 启动示例（26 行 `main.c`），调用上游 `lvgl/lvgl` 内置 Benchmark/Widgets/Music 演示及 `partitions.csv` / `sdkconfig.defaults` | 是（完整入口 + 上游 LVGL demos） | 配置与初始化范式可直接复用；Demo 代码仅作参考 | 仓库 Apache-2.0；LVGL MIT | **第一阶段已复用**其分区表、PSRAM/LVGL 配置及 `-Wno-attributes` 编译选项；控件写法可参考 `lvgl/demos/`，不引入 Demo 到产品固件。 |
 | `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/03_esp-brookesia/components/brookesia_core/` | 随附 `0.6.0-beta2` 类手机系统框架（`Phone`、`AppLauncher`、`StatusBar`、`NavigationBar`、`RecentsScreen`、`Gesture`、插件注册、`StorageNVS`、已禁用的 Coze `ai_framework`） | 是（本地随附上游树） | **不建议直接复用**（锁定 `lvgl 9.4.*`、`esp_mmap_assets 1.3.*`，拉入 `esp-boost`） | Apache-2.0（所依赖 `esp-boost` 本地未拉取，引入前须核实其许可证） | **不采用为产品系统框架**；仅借鉴其“统一页面生命周期钩子 + 集中 LVGL 锁封装”思路。 |
 | `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/03_esp-brookesia/components/brookesia_app_squareline_demo/` | SquareLine Studio 导出的纯静态演示应用（`splash/clock/call/chat/music_player/alarm/weather` 7 个页面） | 是（静态 UI C 源码） | **否**（无真实逻辑、浅色手机风格静态图） | Apache-2.0 | **不复用**；注意其中的 `ui_screen_music_player.c`、`ui_screen_weather.c` 等仅是静态展示，并非出厂固件真实应用。 |
-| `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/04_Immersive_block/main/main.c` | QMI8658 六轴 IMU 初始化（共享 I²C `0x6B`）、水平零偏校准、死区过滤与姿态控制图形移动 | 是（524 行完整 C 源码；驱动为托管组件 `waveshare/qmi8658`） | **部分复用**（传感器配置与校准/死区逻辑可复用，UI/按键不可照搬） | 示例 Apache-2.0（`waveshare/qmi8658` 本地未拉取，接入时须核实 LICENSE） | **供数字宠物“安小巡”摇晃/倾斜交互复用**；保留 `bsp_i2c_get_handle()` 复用与 `#undef M_PI`（IDF v6 兼容），**禁止**照搬占用 `GPIO0`（BOOT 键）与跨线程直调 LVGL。 |
-| `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/05_Spec_Analyzer/main/main.c` | ES7210 双麦录音（16 kHz / 16-bit / 2ch）+ `esp-dsp` FFT + LVGL Canvas 实时频谱 | 是（201 行完整 C 源码） | **参考复用**（采样参数与读流循环可参考） | 示例 Apache-2.0（`espressif/esp-dsp` 本地未拉取，引入前核实） | **供语音助手“小跃”参考 16 kHz 双麦采集**；V1 为按键录音上传，不需要 FFT 频谱绘制。 |
+| `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/04_Immersive_block/main/main.c` | QMI8658 六轴 IMU 初始化（共享 I²C `0x6B`）、水平零偏校准、死区过滤与姿态控制图形移动 | 是（524 行完整 C 源码；驱动为托管组件 `waveshare/qmi8658`） | **部分复用**（传感器配置与校准/死区逻辑可复用，UI/按键不可照搬） | 示例 Apache-2.0（`waveshare/qmi8658` 本地未拉取，接入时须核实 LICENSE） | **供数字宠物“小悦”摇晃/倾斜交互复用**；保留 `bsp_i2c_get_handle()` 复用与 `#undef M_PI`（IDF v6 兼容），**禁止**照搬占用 `GPIO0`（BOOT 键）与跨线程直调 LVGL。 |
+| `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/05_Spec_Analyzer/main/main.c` | ES7210 双麦录音（16 kHz / 16-bit / 2ch）+ `esp-dsp` FFT + LVGL Canvas 实时频谱 | 是（201 行完整 C 源码） | **参考复用**（采样参数与读流循环可参考） | 示例 Apache-2.0（`espressif/esp-dsp` 本地未拉取，引入前核实） | **供语音助手“小悦”参考 16 kHz 双麦采集**；V1 为按键录音上传，不需要 FFT 频谱绘制。 |
 | `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/05_Spec_Analyzer/components/bsp_extra/` | 对 `bsp_audio_codec_speaker_init()` / `bsp_audio_codec_microphone_init()` 的二次封装，并绑定 `esp-audio-player` 与 `esp-file-iterator` | 是（259 行完整 C 源码） | **不建议整包复用**（官方 `docs/components_ZH.md` 已注明仅为频谱演示胶水代码） | `bsp_extra` Apache-2.0（外部依赖 `chmorgan/*` 本地未拉取） | **不整包引入**；直接在自研音频服务中使用官方 BSP + `espressif/esp_codec_dev`（Apache-2.0），仅参考其 `24.0 dB` 麦增益与静音/音量恢复技巧。 |
 | `ESP32-S3-Touch-AMOLED-2.16/examples/esp-idf/01_AXP2101/`（含 `components/XPowersLib/`） | AXP2101 PMU（`0x34`）初始化、电池电量/充放电状态/电压温度读取、`disableTSPinMeasure()` | 是（完整 C++ 源码 + 本地 `XPowersLib`） | **可复用 `XPowersLib` 及配置逻辑，需改造 I²C 挂载** | 示例 Apache-2.0；`XPowersLib` MIT | **第二阶段电源管理复用**；必须将独立 `i2c_new_master_bus` 改为复用 `bsp_i2c_get_handle()`，并保留 `disableTSPinMeasure()`。 |
 | `ESP32-S3-Touch-AMOLED-2.16/examples/arduino/` 及 `libraries/SensorLib/` | Arduino 平台外设演示与 `SensorPCF85063.hpp` / `PCF85063A.pdf` | 是（Arduino C++ 源码 + 数据手册） | **否**（Arduino 框架不直接用于 ESP-IDF） | 仓库 Apache-2.0；`SensorLib` MIT | **仅作寄存器参考**；特别用于第二阶段基于 `bsp_i2c_get_handle()` 编写轻量 ESP-IDF 版 PCF85063ATL RTC 驱动。 |
@@ -107,7 +107,7 @@
   - 录音读流使用 `esp_codec_dev_read()`，播放写流使用 `esp_codec_dev_write()`，静音解除后需恢复 `esp_codec_dev_set_out_vol()`（因为 ES8311 硬件静音会清零音量寄存器）。
 - **复用边界**：
   - 官方 `docs/components_ZH.md` 明确说明：`bsp_extra` 是频谱分析仪示例的胶水代码，**不是已声明的可复用组件**；且其内部存在较多告警抑制选项并耦合了第三方文件播放器依赖（`chmorgan/esp-audio-player`、`chmorgan/esp-file-iterator`）。
-  - 对于 ANYUE V1 语音助手“小跃”（按键录音→整段上传→接收后端 TTS 音频播放），**应直接在 `services/audio/` 中调用官方 BSP + `espressif/esp_codec_dev`**，不整包复制 `bsp_extra`。
+  - 对于 ANYUE V1 语音助手“小悦”（按键录音→整段上传→接收后端 TTS 音频播放），**应直接在 `services/audio/` 中调用官方 BSP + `espressif/esp_codec_dev`**，不整包复制 `bsp_extra`。
 
 ---
 
@@ -155,13 +155,13 @@
 
 2. **产品形态与 UX 目标不匹配**：
    - Brookesia `Phone` 的核心隐喻是“手机操作系统”（图标启动器 + 顶部手机状态栏 + 最近任务卡片栈 + 手机边缘防误触手势遮罩）。
-   - 而 `PRODUCT_SPEC.md` 定义的 **ANYUE PIXEL BUDDY** 是一台 2.16 英寸（480×480）品牌桌面伴侣：核心体验是**简洁直达的主界面（安小巡与关键信息摘要）+ 4 个固定一级应用**，强调一臂距离可触控、克制的转场与品牌视觉一致性，不需要多任务快照管理或手机桌面图标页。
+   - 而 `PRODUCT_SPEC.md` 定义的 **ANYUE PIXEL BUDDY** 是一台 2.16 英寸（480×480）品牌桌面伴侣：核心体验是**简洁直达的主界面（小悦与关键信息摘要）+ 4 个固定一级应用**，强调一臂距离可触控、克制的转场与品牌视觉一致性，不需要多任务快照管理或手机桌面图标页。
 
 3. **内存与性能开销无谓增加**：
    - Brookesia 默认依赖 `boost::thread` / `boost::signals2` 与大量 C++ 动态对象容器，且若开启多任务快照，单次截图缓冲即占用约 `480 × 480 × 2 ≈ 460 KB` PSRAM，还需在应用退出时承担资源回收漏网的风险。
 
 4. **无实质业务资产可“搭便车”**：
-   - 如前文核查，仓库内的 Brookesia 示例仅有 1 个纯静态 `SquarelineDemo`；其 `services/` 仅有被禁用的 `StorageNVS`；其 `ai_framework/` 为绑死 Coze 的框架且已被禁用。使用 Brookesia 无法节省“安小巡宠物状态机、天气/股票 HTTPS 网关客户端、小跃 DeepSeek 语音交互、本地待办/提醒/笔记存储”四个核心应用的开发量。
+   - 如前文核查，仓库内的 Brookesia 示例仅有 1 个纯静态 `SquarelineDemo`；其 `services/` 仅有被禁用的 `StorageNVS`；其 `ai_framework/` 为绑死 Coze 的框架且已被禁用。使用 Brookesia 无法节省“小悦宠物状态机、天气/股票 HTTPS 网关客户端、小悦 DeepSeek 语音交互、本地待办/提醒/笔记存储”四个核心应用的开发量。
 
 ### 推荐替代方案（面向第二阶段起的工程演进）
 

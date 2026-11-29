@@ -33,6 +33,9 @@ ESP32-S3-Touch-AMOLED-2.16/
 *.swp
 *~
 
+# ---- 本地工具与内部记录 ----
+.workbuddy-ai/
+
 # ---- 日志与临时文件 ----
 *.log
 tmp/
