@@ -162,6 +162,7 @@ cd ESP32-S3-Touch-AMOLED-2.16 && git checkout e8e5d13
 
 ## 文档索引
 
+- [`HANDOFF.md`](HANDOFF.md) — **交接说明**：当前进度、代码地图、已知陷阱、下一步
 - [`AGENTS.md`](AGENTS.md) — 工程规则、引脚约束与素材规范（实现前必读）
 - [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md) — V1 产品规格
 - [`REUSE_AUDIT.md`](REUSE_AUDIT.md) — 源码资产复用与许可证审计
