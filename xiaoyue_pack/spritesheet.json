@@ -140,6 +140,162 @@
       "y": 96,
       "w": 48,
       "h": 48
+    },
+    "happy_0": {
+      "x": 336,
+      "y": 96,
+      "w": 48,
+      "h": 48
+    },
+    "happy_1": {
+      "x": 0,
+      "y": 144,
+      "w": 48,
+      "h": 48
+    },
+    "happy_2": {
+      "x": 48,
+      "y": 144,
+      "w": 48,
+      "h": 48
+    },
+    "happy_3": {
+      "x": 96,
+      "y": 144,
+      "w": 48,
+      "h": 48
+    },
+    "curious_0": {
+      "x": 144,
+      "y": 144,
+      "w": 48,
+      "h": 48
+    },
+    "curious_1": {
+      "x": 192,
+      "y": 144,
+      "w": 48,
+      "h": 48
+    },
+    "curious_2": {
+      "x": 240,
+      "y": 144,
+      "w": 48,
+      "h": 48
+    },
+    "curious_3": {
+      "x": 288,
+      "y": 144,
+      "w": 48,
+      "h": 48
+    },
+    "surprised_0": {
+      "x": 336,
+      "y": 144,
+      "w": 48,
+      "h": 48
+    },
+    "surprised_1": {
+      "x": 0,
+      "y": 192,
+      "w": 48,
+      "h": 48
+    },
+    "surprised_2": {
+      "x": 48,
+      "y": 192,
+      "w": 48,
+      "h": 48
+    },
+    "surprised_3": {
+      "x": 96,
+      "y": 192,
+      "w": 48,
+      "h": 48
+    },
+    "sleepy_0": {
+      "x": 144,
+      "y": 192,
+      "w": 48,
+      "h": 48
+    },
+    "sleepy_1": {
+      "x": 192,
+      "y": 192,
+      "w": 48,
+      "h": 48
+    },
+    "sleepy_2": {
+      "x": 240,
+      "y": 192,
+      "w": 48,
+      "h": 48
+    },
+    "sleepy_3": {
+      "x": 288,
+      "y": 192,
+      "w": 48,
+      "h": 48
+    },
+    "wake-up_0": {
+      "x": 336,
+      "y": 192,
+      "w": 48,
+      "h": 48
+    },
+    "wake-up_1": {
+      "x": 0,
+      "y": 240,
+      "w": 48,
+      "h": 48
+    },
+    "wake-up_2": {
+      "x": 48,
+      "y": 240,
+      "w": 48,
+      "h": 48
+    },
+    "wake-up_3": {
+      "x": 96,
+      "y": 240,
+      "w": 48,
+      "h": 48
+    },
+    "wake-up_4": {
+      "x": 144,
+      "y": 240,
+      "w": 48,
+      "h": 48
+    },
+    "wake-up_5": {
+      "x": 192,
+      "y": 240,
+      "w": 48,
+      "h": 48
+    },
+    "low-battery_0": {
+      "x": 240,
+      "y": 240,
+      "w": 48,
+      "h": 48
+    },
+    "low-battery_1": {
+      "x": 288,
+      "y": 240,
+      "w": 48,
+      "h": 48
+    },
+    "low-battery_2": {
+      "x": 336,
+      "y": 240,
+      "w": 48,
+      "h": 48
+    },
+    "low-battery_3": {
+      "x": 0,
+      "y": 288,
+      "w": 48,
+      "h": 48
     }
   },
   "animations": {
@@ -245,6 +401,122 @@
       {
         "frame": "scan_7",
         "ms": 120
+      }
+    ],
+    "happy": [
+      {
+        "frame": "happy_0",
+        "ms": 300
+      },
+      {
+        "frame": "happy_1",
+        "ms": 300
+      },
+      {
+        "frame": "happy_2",
+        "ms": 300
+      },
+      {
+        "frame": "happy_3",
+        "ms": 300
+      }
+    ],
+    "curious": [
+      {
+        "frame": "curious_0",
+        "ms": 350
+      },
+      {
+        "frame": "curious_1",
+        "ms": 350
+      },
+      {
+        "frame": "curious_2",
+        "ms": 350
+      },
+      {
+        "frame": "curious_3",
+        "ms": 350
+      }
+    ],
+    "surprised": [
+      {
+        "frame": "surprised_0",
+        "ms": 150
+      },
+      {
+        "frame": "surprised_1",
+        "ms": 200
+      },
+      {
+        "frame": "surprised_2",
+        "ms": 200
+      },
+      {
+        "frame": "surprised_3",
+        "ms": 600
+      }
+    ],
+    "sleepy": [
+      {
+        "frame": "sleepy_0",
+        "ms": 500
+      },
+      {
+        "frame": "sleepy_1",
+        "ms": 500
+      },
+      {
+        "frame": "sleepy_2",
+        "ms": 500
+      },
+      {
+        "frame": "sleepy_3",
+        "ms": 500
+      }
+    ],
+    "wake-up": [
+      {
+        "frame": "wake-up_0",
+        "ms": 400
+      },
+      {
+        "frame": "wake-up_1",
+        "ms": 250
+      },
+      {
+        "frame": "wake-up_2",
+        "ms": 250
+      },
+      {
+        "frame": "wake-up_3",
+        "ms": 500
+      },
+      {
+        "frame": "wake-up_4",
+        "ms": 250
+      },
+      {
+        "frame": "wake-up_5",
+        "ms": 600
+      }
+    ],
+    "low-battery": [
+      {
+        "frame": "low-battery_0",
+        "ms": 400
+      },
+      {
+        "frame": "low-battery_1",
+        "ms": 400
+      },
+      {
+        "frame": "low-battery_2",
+        "ms": 400
+      },
+      {
+        "frame": "low-battery_3",
+        "ms": 400
       }
     ],
     "found": [

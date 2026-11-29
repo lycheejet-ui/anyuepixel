@@ -8,7 +8,7 @@
 - `frames_x10_480/`    480×480 透明底放大帧(直接显示/预览)
 - `spritesheet_native_48.png` + `spritesheet.json`  精灵表(8 列,每格 48×48)与动画时序
 - `spritesheet_x10.png`  精灵表放大预览
-- `gif/`  idle / blink / walk / scan / found / route / done 动画;`scan_radar.gif`、`walk_patrol.gif` 带场景
+- `gif/`  idle / blink / walk / scan / happy / curious / surprised / sleepy / wake-up / low-battery / found / route / done 共 13 组动画;`scan_radar.gif`、`walk_patrol.gif` 带场景
 - `scenes/`  背景(bg_*,不含机器人)与合成预览(preview_*);default 浅色待机 / patrol 巡检室 / radar 夜间雷达
 - `xiaoyue_generate.py`  生成脚本(Pillow),改配色或形状后重新运行即可
 
@@ -19,6 +19,12 @@
 | blink | ready_0 → blink_0/1/2 | 1500 / 90 / 110 / 90 | 单独眨眼 |
 | walk | walk_0..3 | 150 | 原地踏步,身体左右倾 + 摆臂,可在程序里平移 |
 | scan | scan_0..7 | 120 | 眼睛左右扫视 + 天线信号环 + 天线闪烁 |
+| happy | happy_0..3 | 300 | 开心:大高光眼 + 弧形笑嘴 + 爱心上飘 + 双臂微抬 |
+| curious | curious_0..3 | 350 | 好奇:一大一小的眼睛左右张望 + 问号上下浮动 |
+| surprised | surprised_0..3 | 150/200/200/600 | 惊讶:白色大眼小瞳孔 + 张嘴 + 跳起(脚离地、影子变小) + 放射线和汗滴 |
+| sleepy | sleepy_0..3 | 500 | 困倦:半睁眼 → 闭眼点头 + zZ,天线熄暗、胸灯变暗蓝 |
+| wake-up | wake-up_0..5 | 400/250/250/500/250/600 | 醒来:闭眼 → 睁眼打哈欠 → 举手伸懒腰(^ ^) → 放下 → 亮晶晶,天线重新点亮(接 idle) |
+| low-battery | low-battery_0..3 | 400 | 低电量:眼角下垂 + 嘴角下撇 + 身体下沉 + 红色电池图标和胸灯闪烁 |
 | found | found_0/1 | 600 | 发现新目标:琥珀色大眼 + 感叹号 |
 | route | route_0/1 | 600 | 航线规划完成:专注眼 + 路径点 |
 | done | done_0/1 | 600 | 任务完成:笑眼 + 星星闪烁 |

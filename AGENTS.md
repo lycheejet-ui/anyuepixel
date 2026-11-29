@@ -86,13 +86,13 @@ Visual assets live at the repository root and are the single source of truth:
 
 | Path | Contents | Use |
 |---|---|---|
-| `xiaoyue_pack/` | 48×48 native frames, 480×480 10× frames, sprite sheet + timing JSON, 7 animation sets (idle/blink/walk/scan/found/route/done), scene backgrounds, generator script | Digital Pet rendering |
+| `xiaoyue_pack/` | 49 frames across 13 animation sets (idle, blink, walk, scan, happy, curious, surprised, sleepy, wake-up, low-battery, found, route, done), 48×48 native and 480×480 10× frames, sprite sheet (8 columns) + timing JSON, scene backgrounds, generator script | Digital Pet rendering |
 | `logo_anim_pack/` | 480×480 @25fps boot (4.0 s / 100 frames) and shutdown (3.6 s / 90 frames), light + dark, PNG frame sequences, MP4/GIF previews, static logo, layered logo, generator script | Boot/shutdown screen, splash, standby cover |
 
 Rules:
 
 - Render the mascot with **nearest-neighbour scaling only**. Never enable bilinear filtering or anti-aliasing on mascot images; the pack is authored for integer 10× scaling from 48×48 to 480×480.
-- Take animation timing from `xiaoyue_pack/spritesheet.json`. Do not hardcode frame counts or durations that contradict the pack.
+- Take animation timing from `xiaoyue_pack/spritesheet.json`. Do not hardcode frame counts or durations that contradict the pack. Frame IDs for two sets contain hyphens (`wake-up_*`, `low-battery_*`) — treat IDs as opaque strings and map them to valid C identifiers in code.
 - Do not decode GIF or MP4 on the device. Use the PNG frame sequences, or pre-convert to a device-suitable format at build time.
 - **Flash budget:** one 480×480 RGB565 frame is ~450 KB. The 100-frame boot sequence as raw RGB565 would need ~45 MB, far beyond the 16 MB flash / 8 MB app partition. Choose one approach and measure before committing: procedural LVGL recreation of the animation (preferred, near-zero storage), build-time JPEG/RLE frame sequences with a measured budget, or a reduced frame count.
 - Keep the shutdown animation's last frame black and the boot animation's first frame black so they join cleanly with panel power-off and power-on.

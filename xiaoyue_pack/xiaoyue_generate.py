@@ -24,6 +24,15 @@ PF = dict(b=H('#5A9DB8'), h=H('#8FC9DD'), s=H('#3E7A94'))
 PA = dict(b=H('#FFB84D'), h=H('#FFE2A8'), s=H('#E08A1E'))
 PAG = dict(b=H('#FFE08A'), h=H('#FFFFFF'), s=H('#FFB84D'))
 PBL = dict(b=H('#7CC4FF'), h=H('#C8E6FF'), s=H('#3E86D6'))
+PAD = dict(b=H('#B5883F'), h=H('#D9B873'), s=H('#8A6428'))        # 熄暗的天线球(困倦)
+PHEART = dict(b=H('#FF7AA2'), h=H('#FFB3C8'), s=H('#D8446E'))
+PZ = dict(b=H('#9FD8FF'), h=H('#E3F4FF'), s=H('#5AA6E0'))
+PBATT = dict(b=H('#12283A'), h=H('#2A4A62'), s=H('#0B1620'))
+HEART_L = [".#.#.", "#####", ".###.", "..#.."]
+HEART_S = ["#.#", "###", ".#."]
+Q_ROWS = [".#####.", "###.###", "##...##", "....###", "...###.", "..###..", "..##...", ".......", "..##...", "..##..."]
+Z_S = ["####", "..#.", ".#..", "####"]
+Z_M = ["######", "....#.", "...#..", "..#...", ".#....", "######"]
 
 STATES = {
     'ready': dict(eye='#6CF5C2', ed='#2FBF92', L='#4ADE80', Ld='#22A55A', arm=(12, 37, 36, 37), shape='round', mouth='smile'),
@@ -31,6 +40,11 @@ STATES = {
     'route': dict(eye='#7CC4FF', ed='#3E86D6', L='#4DA3FF', Ld='#2A6FD0', arm=(12, 37, 38.5, 36), shape='flat', mouth='line'),
     'done':  dict(eye='#6CF5C2', ed='#2FBF92', L='#FF7AA2', Ld='#D8446E', arm=(9.5, 34, 38.5, 34), shape='arc', mouth='open'),
     'scan':  dict(eye='#7CC4FF', ed='#3E86D6', L='#4DA3FF', Ld='#2A6FD0', arm=(12, 37, 36, 37), shape='round', mouth='line'),
+    'happy':       dict(eye='#6CF5C2', ed='#2FBF92', L='#FF7AA2', Ld='#D8446E', arm=(11, 35, 37, 35), shape='bigshine', mouth='grin'),
+    'curious':     dict(eye='#7CE8FF', ed='#38AED0', L='#4DA3FF', Ld='#2A6FD0', arm=(12, 37, 36, 37), shape='curious', mouth='o_small'),
+    'surprised':   dict(eye='#FFFFFF', ed='#CFE3EE', L='#FFB020', Ld='#D98000', arm=(9.5, 33, 38.5, 33), shape='shock', mouth='O_big'),
+    'sleepy':      dict(eye='#4FB896', ed='#2F8A70', L='#3B6FA8', Ld='#274E7A', arm=(12, 38, 36, 38), shape='sleepy', mouth='line_small'),
+    'low_battery': dict(eye='#FFB020', ed='#C47A00', L='#FF4D4D', Ld='#B02020', arm=(12, 39, 36, 39), shape='tired', mouth='frown'),
 }
 
 # ---------------------------------------------------------------- 几何工具
@@ -99,10 +113,20 @@ def to_img(L):
 
 
 # ---------------------------------------------------------------- 机器人
-def draw_eyes(U, s, D, blink, edx, eye, ed):
-    shape = s['shape']
-    for cx in (18 + edx, 30 + edx):
-        cy = 21 - D
+def glyph(L, x0, y0, rows, pal):
+    """按字符画(#=实心)画一个带描边的小图标"""
+    h, w = len(rows), len(rows[0])
+
+    def f(x, y):
+        i, j = int(math.floor(y)) - y0, int(math.floor(x)) - x0
+        return 0 <= i < h and 0 <= j < w and rows[i][j] == '#'
+    put(L, f, pal)
+
+
+def draw_eyes(U, s, D, blink, edx, eye, ed, shape):
+    dark = H('#12283A')
+    for side, cx0 in ((-1, 18), (1, 30)):
+        cx, cy = cx0 + edx, 21 - D
         if shape == 'arc':
             def d(x, y, cx=cx):
                 q = math.hypot(x - cx, y - (23 - D))
@@ -115,23 +139,42 @@ def draw_eyes(U, s, D, blink, edx, eye, ed):
         if blink == 1:
             fill(U, ell(cx, cy + 1.4, 3, 2.2), eye)
             continue
-        if shape == 'wide':
+        if shape == 'shock':                                   # 受惊:大白眼 + 小瞳孔
+            e = ell(cx, cy, 4, 5.6)
+            fill(U, e, eye)
+            fill(U, lambda x, y, e=e, cy=cy: e(x, y) and y > cy + 2.5, ed)
+            fill(U, rr(cx - 1.5, cy - 1.5, cx + 1.5, cy + 2.5, 1.0), dark)
+            fill(U, lambda x, y, cx=cx, cy=cy: cx - 1.5 <= x <= cx - .5 and cy - 1.5 <= y <= cy - .5, WHITE)
+            continue
+        if shape == 'curious':                                 # 好奇:一大一小
+            e = ell(cx, cy, 3, 4.4) if side < 0 else ell(cx, cy - .5, 3.6, 5.2)
+        elif shape == 'wide':
             e = ell(cx, cy, 3.6, 5.2)
         elif shape == 'flat':
             e0 = ell(cx, cy + 1, 3.4, 4)
             e = lambda x, y, e0=e0, cy=cy: e0(x, y) and y >= cy - 1.2
+        elif shape == 'sleepy':                                # 困倦:半睁
+            e0 = ell(cx, cy + 1.6, 3.3, 3.2)
+            e = lambda x, y, e0=e0, cy=cy: e0(x, y) and y >= cy + .6
+        elif shape == 'tired':                                 # 低电量:眼角下垂
+            e0 = ell(cx, cy + 1, 3.4, 4.2)
+            e = lambda x, y, e0=e0, cy=cy, cx=cx, side=side: e0(x, y) and y >= cy - .2 + (x - cx) * side * .3
+        elif shape == 'bigshine':                              # 开心:大高光
+            e = ell(cx, cy, 3.2, 4.6)
         else:
             e = ell(cx, cy, 3, 4.4)
         fill(U, e, eye)
         fill(U, lambda x, y, e=e, cy=cy: e(x, y) and y > cy + 1.6, ed)
-        if shape != 'flat':
+        if shape == 'bigshine':
+            fill(U, lambda x, y, cx=cx, cy=cy: cx - 2.4 <= x <= cx + .6 and cy - 3.9 <= y <= cy - 1.0, WHITE)
+        elif shape not in ('flat', 'sleepy', 'tired'):
             fill(U, lambda x, y, cx=cx, cy=cy: cx - 2 <= x <= cx and cy - 3.5 <= y <= cy - 1.5, WHITE)
-        fill(U, lambda x, y, cx=cx, cy=cy: cx + 1 <= x <= cx + 2 and cy + 1.5 <= y <= cy + 2.5, WHITE)
+        if shape not in ('sleepy', 'tired'):
+            fill(U, lambda x, y, cx=cx, cy=cy: cx + 1 <= x <= cx + 2 and cy + 1.5 <= y <= cy + 2.5, WHITE)
 
 
-def draw_mouth(U, s, D, eye):
-    m = s['mouth']
-    pink = H('#FF9DB8')
+def draw_mouth(U, s, D, eye, m):
+    pink, dark = H('#FF9DB8'), H('#12283A')
     if m == 'smile':
         pts(U, [(21, 25), (26, 25), (22, 26), (23, 26), (24, 26), (25, 26)], eye, D)
     elif m == 'o':
@@ -143,17 +186,36 @@ def draw_mouth(U, s, D, eye):
         fill(U, lambda x, y: mm(x, y) and y >= 24.5 - D, pink)
         t = ell(24, 27.5 - D, 1.8, 1.4)
         fill(U, lambda x, y: t(x, y) and y >= 26.5 - D, H('#E5607F'))
+    elif m == 'grin':                                          # 开心:大弧形笑嘴
+        mm = ell(24, 24.2 - D, 3.8, 3.4)
+        fill(U, lambda x, y: mm(x, y) and y >= 24.2 - D, pink)
+        pts(U, [(20, 24), (27, 24)], eye, D)
+    elif m == 'o_small':
+        fill(U, ell(24, 26.3 - D, 1.0, 1.3), pink)
+    elif m == 'O_big':                                         # 惊讶/哈欠
+        fill(U, ell(24, 26.2 - D, 2.4, 2.7), pink)
+        fill(U, ell(24, 26.5 - D, 1.2, 1.5), dark)
+    elif m == 'line_small':
+        pts(U, [(23, 26), (24, 26)], eye, D)
+    elif m == 'frown':
+        pts(U, [(22, 26), (23, 26), (24, 26), (25, 26), (21, 27), (26, 27)], eye, D)
 
 
-def draw_robot(name, D=0, X=0, blink=0, edx=0, lift=(0, 0), arm=None, spark=0, ring=None, glow=False):
+def draw_robot(name, D=0, X=0, blink=0, edx=0, lift=(0, 0), arm=None, spark=0, ring=None, glow=False,
+               shape=None, mouth=None, dim=False, fx=None, light=None):
     """返回 48x48 透明底 RGBA。
-    D=身体上浮像素, X=整体横移, blink=0/1/2(睁/半闭/闭), edx=眼睛横移,
-    lift=(左脚,右脚)抬起像素, arm=(lx,ly,rx,ry), spark=星星大小切换, ring=(半径,透明度)雷达环, glow=天线发亮"""
+    name=状态(配色/默认表情) D=身体上浮像素(负数=下沉) X=整体横移 blink=0/1/2(睁/半闭/闭) edx=眼睛横移
+    lift=(左脚,右脚)抬起 arm=(lx,ly,rx,ry) spark=星星大小切换 ring=(半径,透明度)雷达环 glow=天线发亮
+    shape/mouth=覆盖状态默认的眼型/嘴型 dim=天线熄暗 light=(亮色,暗色)覆盖胸灯
+    fx=额外特效 dict: hearts/q/zs/battery/burst/sparkle"""
     s = STATES[name]
     eye, ed, Lc, Ld = H(s['eye']), H(s['ed']), H(s['L']), H(s['Ld'])
+    if light:
+        Lc, Ld = H(light[0]), H(light[1])
     arm = arm or s['arm']
+    shape, mouth, fx = shape or s['shape'], mouth or s['mouth'], fx or {}
     out = [None] * (N * N)
-    fill(out, ell(24, 45.5, 13, 1.4), (0, 0, 0, 48))          # 地面影子
+    fill(out, ell(24, 45.5, 13 - max(D - 1, 0) * 1.5, 1.4), (0, 0, 0, 48))   # 地面影子(跳起时变小)
 
     F = [None] * (N * N)                                       # 脚
     for x0, lf in ((15, lift[0]), (25, lift[1])):
@@ -161,7 +223,7 @@ def draw_robot(name, D=0, X=0, blink=0, edx=0, lift=(0, 0), arm=None, spark=0, r
 
     U = [None] * (N * N)                                       # 上半身
     put(U, rr(23, 6 - D, 25, 11 - D, 0), PD)                   # 天线杆
-    put(U, ell(24, 5 - D, 3.2, 3.2), PAG if glow else PA)      # 天线球
+    put(U, ell(24, 5 - D, 3.2, 3.2), PAG if glow else (PAD if dim else PA))   # 天线球
     put(U, rr(3, 16 - D, 9, 28 - D, 3), PD)                    # 耳机
     put(U, rr(39, 16 - D, 45, 28 - D, 3), PD)
     fill(U, lambda x, y: 5 <= x <= 7 and 21 - D <= y <= 23 - D, Lc)
@@ -176,8 +238,8 @@ def draw_robot(name, D=0, X=0, blink=0, edx=0, lift=(0, 0), arm=None, spark=0, r
     fill(U, rr(12, 14 - D, 36, 28 - D, 4), H('#12283A'))       # 屏幕
     fill(U, ell(14.5, 26 - D, 2.4, 1.4), H('#FF9DB8'))         # 腮红
     fill(U, ell(33.5, 26 - D, 2.4, 1.4), H('#FF9DB8'))
-    draw_eyes(U, s, D, blink, edx, eye, ed)
-    draw_mouth(U, s, D, eye)
+    draw_eyes(U, s, D, blink, edx, eye, ed, shape)
+    draw_mouth(U, s, D, eye, mouth)
 
     for i, p in enumerate(F):
         if p is not None:
@@ -200,6 +262,30 @@ def draw_robot(name, D=0, X=0, blink=0, edx=0, lift=(0, 0), arm=None, spark=0, r
         put(out, plus(40, 6, 3 if spark == 0 else 2), PA)
         put(out, plus(8, 6, 2 if spark == 0 else 3), PA)
         put(out, rr(44, 10, 46, 12, 0), PA)
+    if 'hearts' in fx:                                         # 开心:爱心上飘
+        i = fx['hearts']
+        glyph(out, 39, 8 - i, HEART_L, PHEART)
+        glyph(out, 6, 12 - (i + 2) % 4, HEART_S, PHEART)
+    if 'q' in fx:                                              # 好奇:问号
+        glyph(out, 40, 2 + fx['q'], Q_ROWS, PA)
+    if fx.get('zs'):                                           # 困倦:zZ
+        n = fx['zs']
+        if n in (1, 2):
+            glyph(out, 34, 4, Z_S, PZ)
+        if n in (2, 3):
+            glyph(out, 39, 1, Z_M, PZ)
+    if 'battery' in fx:                                        # 低电量:电池图标
+        put(out, rr(34, 2, 44, 8, 1), PBATT)
+        put(out, rr(44, 4, 46, 6, 0), PD)
+        if fx['battery']:
+            fill(out, lambda x, y: 35 <= x <= 38 and 3 <= y <= 7, H('#FF4D4D'))
+    if fx.get('burst'):                                        # 惊讶:放射线 + 汗滴
+        for x, y in [(17, 5), (16, 4), (15, 3), (30, 5), (31, 4), (32, 3)]:
+            out[y * N + x] = H('#FFB84D')
+        put(out, ell(9.5, 12 - D, 1.4, 2.2), PBL)
+    if fx.get('sparkle'):                                      # 醒来:亮晶晶
+        put(out, plus(40, 6, 2), PA)
+        put(out, plus(8, 6, 2), PA)
     if ring is not None:
         r, a = ring
         for y in range(N):
@@ -231,6 +317,34 @@ def build_frames():
     for f in range(8):
         fr[f'scan_{f}'] = draw_robot('scan', D=(f // 2) % 2, edx=edx[f],
                                       ring=(5 + (f % 4) * 3, 255 - (f % 4) * 45), glow=(f % 2 == 0))
+    # ---------- 规格补齐:happy / curious / surprised / sleepy / wake-up / low-battery ----------
+    for i in range(4):
+        fr[f'happy_{i}'] = draw_robot('happy', D=i % 2, fx=dict(hearts=i))
+    for i, e in enumerate([-2, 0, 2, 0]):
+        fr[f'curious_{i}'] = draw_robot('curious', D=1 if i == 2 else 0, edx=e, fx=dict(q=[0, 1, 0, -1][i]))
+    sp = [dict(D=0),
+          dict(D=3, lift=(2, 2), fx=dict(burst=True)),
+          dict(D=2, lift=(1, 1), fx=dict(burst=True)),
+          dict(D=0)]
+    for i, kw in enumerate(sp):
+        fr[f'surprised_{i}'] = draw_robot('surprised', **kw)
+    sl = [dict(blink=0, D=0, fx=dict(zs=1)), dict(blink=0, D=0, fx=dict(zs=2)),
+          dict(blink=2, D=-1, fx=dict(zs=2)), dict(blink=1, D=-1, fx=dict(zs=3))]
+    for i, kw in enumerate(sl):
+        fr[f'sleepy_{i}'] = draw_robot('sleepy', dim=True, **kw)
+    wk = [dict(name='sleepy', blink=2, dim=True),
+          dict(name='sleepy', blink=1, dim=True),
+          dict(name='ready', shape='round', mouth='O_big', arm=(10.5, 33, 37.5, 33), D=1, glow=True),
+          dict(name='ready', shape='arc', mouth='O_big', arm=(9.5, 31, 38.5, 31), D=2, lift=(1, 1), glow=True),
+          dict(name='ready', arm=(11, 36, 37, 36), D=1, glow=True),
+          dict(name='ready', D=0, glow=True, fx=dict(sparkle=True))]
+    for i, kw in enumerate(wk):
+        fr[f'wake-up_{i}'] = draw_robot(**kw)
+    off = ('#6A3535', '#3A1A1A')
+    lb = [dict(fx=dict(battery=True)), dict(fx=dict(battery=False), light=off),
+          dict(blink=1, fx=dict(battery=True)), dict(fx=dict(battery=False), light=off)]
+    for i, kw in enumerate(lb):
+        fr[f'low-battery_{i}'] = draw_robot('low_battery', D=-1, **kw)
     return fr
 
 
@@ -240,12 +354,19 @@ ANIMS = {
     'blink': [('ready_0', 1500), ('blink_0', 90), ('blink_1', 110), ('blink_2', 90)],
     'walk':  [(f'walk_{i}', 150) for i in range(4)],
     'scan':  [(f'scan_{i}', 120) for i in range(8)],
+    'happy':       [(f'happy_{i}', 300) for i in range(4)],
+    'curious':     [(f'curious_{i}', 350) for i in range(4)],
+    'surprised':   [('surprised_0', 150), ('surprised_1', 200), ('surprised_2', 200), ('surprised_3', 600)],
+    'sleepy':      [(f'sleepy_{i}', 500) for i in range(4)],
+    'wake-up':     [('wake-up_0', 400), ('wake-up_1', 250), ('wake-up_2', 250), ('wake-up_3', 500), ('wake-up_4', 250), ('wake-up_5', 600)],
+    'low-battery': [(f'low-battery_{i}', 400) for i in range(4)],
     'found': [('found_0', 600), ('found_1', 600)],
     'route': [('route_0', 600), ('route_1', 600)],
     'done':  [('done_0', 600), ('done_1', 600)],
 }
 SHEET_ORDER = (['ready_0', 'ready_1', 'blink_0', 'blink_1', 'blink_2', 'found_0', 'found_1', 'route_0', 'route_1',
-                'done_0', 'done_1'] + [f'walk_{i}' for i in range(4)] + [f'scan_{i}' for i in range(8)])
+                'done_0', 'done_1'] + [f'walk_{i}' for i in range(4)] + [f'scan_{i}' for i in range(8)]
+               + [f'{a}_{i}' for a, n in (('happy', 4), ('curious', 4), ('surprised', 4), ('sleepy', 4), ('wake-up', 6), ('low-battery', 4)) for i in range(n)])
 
 
 # ---------------------------------------------------------------- 场景
@@ -405,6 +526,12 @@ README = """# 小悦 · 像素机器人资源包
 | blink | ready_0 → blink_0/1/2 | 1500 / 90 / 110 / 90 | 单独眨眼 |
 | walk | walk_0..3 | 150 | 原地踏步,身体左右倾 + 摆臂,可在程序里平移 |
 | scan | scan_0..7 | 120 | 眼睛左右扫视 + 天线信号环 + 天线闪烁 |
+| happy | happy_0..3 | 300 | 开心:大高光眼 + 弧形笑嘴 + 爱心上飘 + 双臂微抬 |
+| curious | curious_0..3 | 350 | 好奇:一大一小的眼睛左右张望 + 问号上下浮动 |
+| surprised | surprised_0..3 | 150/200/200/600 | 惊讶:白色大眼小瞳孔 + 张嘴 + 跳起(脚离地、影子变小) + 放射线和汗滴 |
+| sleepy | sleepy_0..3 | 500 | 困倦:半睁眼 → 闭眼点头 + zZ,天线熄暗、胸灯变暗蓝 |
+| wake-up | wake-up_0..5 | 400/250/250/500/250/600 | 醒来:闭眼 → 睁眼打哈欠 → 举手伸懒腰(^ ^) → 放下 → 亮晶晶,天线重新点亮(接 idle) |
+| low-battery | low-battery_0..3 | 400 | 低电量:眼角下垂 + 嘴角下撇 + 身体下沉 + 红色电池图标和胸灯闪烁 |
 | found | found_0/1 | 600 | 发现新目标:琥珀色大眼 + 感叹号 |
 | route | route_0/1 | 600 | 航线规划完成:专注眼 + 路径点 |
 | done | done_0/1 | 600 | 任务完成:笑眼 + 星星闪烁 |

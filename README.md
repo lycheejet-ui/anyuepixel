@@ -12,7 +12,7 @@
 |---|---|---|
 | 第一阶段 | 官方 LVGL 9 基线示例验证（显示、触摸链路打通） | 已完成 |
 | 第二阶段 | BSP 硬件基线与电源管理：显示/触摸、PMU、RTC、IMU、按键、音频、设置面板 | 已完成 |
-| 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 素材就绪，待接入 |
+| 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 素材完整（13 组动画 / 49 帧），待接入固件 |
 | 第四阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 待开发 |
 
 第二阶段已实现：共享 I²C1 总线上的 AXP2101 电源管理、PCF85063 RTC、QMI8658 IMU，ES8311/ES7210 音频通路，GPIO18 按键，以及 NVS 持久化的亮度/音量设置与息屏策略。
@@ -37,12 +37,12 @@
 
 48×48 逻辑像素，设备上按整数 10× 放大到 480×480。
 
-- `frames_native_48/`、`frames_x10_480/` 原始帧与预放大帧
-- `spritesheet_native_48.png` + `spritesheet.json` 精灵表与动画时序
+- `frames_native_48/`、`frames_x10_480/` 原始帧与预放大帧（各 49 帧）
+- `spritesheet_native_48.png` + `spritesheet.json` 精灵表（8 列 × 7 行）与动画时序
 - `gif/`、`scenes/` 动画预览与场景背景
 - `xiaoyue_generate.py` 生成脚本
 
-内置动画：`idle` / `blink` / `walk` / `scan` / `found` / `route` / `done`。
+内置 **13 组动画 / 49 帧**：`idle`、`blink`、`walk`、`scan`、`happy`、`curious`、`surprised`、`sleepy`、`wake-up`、`low-battery`、`found`、`route`、`done`。全部由生成脚本产出，未手工补帧。
 
 ### `logo_anim_pack/` — 「悦先行」开关机动画
 
