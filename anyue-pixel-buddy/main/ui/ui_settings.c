@@ -115,6 +115,14 @@ static void on_screen_off_clicked(lv_event_t *e)
     }
 }
 
+static void on_power_off_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+        ESP_LOGI(TAG, "用户点击系统关机按钮");
+        power_manager_request_shutdown();
+    }
+}
+
 void ui_settings_init(lv_obj_t *parent)
 {
     if (s_overlay != NULL) {
@@ -246,24 +254,38 @@ void ui_settings_init(lv_obj_t *parent)
     lv_obj_set_style_text_color(s_runtime_label, lv_color_hex(0x22D3EE), LV_PART_MAIN);
     lv_obj_align(s_runtime_label, LV_ALIGN_BOTTOM_LEFT, 0, -4);
 
-    // 5. 电源按键与手动息屏测试卡片
+    // 5. 电源按键与息屏/关机控制卡片
     lv_obj_t *pwr_card = create_section_card(list, 108);
     lv_obj_t *off_btn = lv_button_create(pwr_card);
-    lv_obj_set_size(off_btn, 200, 44);
+    lv_obj_set_size(off_btn, 196, 44);
     lv_obj_align(off_btn, LV_ALIGN_TOP_LEFT, 0, 0);
-    lv_obj_set_style_bg_color(off_btn, lv_color_hex(0xD92B2B), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(off_btn, lv_color_hex(0x1E3A5F), LV_PART_MAIN);
     lv_obj_set_style_radius(off_btn, 10, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(off_btn, 0, LV_PART_MAIN);
     lv_obj_add_event_cb(off_btn, on_screen_off_clicked, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t *off_lbl = lv_label_create(off_btn);
-    lv_label_set_text(off_lbl, LV_SYMBOL_POWER " Screen Off Now");
+    lv_label_set_text(off_lbl, "Screen Off");
     lv_obj_set_style_text_font(off_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
     lv_obj_set_style_text_color(off_lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
     lv_obj_center(off_lbl);
 
+    lv_obj_t *pwr_off_btn = lv_button_create(pwr_card);
+    lv_obj_set_size(pwr_off_btn, 196, 44);
+    lv_obj_align(pwr_off_btn, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_set_style_bg_color(pwr_off_btn, lv_color_hex(0xD92B2B), LV_PART_MAIN);
+    lv_obj_set_style_radius(pwr_off_btn, 10, LV_PART_MAIN);
+    lv_obj_set_style_shadow_width(pwr_off_btn, 0, LV_PART_MAIN);
+    lv_obj_add_event_cb(pwr_off_btn, on_power_off_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *pwr_off_lbl = lv_label_create(pwr_off_btn);
+    lv_label_set_text(pwr_off_lbl, LV_SYMBOL_POWER " Power Off");
+    lv_obj_set_style_text_font(pwr_off_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_style_text_color(pwr_off_lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+    lv_obj_center(pwr_off_lbl);
+
     lv_obj_t *wake_hint = lv_label_create(pwr_card);
-    lv_label_set_text(wake_hint, "Wake: PWR short press or GPIO18 key");
+    lv_label_set_text(wake_hint, "Wake: PWR/GPIO18 | Long PWR: Power Off");
     lv_obj_set_style_text_font(wake_hint, &lv_font_montserrat_12, LV_PART_MAIN);
     lv_obj_set_style_text_color(wake_hint, lv_color_hex(0x94A3B8), LV_PART_MAIN);
     lv_obj_align(wake_hint, LV_ALIGN_BOTTOM_LEFT, 0, -2);

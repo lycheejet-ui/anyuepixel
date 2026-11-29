@@ -10,6 +10,7 @@
 #include "power_manager.h"
 #include "settings_store.h"
 #include "ui_hw_baseline.h"
+#include "ui_splash.h"
 
 static const char *TAG = "app_main";
 
@@ -45,9 +46,10 @@ void app_main(void)
     // 4. 启动共享电源管理与息屏/按键轮询服务
     ESP_ERROR_CHECK(power_manager_init());
 
-    // 5. 在 LVGL 互斥锁保护下构建第二阶段硬件基线界面与系统设置面板
+    // 5. 在 LVGL 互斥锁保护下构建第二阶段硬件基线界面与开机 Logo 动态浮现画面
     if (board_display_lock(-1)) {
         ui_hw_baseline_create();
+        ui_splash_play_boot();
         board_display_unlock();
     } else {
         ESP_LOGE(TAG, "获取 LVGL 锁失败");

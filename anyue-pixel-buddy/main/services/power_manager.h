@@ -71,6 +71,11 @@ void power_manager_toggle_display(void);
 void power_manager_enter_display_off(void);
 
 /**
+ * @brief 请求播放关机渐隐画面并执行系统关机（供设置面板或长按电源键触发）
+ */
+void power_manager_request_shutdown(void);
+
+/**
  * @brief 设置亮度（10~100），立即应用到显示屏并可选持久化到 NVS
  */
 esp_err_t power_manager_set_brightness(uint8_t brightness, bool persist);
