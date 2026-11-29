@@ -1,0 +1,390 @@
+#include "power_manager.h"
+#include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "board_audio.h"
+#include "board_display.h"
+#include "board_keys.h"
+#include "board_pmu.h"
+#include "settings_store.h"
+
+static const char *TAG = "power_manager";
+
+#define PWR_TASK_PERIOD_MS          150U
+#define PWR_PMU_POLL_DIVIDER        13U   /* 13 * 150ms ≈ 1.95s 读取一次遥测 */
+#define RUNTIME_MIN_ELAPSED_US      (10LL * 60LL * 1000000LL) /* 至少观察 10 分钟 */
+#define RUNTIME_MIN_SOC_DROP        2
+#define RUNTIME_MAX_MINUTES         (48U * 60U)
+
+static SemaphoreHandle_t s_pwr_mutex = NULL;
+static bool s_started = false;
+static power_state_t s_state = POWER_STATE_ACTIVE;
+static board_pmu_status_t s_pmu_status = { .soc_percent = -1 };
+static app_settings_t s_settings = {
+    .brightness = SETTINGS_DEFAULT_BRIGHTNESS,
+    .volume = SETTINGS_DEFAULT_VOLUME,
+    .muted = SETTINGS_DEFAULT_MUTED,
+    .screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC,
+};
+static int64_t s_last_activity_us = 0;
+static bool s_timeout_inhibited = false;
+static volatile bool s_toggle_requested = false;
+static volatile bool s_force_off_requested = false;
+
+/* 剩余续航平滑估算器状态 */
+typedef struct {
+    bool initialized;
+    bool prev_charging;
+    bool prev_vbus_in;
+    int baseline_soc;
+    int64_t baseline_us;
+    int last_soc;
+    int64_t last_us;
+    float ema_soc_per_hour;
+    bool has_rate;
+    power_runtime_state_t state;
+    uint32_t est_minutes;
+} runtime_estimator_t;
+
+static runtime_estimator_t s_est = { .state = POWER_RUNTIME_ESTIMATING };
+
+static void reset_estimator(runtime_estimator_t *est, const board_pmu_status_t *pmu, int64_t now_us)
+{
+    est->initialized = true;
+    est->prev_charging = pmu->charging;
+    est->prev_vbus_in = pmu->vbus_in;
+    est->baseline_soc = pmu->soc_percent;
+    est->baseline_us = now_us;
+    est->last_soc = pmu->soc_percent;
+    est->last_us = now_us;
+    est->ema_soc_per_hour = 0.0f;
+    est->has_rate = false;
+    est->est_minutes = 0;
+    est->state = pmu->charging ? POWER_RUNTIME_CHARGING : POWER_RUNTIME_ESTIMATING;
+}
+
+static void update_estimator(runtime_estimator_t *est, const board_pmu_status_t *pmu, int64_t now_us)
+{
+    if (!pmu->ready || !pmu->batt_connected || pmu->soc_percent < 0) {
+        est->initialized = false;
+        est->has_rate = false;
+        est->est_minutes = 0;
+        est->state = POWER_RUNTIME_ESTIMATING;
+        return;
+    }
+
+    if (!est->initialized ||
+        est->prev_charging != pmu->charging ||
+        est->prev_vbus_in != pmu->vbus_in ||
+        pmu->soc_percent > est->last_soc + 1) {
+        reset_estimator(est, pmu, now_us);
+        return;
+    }
+
+    if (pmu->charging) {
+        est->state = POWER_RUNTIME_CHARGING;
+        est->est_minutes = 0;
+        est->last_soc = pmu->soc_percent;
+        est->last_us = now_us;
+        return;
+    }
+
+    // 放电阶段：累计足够的时间窗口与 SOC 下降量后才输出平滑估算
+    if (pmu->soc_percent < est->last_soc && now_us > est->last_us) {
+        float dt_hours = (float)(now_us - est->last_us) / 3600000000.0f;
+        if (dt_hours > 0.0005f) {
+            float inst_rate = (float)(est->last_soc - pmu->soc_percent) / dt_hours;
+            if (inst_rate >= 0.5f && inst_rate <= 200.0f) {
+                est->ema_soc_per_hour = est->has_rate
+                    ? (0.3f * inst_rate + 0.7f * est->ema_soc_per_hour)
+                    : inst_rate;
+                est->has_rate = true;
+            }
+        }
+        est->last_soc = pmu->soc_percent;
+        est->last_us = now_us;
+    }
+
+    int64_t elapsed_us = now_us - est->baseline_us;
+    int total_drop = est->baseline_soc - pmu->soc_percent;
+    if (elapsed_us >= RUNTIME_MIN_ELAPSED_US && total_drop >= RUNTIME_MIN_SOC_DROP &&
+        est->has_rate && est->ema_soc_per_hour >= 0.5f) {
+        float rem_hours = (float)pmu->soc_percent / est->ema_soc_per_hour;
+        uint32_t mins = (uint32_t)(rem_hours * 60.0f + 0.5f);
+        if (mins > RUNTIME_MAX_MINUTES) {
+            mins = RUNTIME_MAX_MINUTES;
+        }
+        est->est_minutes = mins;
+        est->state = POWER_RUNTIME_VALID;
+    } else {
+        est->est_minutes = 0;
+        est->state = POWER_RUNTIME_ESTIMATING;
+    }
+}
+
+static void transition_to_display_off(void)
+{
+    uint8_t cur_state;
+    xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+    cur_state = s_state;
+    if (cur_state == POWER_STATE_DISPLAY_OFF) {
+        xSemaphoreGive(s_pwr_mutex);
+        return;
+    }
+    s_state = POWER_STATE_DISPLAY_OFF;
+    xSemaphoreGive(s_pwr_mutex);
+
+    ESP_LOGI(TAG, "进入 DISPLAY_OFF 状态（保留 RTC 与电源键轮询）");
+    board_audio_set_mute(true);
+    board_display_enter_off();
+}
+
+static void transition_to_active(void)
+{
+    uint8_t restore_brightness;
+    bool restore_muted;
+
+    xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+    if (s_state == POWER_STATE_ACTIVE) {
+        xSemaphoreGive(s_pwr_mutex);
+        return;
+    }
+    s_state = POWER_STATE_ACTIVE;
+    s_last_activity_us = esp_timer_get_time();
+    restore_brightness = s_settings.brightness;
+    restore_muted = s_settings.muted;
+    xSemaphoreGive(s_pwr_mutex);
+
+    ESP_LOGI(TAG, "恢复 ACTIVE 状态（亮度=%u%%, 静音=%d）",
+             (unsigned)restore_brightness, restore_muted ? 1 : 0);
+    board_display_exit_off((int)restore_brightness);
+    board_audio_set_mute(restore_muted);
+}
+
+static void power_manager_task(void *arg)
+{
+    (void)arg;
+    uint32_t poll_tick = 0;
+
+    while (1) {
+        // 1. 轮询 AXP2101 PWRON 按键事件与 GPIO18 备用物理键
+        board_pmu_key_event_t pmu_key = board_pmu_poll_key_event();
+        bool gpio18_pressed = board_keys_poll_user_press();
+
+        if (pmu_key == BOARD_PMU_KEY_LONG_PRESS) {
+            ESP_LOGW(TAG, "检测到 AXP2101 PWRON 长按事件（按 PMU 硬件关机流程处理）");
+        }
+
+        if (pmu_key == BOARD_PMU_KEY_SHORT_PRESS || gpio18_pressed || s_toggle_requested) {
+            s_toggle_requested = false;
+            s_force_off_requested = false;
+            ESP_LOGI(TAG, "触发显示切换 (PWR短按=%d, GPIO18=%d)",
+                     pmu_key == BOARD_PMU_KEY_SHORT_PRESS ? 1 : 0, gpio18_pressed ? 1 : 0);
+
+            xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+            power_state_t cur = s_state;
+            xSemaphoreGive(s_pwr_mutex);
+
+            if (cur == POWER_STATE_ACTIVE) {
+                transition_to_display_off();
+            } else {
+                transition_to_active();
+            }
+        } else if (s_force_off_requested) {
+            s_force_off_requested = false;
+            transition_to_display_off();
+        }
+
+        // 2. 低频采样 PMU 电量与电压并更新平滑续航估算器
+        if ((poll_tick % PWR_PMU_POLL_DIVIDER) == 0U && board_pmu_is_ready()) {
+            board_pmu_status_t status = {0};
+            if (board_pmu_read_status(&status) == ESP_OK) {
+                int64_t now_us = esp_timer_get_time();
+                xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+                s_pmu_status = status;
+                update_estimator(&s_est, &status, now_us);
+                xSemaphoreGive(s_pwr_mutex);
+            }
+        }
+        poll_tick++;
+
+        // 3. 检查自动息屏超时（仅在 ACTIVE 且未挂起时生效）
+        bool should_sleep = false;
+        xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+        if (s_state == POWER_STATE_ACTIVE && !s_timeout_inhibited) {
+            int64_t timeout_us = (int64_t)s_settings.screen_timeout_sec * 1000000LL;
+            if ((esp_timer_get_time() - s_last_activity_us) >= timeout_us) {
+                should_sleep = true;
+            }
+        }
+        xSemaphoreGive(s_pwr_mutex);
+
+        if (should_sleep) {
+            ESP_LOGI(TAG, "无操作达到 %us，自动进入 DISPLAY_OFF", (unsigned)s_settings.screen_timeout_sec);
+            transition_to_display_off();
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(PWR_TASK_PERIOD_MS));
+    }
+}
+
+esp_err_t power_manager_init(void)
+{
+    if (s_started) {
+        return ESP_OK;
+    }
+
+    if (s_pwr_mutex == NULL) {
+        s_pwr_mutex = xSemaphoreCreateMutex();
+        if (s_pwr_mutex == NULL) {
+            return ESP_ERR_NO_MEM;
+        }
+    }
+
+    settings_store_get(&s_settings);
+    s_last_activity_us = esp_timer_get_time();
+    s_state = POWER_STATE_ACTIVE;
+
+    if (board_pmu_is_ready()) {
+        board_pmu_status_t init_pmu = {0};
+        if (board_pmu_read_status(&init_pmu) == ESP_OK) {
+            s_pmu_status = init_pmu;
+            reset_estimator(&s_est, &init_pmu, s_last_activity_us);
+        }
+    }
+
+    BaseType_t ok = xTaskCreate(power_manager_task, "pwr_mgr", 4096, NULL, 4, NULL);
+    if (ok != pdPASS) {
+        ESP_LOGE(TAG, "创建 pwr_mgr 任务失败");
+        return ESP_ERR_NO_MEM;
+    }
+
+    s_started = true;
+    ESP_LOGI(TAG, "共享电源管理就绪 (超时=%us, 亮度=%u%%, 音量=%u%%)",
+             (unsigned)s_settings.screen_timeout_sec,
+             (unsigned)s_settings.brightness,
+             (unsigned)s_settings.volume);
+    return ESP_OK;
+}
+
+void power_manager_get_snapshot(power_snapshot_t *out)
+{
+    if (out == NULL) {
+        return;
+    }
+    if (s_pwr_mutex != NULL) {
+        xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+    }
+    out->state = s_state;
+    out->pmu = s_pmu_status;
+    out->runtime_state = s_est.state;
+    out->est_minutes = s_est.est_minutes;
+    out->brightness = s_settings.brightness;
+    out->volume = s_settings.volume;
+    out->muted = s_settings.muted;
+    out->screen_timeout_sec = s_settings.screen_timeout_sec;
+    if (s_pwr_mutex != NULL) {
+        xSemaphoreGive(s_pwr_mutex);
+    }
+}
+
+void power_manager_notify_activity(void)
+{
+    if (s_pwr_mutex == NULL) {
+        return;
+    }
+    xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+    s_last_activity_us = esp_timer_get_time();
+    xSemaphoreGive(s_pwr_mutex);
+}
+
+void power_manager_set_timeout_inhibited(bool inhibited)
+{
+    if (s_pwr_mutex == NULL) {
+        return;
+    }
+    xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+    s_timeout_inhibited = inhibited;
+    if (!inhibited) {
+        s_last_activity_us = esp_timer_get_time();
+    }
+    xSemaphoreGive(s_pwr_mutex);
+}
+
+void power_manager_toggle_display(void)
+{
+    s_toggle_requested = true;
+}
+
+void power_manager_enter_display_off(void)
+{
+    s_force_off_requested = true;
+}
+
+esp_err_t power_manager_set_brightness(uint8_t brightness, bool persist)
+{
+    uint8_t clean = (brightness < 10U) ? 10U : ((brightness > 100U) ? 100U : brightness);
+    if (s_pwr_mutex != NULL) {
+        xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+        s_settings.brightness = clean;
+        s_last_activity_us = esp_timer_get_time();
+        power_state_t cur_state = s_state;
+        xSemaphoreGive(s_pwr_mutex);
+
+        if (cur_state == POWER_STATE_ACTIVE) {
+            board_display_set_brightness((int)clean);
+        }
+    } else {
+        board_display_set_brightness((int)clean);
+    }
+
+    return persist ? settings_store_save_brightness(clean) : ESP_OK;
+}
+
+esp_err_t power_manager_set_volume(uint8_t volume, bool persist)
+{
+    uint8_t clean = (volume > 100U) ? 100U : volume;
+    if (s_pwr_mutex != NULL) {
+        xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+        s_settings.volume = clean;
+        s_last_activity_us = esp_timer_get_time();
+        xSemaphoreGive(s_pwr_mutex);
+    }
+    if (board_audio_is_ready()) {
+        board_audio_set_volume((int)clean);
+    }
+    return persist ? settings_store_save_volume(clean) : ESP_OK;
+}
+
+esp_err_t power_manager_set_mute(bool muted)
+{
+    if (s_pwr_mutex != NULL) {
+        xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+        s_settings.muted = muted;
+        s_last_activity_us = esp_timer_get_time();
+        power_state_t cur_state = s_state;
+        xSemaphoreGive(s_pwr_mutex);
+
+        if (board_audio_is_ready() && cur_state == POWER_STATE_ACTIVE) {
+            board_audio_set_mute(muted);
+        }
+    }
+    return settings_store_save_muted(muted);
+}
+
+esp_err_t power_manager_set_timeout_sec(uint16_t timeout_sec)
+{
+    if (!settings_store_is_valid_timeout(timeout_sec)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (s_pwr_mutex != NULL) {
+        xSemaphoreTake(s_pwr_mutex, portMAX_DELAY);
+        s_settings.screen_timeout_sec = timeout_sec;
+        s_last_activity_us = esp_timer_get_time();
+        xSemaphoreGive(s_pwr_mutex);
+    }
+    return settings_store_save_timeout_sec(timeout_sec);
+}

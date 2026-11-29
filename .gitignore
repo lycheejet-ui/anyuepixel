@@ -1,0 +1,38 @@
+# ============================================================
+# ANYUE Pixel Buddy — Git 忽略规则
+# ============================================================
+
+# ---- ESP-IDF 构建产物 ----
+build/
+build*/
+*.bin
+*.elf
+*.map
+*.o
+*.a
+*.d
+compile_commands.json
+
+# ---- ESP-IDF 本地配置 ----
+# 仅跟踪 sdkconfig.defaults（构建基线），sdkconfig 为本地生成结果
+sdkconfig
+sdkconfig.old
+
+# ---- ESP-IDF 组件管理器下载的依赖 ----
+# 由 dependencies.lock 固定版本，克隆后自动重新下载
+managed_components/
+
+# ---- Waveshare 官方参考仓库（第三方代码，不入库）----
+# 保留方式见 README「参考仓库」一节
+ESP32-S3-Touch-AMOLED-2.16/
+
+# ---- 编辑器与操作系统 ----
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*~
+
+# ---- 日志与临时文件 ----
+*.log
+tmp/

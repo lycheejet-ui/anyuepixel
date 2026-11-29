@@ -1,0 +1,63 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "esp_err.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define SETTINGS_DEFAULT_BRIGHTNESS     65U
+#define SETTINGS_DEFAULT_VOLUME         60U
+#define SETTINGS_DEFAULT_MUTED          false
+#define SETTINGS_DEFAULT_TIMEOUT_SEC    60U
+
+/**
+ * @brief 系统级持久化设置
+ */
+typedef struct {
+    uint8_t brightness;          /*!< AMOLED 亮度 (10 ~ 100) */
+    uint8_t volume;              /*!< 扬声器主音量 (0 ~ 100) */
+    bool muted;                  /*!< 是否静音 */
+    uint16_t screen_timeout_sec; /*!< 息屏超时秒数 (30/60/120/180/300/600/900) */
+} app_settings_t;
+
+/**
+ * @brief 初始化系统设置存储（从 NVS 加载并校验范围）
+ */
+esp_err_t settings_store_init(void);
+
+/**
+ * @brief 获取当前缓存的系统设置快照
+ */
+void settings_store_get(app_settings_t *out);
+
+/**
+ * @brief 判断超时秒数是否在允许档位内
+ */
+bool settings_store_is_valid_timeout(uint16_t timeout_sec);
+
+/**
+ * @brief 仅在值发生变化时将亮度写入 NVS
+ */
+esp_err_t settings_store_save_brightness(uint8_t brightness);
+
+/**
+ * @brief 仅在值发生变化时将音量写入 NVS
+ */
+esp_err_t settings_store_save_volume(uint8_t volume);
+
+/**
+ * @brief 仅在值发生变化时将静音状态写入 NVS
+ */
+esp_err_t settings_store_save_muted(bool muted);
+
+/**
+ * @brief 仅在值发生变化时将息屏超时时间写入 NVS
+ */
+esp_err_t settings_store_save_timeout_sec(uint16_t timeout_sec);
+
+#ifdef __cplusplus
+}
+#endif

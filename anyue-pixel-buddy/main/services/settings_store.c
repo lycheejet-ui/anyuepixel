@@ -1,0 +1,188 @@
+#include "settings_store.h"
+#include "nvs.h"
+#include "esp_log.h"
+
+static const char *TAG = "settings_store";
+
+#define SETTINGS_NVS_NAMESPACE  "anyue_cfg"
+#define KEY_BRIGHTNESS          "brightness"
+#define KEY_VOLUME              "volume"
+#define KEY_MUTED               "muted"
+#define KEY_TIMEOUT_SEC         "timeout_s"
+
+static app_settings_t s_cached = {
+    .brightness = SETTINGS_DEFAULT_BRIGHTNESS,
+    .volume = SETTINGS_DEFAULT_VOLUME,
+    .muted = SETTINGS_DEFAULT_MUTED,
+    .screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC,
+};
+static bool s_initialized = false;
+
+static uint8_t sanitize_brightness(uint8_t val)
+{
+    if (val < 10U) {
+        return 10U;
+    }
+    if (val > 100U) {
+        return 100U;
+    }
+    return val;
+}
+
+static uint8_t sanitize_volume(uint8_t val)
+{
+    if (val > 100U) {
+        return 100U;
+    }
+    return val;
+}
+
+bool settings_store_is_valid_timeout(uint16_t timeout_sec)
+{
+    switch (timeout_sec) {
+    case 30U:
+    case 60U:
+    case 120U:
+    case 180U:
+    case 300U:
+    case 600U:
+    case 900U:
+        return true;
+    default:
+        return false;
+    }
+}
+
+esp_err_t settings_store_init(void)
+{
+    if (s_initialized) {
+        return ESP_OK;
+    }
+
+    s_cached.brightness = SETTINGS_DEFAULT_BRIGHTNESS;
+    s_cached.volume = SETTINGS_DEFAULT_VOLUME;
+    s_cached.muted = SETTINGS_DEFAULT_MUTED;
+    s_cached.screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC;
+
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READONLY, &handle);
+    if (ret == ESP_OK) {
+        uint8_t u8_val = 0;
+        uint16_t u16_val = 0;
+
+        if (nvs_get_u8(handle, KEY_BRIGHTNESS, &u8_val) == ESP_OK) {
+            s_cached.brightness = sanitize_brightness(u8_val);
+        }
+        if (nvs_get_u8(handle, KEY_VOLUME, &u8_val) == ESP_OK) {
+            s_cached.volume = sanitize_volume(u8_val);
+        }
+        if (nvs_get_u8(handle, KEY_MUTED, &u8_val) == ESP_OK) {
+            s_cached.muted = (u8_val != 0U);
+        }
+        if (nvs_get_u16(handle, KEY_TIMEOUT_SEC, &u16_val) == ESP_OK &&
+            settings_store_is_valid_timeout(u16_val)) {
+            s_cached.screen_timeout_sec = u16_val;
+        }
+        nvs_close(handle);
+    } else if (ret != ESP_ERR_NVS_NOT_FOUND) {
+        ESP_LOGW(TAG, "打开 NVS 失败，使用默认设置: %s", esp_err_to_name(ret));
+    }
+
+    s_initialized = true;
+    ESP_LOGI(TAG, "设置加载完成: 亮度=%u%%, 音量=%u%%, 静音=%d, 超时=%us",
+             (unsigned)s_cached.brightness, (unsigned)s_cached.volume,
+             s_cached.muted ? 1 : 0, (unsigned)s_cached.screen_timeout_sec);
+    return ESP_OK;
+}
+
+void settings_store_get(app_settings_t *out)
+{
+    if (out != NULL) {
+        *out = s_cached;
+    }
+}
+
+esp_err_t settings_store_save_brightness(uint8_t brightness)
+{
+    uint8_t clean = sanitize_brightness(brightness);
+    if (s_cached.brightness == clean) {
+        return ESP_OK;
+    }
+    s_cached.brightness = clean;
+
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = nvs_set_u8(handle, KEY_BRIGHTNESS, clean);
+    if (ret == ESP_OK) {
+        ret = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return ret;
+}
+
+esp_err_t settings_store_save_volume(uint8_t volume)
+{
+    uint8_t clean = sanitize_volume(volume);
+    if (s_cached.volume == clean) {
+        return ESP_OK;
+    }
+    s_cached.volume = clean;
+
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = nvs_set_u8(handle, KEY_VOLUME, clean);
+    if (ret == ESP_OK) {
+        ret = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return ret;
+}
+
+esp_err_t settings_store_save_muted(bool muted)
+{
+    if (s_cached.muted == muted) {
+        return ESP_OK;
+    }
+    s_cached.muted = muted;
+
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = nvs_set_u8(handle, KEY_MUTED, muted ? 1U : 0U);
+    if (ret == ESP_OK) {
+        ret = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return ret;
+}
+
+esp_err_t settings_store_save_timeout_sec(uint16_t timeout_sec)
+{
+    if (!settings_store_is_valid_timeout(timeout_sec)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (s_cached.screen_timeout_sec == timeout_sec) {
+        return ESP_OK;
+    }
+    s_cached.screen_timeout_sec = timeout_sec;
+
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = nvs_set_u16(handle, KEY_TIMEOUT_SEC, timeout_sec);
+    if (ret == ESP_OK) {
+        ret = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return ret;
+}

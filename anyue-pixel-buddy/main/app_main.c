@@ -1,0 +1,58 @@
+#include "esp_err.h"
+#include "esp_log.h"
+#include "nvs_flash.h"
+#include "board_audio.h"
+#include "board_display.h"
+#include "board_imu.h"
+#include "board_keys.h"
+#include "board_pmu.h"
+#include "board_rtc.h"
+#include "power_manager.h"
+#include "settings_store.h"
+#include "ui_hw_baseline.h"
+
+static const char *TAG = "app_main";
+
+void app_main(void)
+{
+    // 1. 初始化 NVS 存储并加载持久化系统设置
+    esp_err_t ret = nvs_flash_init();
+    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        ret = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(ret);
+    ESP_ERROR_CHECK(settings_store_init());
+
+    app_settings_t settings;
+    settings_store_get(&settings);
+
+    // 2. 初始化官方 BSP 显示屏、触摸与共享 I2C1 总线，并应用持久化亮度
+    if (board_display_init() == NULL) {
+        ESP_LOGE(TAG, "显示初始化失败，停止启动");
+        return;
+    }
+    board_display_set_brightness((int)settings.brightness);
+
+    // 3. 在共享 I2C1 / I2S1 / GPIO 上依次初始化各硬件外设（单项失败不阻塞基线启动）
+    ESP_LOGI(TAG, "BSP 外设自检: PMU=%s, RTC=%s, IMU=%s, AUDIO=%s, KEYS=%s",
+             board_pmu_init() == ESP_OK ? "PASS" : "FAIL",
+             board_rtc_init() == ESP_OK ? "PASS" : "FAIL",
+             board_imu_init() == ESP_OK ? "PASS" : "FAIL",
+             board_audio_init((int)settings.volume, settings.muted) == ESP_OK ? "PASS" : "FAIL",
+             board_keys_init() == ESP_OK ? "PASS" : "FAIL");
+
+    // 4. 启动共享电源管理与息屏/按键轮询服务
+    ESP_ERROR_CHECK(power_manager_init());
+
+    // 5. 在 LVGL 互斥锁保护下构建第二阶段硬件基线界面与系统设置面板
+    if (board_display_lock(-1)) {
+        ui_hw_baseline_create();
+        board_display_unlock();
+    } else {
+        ESP_LOGE(TAG, "获取 LVGL 锁失败");
+        return;
+    }
+
+    ESP_LOGI(TAG, "ANYUE PIXEL BUDDY 第二阶段硬件基线与电源管理启动完成");
+}
