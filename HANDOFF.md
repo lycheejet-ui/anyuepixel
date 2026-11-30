@@ -1,31 +1,40 @@
 # 交接说明（HANDOFF）
 
 > 给接手的开发者 / AI：先读本文件，再读 `AGENTS.md`（工程规则）与 `PRODUCT_SPEC.md`（产品规格）。
-> 最后更新：2026-11-29，提交 `c4cc3cf`。
+> 最后更新：2026-11-30，分支 `feat/clock-weather`（基于 `main` `52f868b`，PR 待审）。
 
 ---
 
 ## 1. 一句话状态
 
-硬件基线、品牌开关机动画、网络基础层、数字宠物**已完成并编译通过**；四大应用中还剩**时钟天气、行情、语音助手**未做。
-所有代码已推送，工作区干净。**尚未在任何真机上烧录验证**。
+硬件基线、品牌开关机动画、网络基础层、数字宠物、**时钟与天气（含四应用轻量 UI Shell、Noto Sans SC 中文字库与 `espressif/cjson` 统一解析规范）已完成并编译 / 主机单测通过**；四大应用中还剩**股票行情、语音助手「小悦」**待开发。
+所有已有改动已推送或即将通过 PR 合并，**尚未在任何真机上烧录验证（0% Hardware PASS）**。
 
 ---
 
-## 2. 构建环境
+## 2. 构建环境与实测资源
 
 ```bash
 # ESP-IDF v6.0.2 已安装，但不在 PATH，必须用 EIM 激活脚本
 source ~/.espressif/tools/activate_idf_v6.0.2.sh
 
 cd anyue-pixel-buddy
-idf.py build                      # 增量构建
+idf.py build                      # 增量构建（注意：默认 build/ 若曾半删除请改用 build_clean）
 idf.py -B build_clean build       # 全新构建（见下方陷阱 7）
+
+# 主机侧纯 C 单元测试（无需硬件）
+./tests/host/run_tests.sh
 ```
 
 - 目标芯片：ESP32-S3，16 MB Flash / 8 MB PSRAM
 - 分区：`factory` 8 MB、`storage` SPIFFS 7 MB、`nvs` **仅 24 KB**
-- 当前固件 **1,963,856 B**，分区占用 23%；**DIRAM 73.04%，仅剩约 92 KB** —— 新增功能要注意内部 RAM
+- 当前固件：`anyue_pixel_buddy.bin` **`3,234,656 B`（`0x315b60`）**（`idf size` `Total image size: 3,234,545 B`），`factory` 分区占用 39%，**剩余 `5,153,952 B`（61% 空闲）**
+- 内部 SRAM（**DIRAM**）：**`250,313 / 341,760 B`（`73.24%`，静态剩余 `91,447 B`）** —— 后续功能须继续严控内部 RAM（`liblvgl__lvgl.a` 因 IRAM 加速占约 108 KB，建议后续实机阶段评估开启 `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y`）
+- 字体资源占用（全部位于 Flash `.rodata`，`0 B` DIRAM）：
+  - `font_anyue_cjk_18.c.obj`（18px 完整 GB2312 + 标点 + ASCII）：**`878,844 B`**（压缩位图 `808,227 B`）
+  - `font_anyue_title_22.c.obj`（22px 静态标题子集 + ASCII）：**`17,555 B`**（压缩位图 `15,851 B`）
+  - `lv_font_montserrat_32` + `lv_font_montserrat_48`：`45,921 B` + `96,737 B`
+- PSRAM 运行期图形缓冲：宠物页 7× 帧缓冲 `225,792 B` + 时钟页小悦 2× 头像缓冲 `18,432 B`
 
 ---
 
@@ -33,27 +42,34 @@ idf.py -B build_clean build       # 全新构建（见下方陷阱 7）
 
 ```
 anyue-pixel-buddy/main/
-├── app_main.c              启动编排：NVS → 设置 → 显示 → 外设 → 电源 → 宠物 → 网络 → UI
+├── app_main.c              启动编排：NVS → 设置 → 显示 → 外设 → 电源 → 宠物 → 网络 → 天气 → UI
 ├── Kconfig.projbuild       后端地址 / NTP / 默认城市
 ├── board/                  板级驱动（display / audio / imu / keys / pmu / rtc）
 ├── services/
-│   ├── power_manager.c     电源状态机、息屏、关机与失败回滚、电量与续航估算
-│   ├── settings_store.c    NVS：亮度 / 音量 / 静音 / 息屏超时
-│   ├── wifi_manager.c      STA 状态机、扫描、连接、退避重连（worker 任务）
-│   ├── time_sync.c         SNTP 校时 + 回写 PCF85063 RTC
-│   ├── api_client.c        HTTPS 客户端（强制 https、CA 校验、退避重试）
-│   ├── api_contract.h      后端接口路径与设备侧数据结构
-│   └── pet_state.c         宠物状态机、心情/等级、批量 NVS 持久化
+│   ├── power_manager.c     电源状态机、息屏、关机前 pet_state_flush() 与失败回滚、续航估算
+│   ├── settings_store.c    NVS：亮度 / 音量 / 静音 / 息屏超时 / 天气城市
+│   ├── wifi_manager.c      STA 状态机、扫描状态保护、连接、退避重连、取 IP 后联动 SNTP
+│   ├── time_sync.c         开机从有效 RTC 恢复系统时间 + SNTP 校时 + 回写 PCF85063 RTC
+│   ├── api_client.c        HTTPS 客户端（强制 https、CA 校验、超限/证书错停重试）
+│   ├── api_contract.h      后端接口路径与设备侧数据结构（含 city_name）
+│   ├── json_util.{h,c}     统一 JSON 安全解析规范（espressif/cjson、UTF-8、边界校验）
+│   ├── weather_logic.{h,c} 天气纯 C 逻辑（解析、缓存过期、HTTP 分类、状态机）
+│   ├── weather_service.c   异步天气后台任务（30 分钟刷新、断网/错保留缓存、城市切换）
+│   └── pet_state.c         宠物状态机、心情/等级、30 秒节流 NVS 持久化
 └── ui/
-    ├── ui_hw_baseline.c    顶栏 + 宠物视图 + 诊断面板（原硬件仪表盘已迁入此处）
-    ├── ui_pet.c            宠物渲染（帧缓冲合成）、触摸手势、IMU 摇晃
+    ├── ui_hw_baseline.c    顶栏（经校时时间 + Wi-Fi + 电量）+ 四应用 Shell + 诊断面板（按需轮询）
+    ├── ui_shell.{h,c}      轻量四应用切换壳（小悦 / 天气 / 行情占位 / 语音占位）+ 定时器启停
+    ├── ui_fonts.{h,c}      CJK 回退链（title_22 → body_18 → [binfont 预留] → montserrat_18）
+    ├── ui_pet.c            宠物渲染（7× PSRAM 最近邻）、触摸手势、IMU 摇晃、后台暂停
+    ├── ui_clock_weather.c  480×480 时钟与天气桌面伴侣 UI（含 2× 小悦头像与城市切换弹窗）
     ├── ui_settings.c       设置面板（亮度/音量/超时/电量/息屏/关机/Wi-Fi/诊断）
     ├── ui_wifi.c           Wi-Fi 扫描列表与密码键盘
     ├── ui_splash.c         品牌开关机动画
-    └── assets/             生成的图像资源（勿手工改）
-```
+    └── assets/             生成的图像与字体资源（勿手工改；fonts/ 含 SIL OFL 1.1 许可）
 
-素材生成脚本：`tools/gen_brand_assets.py`（品牌字形）、`tools/gen_pet_assets.py`（宠物精灵表）。
+tools/                      gen_brand_assets.py / gen_pet_assets.py / gen_cjk_fonts.py
+tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
+```
 
 ---
 
@@ -67,32 +83,27 @@ anyue-pixel-buddy/main/
 | 4 | 开关机品牌动画 + 关机失败回滚 | PR #1 → `1ff9e41` |
 | 5 | 网络基础：Wi-Fi / SNTP / 后端契约 / HTTPS 客户端 | `f03105e` |
 | 6 | 数字宠物：渲染、手势、摇晃、状态持久化 | `c4cc3cf` |
+| 7 | **M7.1–M7.4**：RTC 启动恢复、Wi-Fi/宠物节流修复；`espressif/cjson` + `json_util` + `weather_service`；Noto Sans SC CJK 字体、四应用轻量 Shell 与 Clock & Weather UI；主机单测与文档同步 | `ee1f0b6` / `a43eb81` / `a6a5795`（`feat/clock-weather`） |
 
-`main` 当前为 `c4cc3cf`。
+`main` 上游基线为 `52f868b`；当前工作在分支 `feat/clock-weather`。
 
 ---
 
-## 5. 未完成
+## 5. 未完成与后续规划
 
-### 5.1 时钟天气（建议先做，前置条件已齐）
-- 前置：`time_sync`（SNTP + RTC）、`api_client`、`BACKEND_API.md` 的 `/v1/weather` 契约
-- 待做：JSON 解析（建议引入 `json` 组件用 cJSON）、天气页面 UI、30 分钟缓存与「数据过期」标记
-- 注意：`CONFIG_ANYUE_DEFAULT_CITY_ID` 已定义，但还没有代码消费它
+### 5.1 股票行情（Next 2 — `feat/market`）
+- 契约：`/v1/market/quote`、`/v1/market/lookup`（默认 `SSE:000001` 上证指数），直接复用 `json_util` 与 `espressif/cjson`。
+- 金额为 ×1000 定点整数，涨跌幅用基点，**不要用浮点**；`delayed=true` 必须在界面显式标注，不得将延迟数据称为实时行情。
 
-### 5.2 股票行情
-- 契约：`/v1/market/quote`、`/v1/market/lookup`
-- 金额为 ×1000 定点整数，**不要用浮点**
-- `delayed=true` 必须在界面标注
+### 5.2 语音助手「小悦」（Next 3 — `feat/xiaoyue-voice`）
+- 契约：`POST /v1/assistant/turn`（`audio/wav` 裸音频）。
+- **缺口**：`api_client` 目前仅支持 JSON POST，需在不重写现有客户端的前提下扩展原始二进制 WAV 上传（禁止 Base64 JSON 膨胀）。
+- 动作白名单与二次确认逻辑见 `BACKEND_API.md` §2.4；待办/提醒/记事需使用 7 MB `storage` SPIFFS 分区持久化（勿用仅 24 KB 的 NVS）。
 
-### 5.3 语音助手「小悦」
-- 契约：`POST /v1/assistant/turn`（`audio/wav` 裸音频）
-- **缺口**：`api_client` 目前只支持 JSON POST，需要扩展成支持原始二进制上传
-- 动作白名单与二次确认逻辑见 `BACKEND_API.md` §2.4
-
-### 5.4 收尾项
-- 宠物 `found` / `route` / `done` 三组动画已接入数据结构但**无触发场景**，应留给待办/提醒联动
-- 宠物等级与心情目前只在宠物页显示，未与其他模块联动
-- 中文字库未启用，界面文案为英文（Montserrat 无 CJK 字形）。若要中文 UI，需先接入 CJK 字体子集
+### 5.3 收尾项
+- 宠物 `found` / `route` / `done` 三组动画已接入数据结构但**无触发场景**，留待语音助手与待办/提醒联动。
+- 如后续需要支持 GB2312 以外生僻字，可通过 `ui_fonts_mount_ext_binfont()` 从 SPIFFS `storage` 分区挂载 `lv_binfont_create()` 二进制字库，不引入 FreeType。
+- 实机调试时如遇 TLS 握手内部堆吃紧，可评估启用 `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y`。
 
 ---
 
@@ -106,7 +117,7 @@ anyue-pixel-buddy/main/
 
 4. **全屏 `opa_layered` 会申请约 460 KB 图层缓冲**。淡入淡出请用逐对象 `image_opa` + 背景 `bg_opa`/`bg_color`。
 
-5. **不要用 `lv_image_set_scale` 放大像素画**。LVGL 软件变换的 `MAX_BUF_SIZE` 只有 3840 字节，336 宽的 ARGB8888 输出每次只处理 2 行，一帧要上百次 malloc。正确做法见 `ui_pet.c`：帧变化时手动最近邻展开到 PSRAM 帧缓冲。
+5. **不要用 `lv_image_set_scale` 放大像素画**。LVGL 软件变换的 `MAX_BUF_SIZE` 只有 3840 字节，336 宽的 ARGB8888 输出每次只处理 2 行，一帧要上百次 malloc。正确做法见 `ui_pet.c` / `ui_clock_weather.c`：帧变化时手动最近邻展开到 PSRAM 帧缓冲。
 
 6. **A8 图像必须配 `image_recolor`**。LVGL 对 A8 走的是「用 recolor 作为绘制色」的分支，不设颜色会画成黑色。详见 `ui_splash.c`。
 
@@ -114,9 +125,13 @@ anyue-pixel-buddy/main/
 
 8. **向他人 fork 的 PR 分支推送**：本仓库遇到过 `maintainerCanModify=true` 的 PR，此时可以直接 `git push https://github.com/<fork-owner>/anyuepixel.git HEAD:<branch>`，无需对方授权。推送前先 `git push --dry-run` 确认权限。
 
-9. **网络调用不得在 UI 任务里做**。`api_client` / `wifi_manager` 都是同步阻塞实现，只能在后台任务调用；UI 只读快照。这条已写入 `AGENTS.md`。
+9. **网络调用与 JSON 解析不得在 UI 任务里做**。`api_client` / `wifi_manager` / `weather_service` 均为后台阻塞实现，JSON 解析须通过 `json_util` 在后台服务任务完成并立即释放 `cJSON` 树；UI 只读快照。
 
-10. **NVS 只有 24 KB**。Wi-Fi 凭据 + 设置 + 宠物状态共用，多网络场景要留意容量。
+10. **NVS 只有 24 KB**。Wi-Fi 凭据 + 设置（含 `city_id`）+ 宠物状态共用，多网络或任务笔记不得塞进 NVS。
+
+11. **ESP-IDF v6.0.2 内置树已无 `json` 组件**：已通过 `main/idf_component.yml` 引入官方 `espressif/cjson`（`1.7.19~2`），各业务模块统一调用 `services/json_util.h`。
+
+12. **中文字库由 `tools/gen_cjk_fonts.py` 生成，禁止手工编辑 `.c`**：新增静态 UI 中文字符后运行脚本重新生成并核查覆盖率 100%；LVGL 内置 Montserrat 字体不含 `°`/`℃`，温度单位及中文标点须使用 `ui_font_body_18()`。
 
 ---
 
@@ -124,7 +139,9 @@ anyue-pixel-buddy/main/
 
 | 项目 | 状态 |
 |---|---|
-| 全量编译（ESP-IDF v6.0.2） | **PASS**，0 error / 0 warning |
+| 全量编译（ESP-IDF v6.0.2） | **PASS**，0 error / 0 warning（项目代码） |
+| 主机侧单元测试（`tests/host/run_tests.sh`） | **PASS**（RTC 恢复校验 + 天气 JSON / 错误 / 缓存过期 10 场景全过） |
+| 中文字库静态 UI 覆盖率（`gen_cjk_fonts.py`） | **PASS**（100% 覆盖全部扫描 UI 字符） |
 | 品牌字形还原（与原始 Logo 逐像素比对） | **PASS**，可见像素零丢失 |
 | 宠物渲染（与 PIL 最近邻+合成逐位比对） | **PASS**，4 个单元零差异 |
 | 开机/关机动画时长断言 | **PASS**（编译期 `_Static_assert`） |
@@ -132,12 +149,13 @@ anyue-pixel-buddy/main/
 
 烧录后优先验证：
 
-1. 冷启动：Logo 动画 4.0 s → 宠物页正常显示，精灵不模糊
-2. 宠物帧率：`scan`（120 ms/帧）与 `walk`（150 ms/帧）是否流畅
-3. 轻触/滑动/摇晃是否都能正确触发，摇晃不误触
-4. 关机失败回滚（用 `-DANYUE_FAULT_INJECT_SHUTDOWN_FAIL=1` 构建）
-5. Wi-Fi 扫描/连接/重连，密码不泄漏到日志
-6. 长时间运行：NVS 写入频率、内存是否泄漏
+1. 冷启动：Logo 动画 4.0 s → 四应用 Shell（默认宠物页）正常显示，中文字体清晰无 `□` 缺字
+2. 应用切换：底部四栏切换流畅，切出宠物页时后台动画/IMU 停止占用，切回立即恢复
+3. 时钟与天气：离线重启从 PCF85063 RTC 恢复时间；联网后 SNTP 自动校时并写回 RTC；天气显示、手动刷新、城市切换持久化与断网/过期标注正确
+4. 宠物帧率与节流：轻触/滑动/摇晃流畅，30 秒内多次互动不高频刷写 NVS，关机前状态落盘
+5. 关机失败回滚（用 `-DANYUE_FAULT_INJECT_SHUTDOWN_FAIL=1` 构建）
+6. Wi-Fi 扫描/连接/重连（已连接状态下扫描不丢状态），密码不泄漏到日志
+7. 长时间运行：内部 DIRAM 剩余水位（`esp_get_free_internal_heap_size()`）与内存是否泄漏
 
 ---
 
@@ -155,7 +173,7 @@ anyue-pixel-buddy/main/
 
 ## 9. 上手建议
 
-1. 先跑通 `idf.py -B build_clean build`，确认工具链正常
-2. 读 `AGENTS.md` 的 §5（架构）、§6（素材）、§8（工作流）
-3. 从**时钟天气**开始：前置条件最全，且能顺带把 JSON 解析与缓存层搭好，行情可直接复用
-4. 每完成一个功能就更新 `README.md` 的进度表与 `AGENTS.md` 的相关约束
+1. 先跑通 `./tests/host/run_tests.sh` 与 `idf.py -B build_clean build`，确认工具链与主机单测正常
+2. 读 `AGENTS.md` 的 §5（架构）、§6（素材）、§8（工作流）以及 `GEMINI_HANDOFF_REVIEW.md`
+3. 下一阶段按 `feat/market`（复用 `json_util` + `espressif/cjson`）→ `feat/xiaoyue-voice` 顺序推进
+4. 每完成一个功能就更新 `README.md`、`HANDOFF.md` 与相关规格文档

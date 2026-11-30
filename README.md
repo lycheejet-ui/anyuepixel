@@ -12,15 +12,21 @@
 |---|---|---|
 | 第一阶段 | 官方 LVGL 9 基线示例验证（显示、触摸链路打通） | 已完成 |
 | 第二阶段 | BSP 硬件基线与电源管理：显示/触摸、PMU、RTC、IMU、按键、音频、设置面板 | 已完成 |
-| 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 已完成（开关机动画；宠物形象素材就绪待接入） |
+| 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 已完成（悦先行开关机动画 + 小悦精灵表与状态机） |
 | 第四阶段 | 网络基础：Wi-Fi 连接、SNTP 校时、后端契约与 HTTPS 客户端 | 已完成 |
-| 第五阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 数字宠物已完成；其余三项待开发 |
+| 第五阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 数字宠物、时钟与天气及四应用 UI Shell 已完成；行情与语音助手待开发 |
 
 第二阶段已实现：共享 I²C1 总线上的 AXP2101 电源管理、PCF85063 RTC、QMI8658 IMU，ES8311/ES7210 音频通路，GPIO18 按键，以及 NVS 持久化的亮度/音量设置与息屏策略。
 
-第三阶段已完成「悦先行」开/关机动画：从 `logo_anim_pack` 原始位图拆出「悦」「先」「行」三个字形与红弧（A8 掩码，共 52.1 KB），由 `ui_splash.c` 以 LVGL 动画驱动，开机 4.0 s、关机 3.6 s；关机失败可完整回滚。数字宠物的精灵渲染尚未接入。
+第三阶段已完成「悦先行」开/关机动画：从 `logo_anim_pack` 原始位图拆出「悦」「先」「行」三个字形与红弧（A8 掩码，共 52.1 KB），由 `ui_splash.c` 以 LVGL 动画驱动，开机 4.0 s、关机 3.6 s；关机失败可完整回滚。
 
-第四阶段已完成网络基础：`wifi_manager` 提供扫描/连接/断开/忘记与退避自动重连，凭据由 ESP-IDF 写入 NVS 且不打印密码；`time_sync` 通过 SNTP 校时并回写 PCF85063 RTC；`api_client` 强制 HTTPS + CA 校验，带超时与退避重试；后端契约见 [`BACKEND_API.md`](BACKEND_API.md)。设置面板已提供可用的 Wi-Fi 配置界面，主界面顶栏显示网络状态。网关地址通过 `CONFIG_ANYUE_API_BASE_URL` 注入，留空即保持离线模式。
+第四阶段已完成网络基础：`wifi_manager` 提供扫描/连接/断开/忘记与退避自动重连，凭据由 ESP-IDF 写入 NVS 且不打印密码；`time_sync` 支持开机从有效 PCF85063 RTC 恢复系统时间、SNTP 校时并回写硬件 RTC；`api_client` 强制 HTTPS + CA 校验，带超时与退避重试；后端契约见 [`BACKEND_API.md`](BACKEND_API.md)。设置面板已提供可用的 Wi-Fi 配置界面，主界面顶栏显示网络状态。网关地址通过 `CONFIG_ANYUE_API_BASE_URL` 注入，留空即保持离线模式。
+
+第五阶段已落地 **数字宠物（Milestone 6）** 与 **时钟与天气（Milestone 7）**：
+- **数字宠物**：`ui_pet.c` + `pet_state.c` 从 `xiaoyue_sheet.bin`（13 组动画 / 49 帧 / 516,096 B）按 7× 最近邻展开至 PSRAM 帧缓冲，支持轻触/滑动/10 Hz 摇晃互动、心情等级与 30 秒节流 NVS 持久化（关机前同步落盘）。
+- **时钟与天气及四应用轻量 Shell**：`ui_shell.c` 提供顶部状态栏 + 底部四应用切换栏（「小悦 / 天气 / 行情 / 语音」，行情与语音为深色占位页）；`services/weather_service.c` 基于 `espressif/cjson` 与统一 `json_util.c` 后台异步拉取 `/v1/weather`（30 分钟刷新、90 分钟过期标注、断网与报错保留缓存、NVS 城市持久化）；构建期由 `tools/gen_cjk_fonts.py` 从 Noto Sans SC 生成 LVGL 9 18px（完整 GB2312）与 22px 标题 C 字库（`SIL OFL 1.1`），并预留 `lv_binfont_create()` SPIFFS 扩展字库接口。
+
+> **验证说明**：当前全部代码已完成编译与主机侧单元测试验证，**尚未在物理开发板实机烧录验证**。
 
 ## 硬件平台
 
@@ -60,7 +66,7 @@
 
 两个动画均以纯黑起始、纯黑收尾，与屏幕点亮/熄灭衔接。
 
-> **接入注意**：480×480 RGB565 单帧约 450 KB，100 帧开机动画原始存储需约 45 MB，远超 16 MB Flash。必须在「LVGL 程序化重建（推荐，几乎不占存储）」「构建期 JPEG/RLE 帧序列（需实测预算）」「降低帧数」三者中择一并实测。详见 [`AGENTS.md`](AGENTS.md) 第 6 节。
+> **实现方案**：已在 PR #1 中采用 **LVGL 程序化 A8 掩码方案**（[`ui_splash.c`](anyue-pixel-buddy/main/ui/ui_splash.c) + [`gen_brand_assets.py`](anyue-pixel-buddy/tools/gen_brand_assets.py)），拆分为 4 个 A8 掩码 + 高光条（共约 52 KB Flash），兼顾 100% 原始字形还原与轻量存储；详见 [`PR_REVIEW_FIX_REPORT.md`](PR_REVIEW_FIX_REPORT.md)。
 
 ## 仓库结构
 
@@ -69,18 +75,20 @@ anyuepixel/
 ├── AGENTS.md                  # 工程规则：产品范围、引脚映射、架构、素材与安全约束
 ├── PRODUCT_SPEC.md            # V1 产品规格
 ├── REUSE_AUDIT.md             # 官方仓库源码资产复用与许可证审计
-├── BACKEND_API.md             # 后端 API 契约（供网关实现方对接）
+├── BACKEND_API.md             # 后端 API 契约（网关实现方对接用）
+├── GEMINI_HANDOFF_REVIEW.md   # 代码接手审查与工程健康核查报告
 ├── xiaoyue_pack/              # ★ 小悦像素形象与动画素材
 ├── logo_anim_pack/            # ★ 「悦先行」开关机动画素材
 ├── anyue-pixel-buddy/         # ★ 产品固件工程（ESP-IDF 项目根）
 │   ├── main/
 │   │   ├── app_main.c         # 启动流程编排
 │   │   ├── board/             # 板级驱动：display / audio / imu / keys / pmu / rtc
-│   │   ├── services/          # 服务层：电源管理、设置持久化、Wi-Fi、SNTP、HTTPS 客户端、宠物状态
-│   │   ├── ui/                # LVGL 界面：数字宠物、设置面板、Wi-Fi 配置、诊断面板、品牌动画
+│   │   ├── services/          # 服务层：电源、设置、Wi-Fi、SNTP/RTC、HTTPS、JSON、天气、宠物状态
+│   │   ├── ui/                # LVGL 界面：四应用 Shell、宠物、时钟天气、设置/Wi-Fi/诊断、品牌动画、CJK 字体
 │   │   └── Kconfig.projbuild  # 后端地址、NTP 服务器、默认城市
 │   ├── components/XPowersLib/ # AXP2101 驱动（MIT）
-│   ├── tools/                 # 品牌素材生成脚本
+│   ├── tools/                 # 品牌/宠物/CJK 字体生成脚本
+│   ├── tests/host/            # 主机侧纯 C 单元测试（run_tests.sh）
 │   ├── partitions.csv         # 分区表（8 MB factory + 7 MB SPIFFS）
 │   ├── sdkconfig.defaults     # 构建基线配置
 │   └── dependencies.lock      # 组件版本锁定
@@ -104,8 +112,12 @@ cd anyue-pixel-buddy
 # 首次初始化
 idf.py set-target esp32s3
 
-# 构建
+# 构建（或独立洁净目录构建）
 idf.py build
+idf.py -B build_clean build
+
+# 主机侧纯 C 单元测试（无需硬件）
+./tests/host/run_tests.sh
 
 # 烧录并监视串口（端口以 ls /dev/cu.* 实际结果为准）
 idf.py -p /dev/cu.usbmodemXXXX flash monitor
@@ -147,9 +159,13 @@ cd ESP32-S3-Touch-AMOLED-2.16 && git checkout e8e5d13
 |---|---|---|
 | Waveshare `esp32_s3_touch_amoled_2_16` | 2.0.1 | Apache-2.0 |
 | Waveshare `esp_lcd_touch_cst9217` | 2.0.0 | Apache-2.0 |
+| Waveshare `qmi8658` | 2.0.2 | Apache-2.0 |
 | LVGL | 9.6.0 | MIT |
-| `esp_lvgl_adapter` / `esp_lcd_co5300` / `esp_lcd_touch` / `esp_codec_dev` | — | Apache-2.0 |
+| `espressif/esp_lvgl_adapter` | 0.6.4 | Apache-2.0 |
+| `espressif/cjson` | 1.7.19~2 | MIT |
+| `esp_lcd_co5300` / `esp_lcd_touch` / `esp_codec_dev` | 2.2.0 / 1.2.1 / 1.5.11 | Apache-2.0 |
 | XPowersLib | 本地随附 | MIT |
+| Noto Sans SC（子集字体资产） | — | SIL OFL 1.1（[`OFL.txt`](anyue-pixel-buddy/main/ui/assets/fonts/OFL.txt)） |
 
 详见 [`REUSE_AUDIT.md`](REUSE_AUDIT.md)。
 
@@ -163,6 +179,7 @@ cd ESP32-S3-Touch-AMOLED-2.16 && git checkout e8e5d13
 ## 文档索引
 
 - [`HANDOFF.md`](HANDOFF.md) — **交接说明**：当前进度、代码地图、已知陷阱、下一步
+- [`GEMINI_HANDOFF_REVIEW.md`](GEMINI_HANDOFF_REVIEW.md) — **代码接手审查**：构建实测、技术债、文档差异与模块状态
 - [`AGENTS.md`](AGENTS.md) — 工程规则、引脚约束与素材规范（实现前必读）
 - [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md) — V1 产品规格
 - [`REUSE_AUDIT.md`](REUSE_AUDIT.md) — 源码资产复用与许可证审计

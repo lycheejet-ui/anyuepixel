@@ -107,6 +107,19 @@ static void test_2_missing_null_type_overflow_utf8_oversize(void)
     memcpy(huge, "{\"a\":1}", 7);
     assert(json_util_parse_object(huge, WEATHER_MAX_BODY_BYTES + 1U, WEATHER_MAX_BODY_BYTES) == NULL);
     assert(weather_classify_http_result(0, 200, true, false, true) == WEATHER_FETCH_PARSE);
+
+    /* json_util_get_bool 类型校验（true/false 正常，字符串/数字/null 拒绝） */
+    const char *bool_json = "{\"ok\":true,\"no\":false,\"str\":\"true\",\"num\":1,\"nil\":null}";
+    cJSON *broot = json_util_parse_object(bool_json, strlen(bool_json), WEATHER_MAX_BODY_BYTES);
+    assert(broot != NULL);
+    bool bval = false;
+    assert(json_util_get_bool(broot, "ok", &bval) == true && bval == true);
+    assert(json_util_get_bool(broot, "no", &bval) == true && bval == false);
+    assert(json_util_get_bool(broot, "str", &bval) == false);
+    assert(json_util_get_bool(broot, "num", &bval) == false);
+    assert(json_util_get_bool(broot, "nil", &bval) == false);
+    assert(json_util_get_bool(broot, "missing", &bval) == false);
+    cJSON_Delete(broot);
 }
 
 static void make_valid_sample(api_weather_t *out, int64_t updated_at)
@@ -189,6 +202,18 @@ static void test_3_to_9_state_machine_and_errors(void)
     weather_snapshot_apply_fetch(&empty_snap, WEATHER_FETCH_TLS, 0, NULL, base_unix, base_mono);
     assert(empty_snap.status == WEATHER_STATUS_ERROR);
     assert(empty_snap.has_data == false);
+
+    /* 未配置网关 -> status == WEATHER_STATUS_UNCONFIGURED */
+    weather_snapshot_t uncfg_snap;
+    weather_snapshot_init(&uncfg_snap, "guangzhou", false);
+    assert(uncfg_snap.status == WEATHER_STATUS_UNCONFIGURED);
+    assert(uncfg_snap.last_err == WEATHER_ERR_UNCONFIGURED);
+
+    /* 切换城市初始化应清空旧城市缓存 */
+    weather_snapshot_init(&snap, "shenzhen", true);
+    assert(snap.has_data == false);
+    assert(strcmp(snap.city_id, "shenzhen") == 0);
+    assert(snap.status == WEATHER_STATUS_LOADING);
 
     /* 9. 缓存过期（超过 WEATHER_STALE_AGE_SEC = 5400s） */
     weather_snapshot_init(&snap, "guangzhou", true);

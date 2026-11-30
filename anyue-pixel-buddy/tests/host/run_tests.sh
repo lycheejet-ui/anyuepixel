@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJ_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+
+CJSON_C="${PROJ_ROOT}/managed_components/espressif__cjson/cJSON/cJSON.c"
+if [[ ! -f "${CJSON_C}" ]]; then
+    echo "错误: 未找到 ${CJSON_C}，请先在 anyue-pixel-buddy/ 执行 idf.py reconfigure 或 build" >&2
+    exit 1
+fi
+
+OS_DEF="-D_DEFAULT_SOURCE"
+if [[ "$(uname -s)" == "Darwin" ]]; then
+    OS_DEF="-D_DARWIN_C_SOURCE"
+fi
+
+BIN_RTC="$(mktemp /tmp/anyue_test_rtc.XXXXXX)"
+BIN_WEATHER="$(mktemp /tmp/anyue_test_weather.XXXXXX)"
+trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}"' EXIT
+
+CFLAGS=(-Wall -Wextra -Werror -std=c11 "${OS_DEF}"
+    "-I${PROJ_ROOT}/tests/host/stubs"
+    "-I${PROJ_ROOT}/main/services"
+    "-I${PROJ_ROOT}/main/board"
+    "-I${PROJ_ROOT}/managed_components/espressif__cjson/cJSON")
+
+echo "[host-tests] 编译并运行 test_m7_1_rtc..."
+cc "${CFLAGS[@]}" \
+    "${PROJ_ROOT}/tests/host/test_m7_1_rtc.c" \
+    "${PROJ_ROOT}/main/services/time_sync.c" \
+    -o "${BIN_RTC}"
+"${BIN_RTC}"
+
+echo "[host-tests] 编译并运行 test_weather_and_rtc..."
+cc "${CFLAGS[@]}" \
+    "${PROJ_ROOT}/tests/host/test_weather_and_rtc.c" \
+    "${PROJ_ROOT}/main/services/json_util.c" \
+    "${PROJ_ROOT}/main/services/weather_logic.c" \
+    "${PROJ_ROOT}/main/services/time_sync.c" \
+    "${CJSON_C}" \
+    -lm -o "${BIN_WEATHER}"
+"${BIN_WEATHER}"
+
+echo "[host-tests] 全部主机侧单元测试通过。"
