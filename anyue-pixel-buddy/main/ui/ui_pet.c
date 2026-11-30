@@ -29,12 +29,13 @@
 #include "pet_anim_data.h"
 #include "pet_state.h"
 #include "power_manager.h"
+#include "ui_fonts.h"
 #include "ui_settings.h"
 
 static const char *TAG = "ui_pet";
 
 #define PET_VIEW_TOP        48
-#define PET_VIEW_H          (480 - PET_VIEW_TOP)
+#define PET_VIEW_H          380                      /* 480 - 顶栏(48) - 底部导航栏(52) */
 #define PET_SCALE           7U                       /* 整数倍放大 */
 #define PET_OUT             (PET_CELL * PET_SCALE)   /* 336 */
 #define PET_OUT_BYTES       (PET_OUT * PET_OUT * 2U)
@@ -75,6 +76,9 @@ static lv_obj_t *s_view;
 static lv_obj_t *s_img;
 static lv_obj_t *s_name_lbl;
 static lv_obj_t *s_mood_lbl;
+static lv_timer_t *s_anim_timer;
+static lv_timer_t *s_state_timer;
+static lv_timer_t *s_imu_timer;
 
 static pet_anim_id_t s_anim = PET_ANIM_IDLE;
 static uint32_t s_seq;
@@ -209,10 +213,10 @@ static void state_timer_cb(lv_timer_t *timer)
     pet_state_get(&snap);
 
     if (s_name_lbl != NULL) {
-        lv_label_set_text_fmt(s_name_lbl, "Xiaoyue  Lv.%u", (unsigned)snap.level);
+        lv_label_set_text_fmt(s_name_lbl, "小悦  Lv.%u", (unsigned)snap.level);
     }
     if (s_mood_lbl != NULL) {
-        lv_label_set_text_fmt(s_mood_lbl, "Mood %u%%", (unsigned)snap.mood);
+        lv_label_set_text_fmt(s_mood_lbl, "心情 %u%%", (unsigned)snap.mood);
     }
 }
 
@@ -343,36 +347,68 @@ void ui_pet_init(lv_obj_t *parent)
     lv_obj_add_event_cb(s_view, on_view_released, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s_view, on_view_released, LV_EVENT_PRESS_LOST, NULL);
 
-    s_name_lbl = lv_label_create(s_view);
-    lv_label_set_text(s_name_lbl, "Xiaoyue  Lv.1");
-    lv_obj_set_style_text_font(s_name_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_name_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
-    lv_obj_align(s_name_lbl, LV_ALIGN_TOP_LEFT, 18, 10);
-
-    s_mood_lbl = lv_label_create(s_view);
-    lv_label_set_text(s_mood_lbl, "Mood 60%");
-    lv_obj_set_style_text_font(s_mood_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_mood_lbl, lv_color_hex(0x22D3EE), LV_PART_MAIN);
-    lv_obj_align(s_mood_lbl, LV_ALIGN_TOP_RIGHT, -18, 10);
-
     s_img = lv_image_create(s_view);
     lv_image_set_src(s_img, &s_frame_dsc);
     lv_obj_set_size(s_img, PET_OUT, PET_OUT);
-    lv_obj_align(s_img, LV_ALIGN_CENTER, 0, 6);
+    lv_obj_align(s_img, LV_ALIGN_CENTER, 0, 2);
     lv_obj_set_clickable(s_img, false);
 
+    s_name_lbl = lv_label_create(s_view);
+    lv_label_set_text(s_name_lbl, "小悦  Lv.1");
+    lv_obj_set_style_text_font(s_name_lbl, ui_font_body_18(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_name_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
+    lv_obj_align(s_name_lbl, LV_ALIGN_TOP_LEFT, 18, 6);
+
+    s_mood_lbl = lv_label_create(s_view);
+    lv_label_set_text(s_mood_lbl, "心情 60%");
+    lv_obj_set_style_text_font(s_mood_lbl, ui_font_body_18(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_mood_lbl, lv_color_hex(0x22D3EE), LV_PART_MAIN);
+    lv_obj_align(s_mood_lbl, LV_ALIGN_TOP_RIGHT, -18, 6);
+
     lv_obj_t *hint = lv_label_create(s_view);
-    lv_label_set_text(hint, "Tap  ·  Swipe  ·  Shake");
-    lv_obj_set_style_text_font(hint, &lv_font_montserrat_12, LV_PART_MAIN);
+    lv_label_set_text(hint, "轻触 · 滑动 · 摇晃");
+    lv_obj_set_style_text_font(hint, ui_font_body_18(), LV_PART_MAIN);
     lv_obj_set_style_text_color(hint, lv_color_hex(0x64748B), LV_PART_MAIN);
-    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -4);
 
     start_anim(PET_ANIM_IDLE);
 
-    lv_timer_create(anim_timer_cb, PET_TICK_MS, NULL);
-    lv_timer_create(state_timer_cb, PET_STATE_MS, NULL);
-    lv_timer_create(imu_timer_cb, PET_IMU_MS, NULL);
+    s_anim_timer = lv_timer_create(anim_timer_cb, PET_TICK_MS, NULL);
+    s_state_timer = lv_timer_create(state_timer_cb, PET_STATE_MS, NULL);
+    s_imu_timer = lv_timer_create(imu_timer_cb, PET_IMU_MS, NULL);
 
     ESP_LOGI(TAG, "宠物视图已创建：精灵表 %u 字节，帧缓冲 %u 字节（PSRAM）",
              (unsigned)sheet_size, (unsigned)PET_OUT_BYTES);
+}
+
+void ui_pet_set_active(bool active)
+{
+    if (s_view == NULL) {
+        return;
+    }
+
+    lv_obj_set_hidden(s_view, !active);
+
+    if (active) {
+        if (s_anim_timer != NULL) {
+            lv_timer_resume(s_anim_timer);
+        }
+        if (s_state_timer != NULL) {
+            lv_timer_resume(s_state_timer);
+            state_timer_cb(s_state_timer);
+        }
+        if (s_imu_timer != NULL) {
+            lv_timer_resume(s_imu_timer);
+        }
+    } else {
+        if (s_anim_timer != NULL) {
+            lv_timer_pause(s_anim_timer);
+        }
+        if (s_state_timer != NULL) {
+            lv_timer_pause(s_state_timer);
+        }
+        if (s_imu_timer != NULL) {
+            lv_timer_pause(s_imu_timer);
+        }
+    }
 }

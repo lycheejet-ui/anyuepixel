@@ -10,8 +10,9 @@
 #include "board_imu.h"
 #include "board_rtc.h"
 #include "power_manager.h"
-#include "ui_pet.h"
+#include "time_sync.h"
 #include "ui_settings.h"
+#include "ui_shell.h"
 #include "wifi_manager.h"
 
 static const char *TAG = "ui_hw_baseline";
@@ -191,30 +192,38 @@ static void refresh_timer_cb(lv_timer_t *timer)
         }
     }
 
-    // 2. 刷新 PCF85063 RTC 与顶部时间
-    struct tm tm_now = {0};
-    bool rtc_ok = false;
-    if (board_rtc_get_time(&tm_now, &rtc_ok) == ESP_OK) {
-        if (s_status_time_lbl != NULL) {
-            lv_label_set_text_fmt(s_status_time_lbl, "%02d:%02d", tm_now.tm_hour, tm_now.tm_min);
+    // 2. 刷新顶部状态栏时间（未校时显示 --:--，不直接暴露未校准 RTC 时间）
+    if (s_status_time_lbl != NULL) {
+        struct tm local_tm = {0};
+        if (time_sync_get_local(&local_tm) == ESP_OK) {
+            lv_label_set_text_fmt(s_status_time_lbl, "%02d:%02d", local_tm.tm_hour, local_tm.tm_min);
+        } else {
+            lv_label_set_text(s_status_time_lbl, "--:--");
         }
-        if (s_rtc_lbl != NULL) {
-            lv_label_set_text_fmt(s_rtc_lbl, "%04d-%02d-%02d %02d:%02d:%02d (%s)",
-                                  tm_now.tm_year + 1900, tm_now.tm_mon + 1, tm_now.tm_mday,
-                                  tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
-                                  rtc_ok ? "OK" : "UNSET");
-        }
-    } else if (s_rtc_lbl != NULL) {
-        lv_label_set_text(s_rtc_lbl, "RTC: Read Error");
     }
 
-    // 3. 刷新 QMI8658 IMU 姿态读数
-    board_imu_sample_t imu = {0};
-    if (board_imu_read(&imu) == ESP_OK && s_imu_acc_lbl != NULL && s_imu_gyro_lbl != NULL) {
-        lv_label_set_text_fmt(s_imu_acc_lbl, "ACC (m/s2): X=%+.2f  Y=%+.2f  Z=%+.2f",
-                              (double)imu.accel_x, (double)imu.accel_y, (double)imu.accel_z);
-        lv_label_set_text_fmt(s_imu_gyro_lbl, "GYR (dps):  X=%+.1f  Y=%+.1f  Z=%+.1f",
-                              (double)imu.gyro_x, (double)imu.gyro_y, (double)imu.gyro_z);
+    // 3. 仅在诊断面板打开时轮询 PCF85063 RTC 与 QMI8658 IMU，避免空闲状态额外占总线
+    if (s_diag != NULL && !lv_obj_is_hidden(s_diag)) {
+        struct tm tm_now = {0};
+        bool rtc_ok = false;
+        if (board_rtc_get_time(&tm_now, &rtc_ok) == ESP_OK) {
+            if (s_rtc_lbl != NULL) {
+                lv_label_set_text_fmt(s_rtc_lbl, "%04d-%02d-%02d %02d:%02d:%02d (%s)",
+                                      tm_now.tm_year + 1900, tm_now.tm_mon + 1, tm_now.tm_mday,
+                                      tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
+                                      rtc_ok ? "OK" : "UNSET");
+            }
+        } else if (s_rtc_lbl != NULL) {
+            lv_label_set_text(s_rtc_lbl, "RTC: Read Error");
+        }
+
+        board_imu_sample_t imu = {0};
+        if (board_imu_read(&imu) == ESP_OK && s_imu_acc_lbl != NULL && s_imu_gyro_lbl != NULL) {
+            lv_label_set_text_fmt(s_imu_acc_lbl, "ACC (m/s2): X=%+.2f  Y=%+.2f  Z=%+.2f",
+                                  (double)imu.accel_x, (double)imu.accel_y, (double)imu.accel_z);
+            lv_label_set_text_fmt(s_imu_gyro_lbl, "GYR (dps):  X=%+.1f  Y=%+.1f  Z=%+.1f",
+                                  (double)imu.gyro_x, (double)imu.gyro_y, (double)imu.gyro_z);
+        }
     }
 
     // 4. 刷新 Wi-Fi 状态指示（已连接=青色，连接中=琥珀，未连接=灰色）
@@ -290,8 +299,8 @@ void ui_hw_baseline_create(void)
     create_action_btn(topbar, LV_SYMBOL_SETTINGS, lv_color_hex(0xD92B2B),
                       416, -6, 46, 36, on_settings_clicked);
 
-    // 主视图：数字宠物（产品主界面）
-    ui_pet_init(scr);
+    // 主视图：四应用轻量 UI Shell（默认激活数字宠物，底部栏切换四应用）
+    ui_shell_init(scr);
 
     // 诊断面板：默认隐藏，承载原有硬件基线读数，可从设置面板进入
     s_diag = lv_obj_create(scr);

@@ -16,11 +16,16 @@ idf_component_register(
         "services/weather_logic.c"
         "services/weather_service.c"
         "services/wifi_manager.c"
+        "ui/assets/fonts/font_anyue_cjk_18.c"
+        "ui/assets/fonts/font_anyue_title_22.c"
         "ui/assets/img_brand_logo.c"
         "ui/assets/pet_anim_data.c"
+        "ui/ui_clock_weather.c"
+        "ui/ui_fonts.c"
         "ui/ui_hw_baseline.c"
         "ui/ui_pet.c"
         "ui/ui_settings.c"
+        "ui/ui_shell.c"
         "ui/ui_splash.c"
         "ui/ui_wifi.c"
     INCLUDE_DIRS
@@ -29,6 +34,7 @@ idf_component_register(
         "services"
         "ui"
         "ui/assets"
+        "ui/assets/fonts"
     EMBED_FILES
         "ui/assets/xiaoyue_sheet.bin"
 )
