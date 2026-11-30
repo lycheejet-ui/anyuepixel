@@ -3,6 +3,7 @@
 #include "esp_err.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "api_client.h"
@@ -37,12 +38,11 @@ void app_main(void)
     app_settings_t settings;
     settings_store_get(&settings);
 
-    // 2. 初始化官方 BSP 显示屏、触摸与共享 I2C1 总线，并应用持久化亮度
+    // 2. 初始化显示、触摸与共享 I2C1 总线（面板保持 DISPOFF 纯黑，等待动画首帧）
     if (board_display_init() == NULL) {
         ESP_LOGE(TAG, "显示初始化失败，停止启动");
         return;
     }
-    board_display_set_brightness((int)settings.brightness);
 
     // 3. 在共享 I2C1 / I2S1 / GPIO 上依次初始化各硬件外设（单项失败不阻塞基线启动）
     ESP_LOGI(TAG, "BSP 外设自检: PMU=%s, RTC=%s, IMU=%s, AUDIO=%s, KEYS=%s",
@@ -91,7 +91,13 @@ void app_main(void)
         return;
     }
 
-    ESP_LOGI(TAG, "ANYUE PIXEL BUDDY 启动完成（网络层就绪=%d, DMA 可用=%u B, 最大连续块=%u B, PSRAM 可用=%u B）",
+    // 8. 刷新纯黑开机首帧后开启面板 DISPON 并直设持久化亮度
+    if (board_display_enable_output((int)settings.brightness) != ESP_OK) {
+        ESP_LOGW(TAG, "开启面板显示输出失败");
+    }
+
+    ESP_LOGI(TAG, "ANYUE PIXEL BUDDY 启动完成 (t=%lld ms, 网络层就绪=%d, DMA 可用=%u B, 最大连续块=%u B, PSRAM 可用=%u B)",
+             (long long)(esp_timer_get_time() / 1000LL),
              wifi_manager_is_ready() ? 1 : 0,
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),

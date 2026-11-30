@@ -345,9 +345,9 @@ void ui_splash_play_boot(void)
     start_anim(s_boot.backdrop, anim_exec_bg_undim, 0, 255,
                BOOT_BG_IN_MS, 0, lv_anim_path_ease_out, NULL);
 
-    /* 红弧自左向右绘制：裁剪容器宽度由 1 px 展开到整幅弧线 */
-    lv_obj_set_width(s_boot.arc_clip, 1);
-    start_anim(s_boot.arc_clip, anim_exec_width, 1, IMG_BRAND_ARC_W,
+    /* 红弧自左向右绘制：初始宽度为 0，确保第 0 帧纯黑无红点 */
+    lv_obj_set_width(s_boot.arc_clip, 0);
+    start_anim(s_boot.arc_clip, anim_exec_width, 0, IMG_BRAND_ARC_W,
                BOOT_ARC_MS, BOOT_ARC_DELAY_MS, lv_anim_path_ease_out, NULL);
 
     /* 主字形「悦」「先」「行」依次自下而上浮现 */
