@@ -14,6 +14,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_tls_errors.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -33,12 +34,32 @@ typedef struct {
     size_t cap;
     size_t len;
     bool truncated;
+    bool tls_error;
+    bool cert_error;
 } resp_ctx_t;
 
 static esp_err_t http_event_handler(esp_http_client_event_t *evt)
 {
     resp_ctx_t *ctx = (resp_ctx_t *)evt->user_data;
-    if (ctx == NULL || evt->event_id != HTTP_EVENT_ON_DATA || evt->data_len <= 0) {
+    if (ctx == NULL) {
+        return ESP_OK;
+    }
+
+    if (evt->event_id == HTTP_EVENT_ERROR) {
+        if (evt->data != NULL && evt->data_len >= (int)sizeof(esp_tls_last_error_t)) {
+            const esp_tls_last_error_t *tls = (const esp_tls_last_error_t *)evt->data;
+            if (tls->last_error != ESP_OK || tls->esp_tls_error_code != 0 || tls->esp_tls_flags != 0) {
+                ctx->tls_error = true;
+            }
+            if (tls->esp_tls_flags != 0) {
+                ctx->cert_error = true;
+                ESP_LOGE(TAG, "HTTPS 证书校验失败 (flags=0x%x)", tls->esp_tls_flags);
+            }
+        }
+        return ESP_OK;
+    }
+
+    if (evt->event_id != HTTP_EVENT_ON_DATA || evt->data_len <= 0) {
         return ESP_OK;
     }
 
@@ -59,7 +80,8 @@ static esp_err_t http_event_handler(esp_http_client_event_t *evt)
 static esp_err_t do_request(esp_http_client_method_t method, const char *path,
                             const char *json_body,
                             char *resp, size_t resp_size,
-                            api_client_result_t *result)
+                            api_client_result_t *result,
+                            bool *out_cert_error)
 {
     char url[API_CLIENT_URL_BUILD_MAX];
     int written = snprintf(url, sizeof(url), "%s%s", s_cfg.base_url, path);
@@ -72,7 +94,12 @@ static esp_err_t do_request(esp_http_client_method_t method, const char *path,
         .cap = resp_size,
         .len = 0,
         .truncated = false,
+        .tls_error = false,
+        .cert_error = false,
     };
+    if (out_cert_error != NULL) {
+        *out_cert_error = false;
+    }
     if (resp != NULL && resp_size > 0U) {
         resp[0] = '\0';
     }
@@ -109,10 +136,18 @@ static esp_err_t do_request(esp_http_client_method_t method, const char *path,
     if (result != NULL) {
         result->http_status = status;
         result->body_len = (int)ctx.len;
+        result->truncated = ctx.truncated;
+        result->tls_error = ctx.tls_error;
+    }
+    if (out_cert_error != NULL) {
+        *out_cert_error = ctx.cert_error;
     }
 
     if (ctx.truncated) {
         ESP_LOGW(TAG, "响应体超过 %u 字节已截断", (unsigned)resp_size);
+        if (err == ESP_OK) {
+            return ESP_ERR_INVALID_SIZE;
+        }
     }
 
     if (err != ESP_OK) {
@@ -147,7 +182,8 @@ static esp_err_t request_with_retry(esp_http_client_method_t method, const char 
 
     for (uint8_t attempt = 1; attempt <= max_attempts; attempt++) {
         api_client_result_t local = {0};
-        esp_err_t err = do_request(method, path, json_body, resp, resp_size, &local);
+        bool cert_error = false;
+        esp_err_t err = do_request(method, path, json_body, resp, resp_size, &local, &cert_error);
 
         if (result != NULL) {
             *result = local;
@@ -156,6 +192,16 @@ static esp_err_t request_with_retry(esp_http_client_method_t method, const char 
 
         if (err == ESP_OK && local.http_status >= 200 && local.http_status < 300) {
             return ESP_OK;
+        }
+
+        if (local.truncated || err == ESP_ERR_INVALID_SIZE) {
+            ESP_LOGW(TAG, "%s 响应体超限，不再重试", path);
+            return ESP_ERR_INVALID_SIZE;
+        }
+
+        if (cert_error) {
+            ESP_LOGE(TAG, "%s 证书校验失败，停止重试", path);
+            return (err != ESP_OK) ? err : ESP_FAIL;
         }
 
         if (err == ESP_OK && !status_retryable(local.http_status)) {

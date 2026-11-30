@@ -21,6 +21,7 @@ extern "C" {
 #define API_PATH_ASSISTANT_TURN   "/v1/assistant/turn"
 
 #define API_CITY_MAX        32
+#define API_CITY_NAME_MAX   40
 #define API_NAME_MAX        40
 #define API_INSTRUMENT_MAX  16
 #define API_CONDITION_MAX   24
@@ -32,13 +33,14 @@ typedef int32_t api_milli_t;
  * @brief 天气快照（GET /v1/weather?city_id=...）
  */
 typedef struct {
-    char city[API_CITY_MAX];        /*!< 城市标识，如 guangzhou */
+    char city[API_CITY_MAX];           /*!< 城市标识，如 guangzhou */
+    char city_name[API_CITY_NAME_MAX]; /*!< 城市中文显示名，如 广州 */
     char condition[API_CONDITION_MAX]; /*!< 中文天气描述，如 多云 */
-    char icon[8];                   /*!< 图标代码，如 04d */
-    int16_t temp_c;                 /*!< 温度 ℃ */
-    int16_t feels_like_c;           /*!< 体感温度 ℃ */
-    uint8_t humidity_pct;           /*!< 相对湿度 % */
-    int64_t updated_at;             /*!< 数据时间戳（UTC 秒） */
+    char icon[8];                      /*!< 图标代码，如 04d */
+    int16_t temp_c;                    /*!< 温度 ℃ */
+    int16_t feels_like_c;              /*!< 体感温度 ℃ */
+    uint8_t humidity_pct;              /*!< 相对湿度 % */
+    int64_t updated_at;                /*!< 数据时间戳（UTC 秒） */
 } api_weather_t;
 
 /**

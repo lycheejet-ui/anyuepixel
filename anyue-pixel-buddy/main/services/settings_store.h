@@ -12,15 +12,17 @@ extern "C" {
 #define SETTINGS_DEFAULT_VOLUME         60U
 #define SETTINGS_DEFAULT_MUTED          false
 #define SETTINGS_DEFAULT_TIMEOUT_SEC    60U
+#define SETTINGS_CITY_ID_MAX            32U
 
 /**
  * @brief 系统级持久化设置
  */
 typedef struct {
-    uint8_t brightness;          /*!< AMOLED 亮度 (10 ~ 100) */
-    uint8_t volume;              /*!< 扬声器主音量 (0 ~ 100) */
-    bool muted;                  /*!< 是否静音 */
-    uint16_t screen_timeout_sec; /*!< 息屏超时秒数 (30/60/120/180/300/600/900) */
+    uint8_t brightness;                 /*!< AMOLED 亮度 (10 ~ 100) */
+    uint8_t volume;                     /*!< 扬声器主音量 (0 ~ 100) */
+    bool muted;                         /*!< 是否静音 */
+    uint16_t screen_timeout_sec;        /*!< 息屏超时秒数 (30/60/120/180/300/600/900) */
+    char weather_city_id[SETTINGS_CITY_ID_MAX]; /*!< 天气默认城市标识 */
 } app_settings_t;
 
 /**
@@ -54,9 +56,19 @@ esp_err_t settings_store_save_volume(uint8_t volume);
 esp_err_t settings_store_save_muted(bool muted);
 
 /**
+ * @brief 判断城市标识是否合法（[a-zA-Z0-9_-]，长度 1~31）
+ */
+bool settings_store_is_valid_city_id(const char *city_id);
+
+/**
  * @brief 仅在值发生变化时将息屏超时时间写入 NVS
  */
 esp_err_t settings_store_save_timeout_sec(uint16_t timeout_sec);
+
+/**
+ * @brief 仅在值发生变化时将天气城市标识写入 NVS
+ */
+esp_err_t settings_store_save_city_id(const char *city_id);
 
 #ifdef __cplusplus
 }

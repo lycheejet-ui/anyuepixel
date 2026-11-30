@@ -17,6 +17,7 @@
 #include "time_sync.h"
 #include "ui_hw_baseline.h"
 #include "ui_splash.h"
+#include "weather_service.h"
 #include "wifi_manager.h"
 
 static const char *TAG = "app_main";
@@ -74,6 +75,9 @@ void app_main(void)
     api_cfg.retry_delay_ms = 500;
     if (api_client_init(&api_cfg) != ESP_OK) {
         ESP_LOGW(TAG, "后端地址无效，天气/行情/语音功能将不可用");
+    }
+    if (weather_service_init() != ESP_OK) {
+        ESP_LOGW(TAG, "天气服务初始化失败");
     }
 
     // 7. 在 LVGL 互斥锁保护下构建主界面与开机品牌动画

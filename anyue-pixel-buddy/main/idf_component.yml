@@ -7,3 +7,5 @@ dependencies:
     public: true
   waveshare/qmi8658:
     version: "*"
+  espressif/cjson:
+    version: "^1.7.19"

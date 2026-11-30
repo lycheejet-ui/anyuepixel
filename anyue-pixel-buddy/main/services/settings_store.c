@@ -1,6 +1,10 @@
 #include "settings_store.h"
+#include <stdio.h>
+#include <string.h>
 #include "nvs.h"
 #include "esp_log.h"
+#include "sdkconfig.h"
+#include "weather_logic.h"
 
 static const char *TAG = "settings_store";
 
@@ -9,12 +13,15 @@ static const char *TAG = "settings_store";
 #define KEY_VOLUME              "volume"
 #define KEY_MUTED               "muted"
 #define KEY_TIMEOUT_SEC         "timeout_s"
+#define KEY_CITY_ID             "city_id"
+#define FALLBACK_CITY_ID        "guangzhou"
 
 static app_settings_t s_cached = {
     .brightness = SETTINGS_DEFAULT_BRIGHTNESS,
     .volume = SETTINGS_DEFAULT_VOLUME,
     .muted = SETTINGS_DEFAULT_MUTED,
     .screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC,
+    .weather_city_id = FALLBACK_CITY_ID,
 };
 static bool s_initialized = false;
 
@@ -53,6 +60,18 @@ bool settings_store_is_valid_timeout(uint16_t timeout_sec)
     }
 }
 
+bool settings_store_is_valid_city_id(const char *city_id)
+{
+    return weather_city_id_is_valid(city_id);
+}
+
+static const char *default_city_id(void)
+{
+    return settings_store_is_valid_city_id(CONFIG_ANYUE_DEFAULT_CITY_ID)
+        ? CONFIG_ANYUE_DEFAULT_CITY_ID
+        : FALLBACK_CITY_ID;
+}
+
 esp_err_t settings_store_init(void)
 {
     if (s_initialized) {
@@ -63,12 +82,15 @@ esp_err_t settings_store_init(void)
     s_cached.volume = SETTINGS_DEFAULT_VOLUME;
     s_cached.muted = SETTINGS_DEFAULT_MUTED;
     s_cached.screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC;
+    snprintf(s_cached.weather_city_id, sizeof(s_cached.weather_city_id), "%s", default_city_id());
 
     nvs_handle_t handle;
     esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READONLY, &handle);
     if (ret == ESP_OK) {
         uint8_t u8_val = 0;
         uint16_t u16_val = 0;
+        char city_buf[SETTINGS_CITY_ID_MAX] = {0};
+        size_t city_len = sizeof(city_buf);
 
         if (nvs_get_u8(handle, KEY_BRIGHTNESS, &u8_val) == ESP_OK) {
             s_cached.brightness = sanitize_brightness(u8_val);
@@ -83,15 +105,20 @@ esp_err_t settings_store_init(void)
             settings_store_is_valid_timeout(u16_val)) {
             s_cached.screen_timeout_sec = u16_val;
         }
+        if (nvs_get_str(handle, KEY_CITY_ID, city_buf, &city_len) == ESP_OK &&
+            settings_store_is_valid_city_id(city_buf)) {
+            snprintf(s_cached.weather_city_id, sizeof(s_cached.weather_city_id), "%s", city_buf);
+        }
         nvs_close(handle);
     } else if (ret != ESP_ERR_NVS_NOT_FOUND) {
         ESP_LOGW(TAG, "打开 NVS 失败，使用默认设置: %s", esp_err_to_name(ret));
     }
 
     s_initialized = true;
-    ESP_LOGI(TAG, "设置加载完成: 亮度=%u%%, 音量=%u%%, 静音=%d, 超时=%us",
+    ESP_LOGI(TAG, "设置加载完成: 亮度=%u%%, 音量=%u%%, 静音=%d, 超时=%us, 城市=%s",
              (unsigned)s_cached.brightness, (unsigned)s_cached.volume,
-             s_cached.muted ? 1 : 0, (unsigned)s_cached.screen_timeout_sec);
+             s_cached.muted ? 1 : 0, (unsigned)s_cached.screen_timeout_sec,
+             s_cached.weather_city_id);
     return ESP_OK;
 }
 
@@ -184,5 +211,31 @@ esp_err_t settings_store_save_timeout_sec(uint16_t timeout_sec)
         ret = nvs_commit(handle);
     }
     nvs_close(handle);
+    return ret;
+}
+
+esp_err_t settings_store_save_city_id(const char *city_id)
+{
+    if (!settings_store_is_valid_city_id(city_id)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (strcmp(s_cached.weather_city_id, city_id) == 0) {
+        return ESP_OK;
+    }
+
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = nvs_set_str(handle, KEY_CITY_ID, city_id);
+    if (ret == ESP_OK) {
+        ret = nvs_commit(handle);
+    }
+    nvs_close(handle);
+
+    if (ret == ESP_OK) {
+        snprintf(s_cached.weather_city_id, sizeof(s_cached.weather_city_id), "%s", city_id);
+    }
     return ret;
 }

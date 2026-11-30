@@ -10,6 +10,7 @@ extern "C" {
 #endif
 
 #define API_CLIENT_URL_MAX      128
+#define API_CLIENT_MAX_JSON_BODY (8U * 1024U)
 
 /**
  * @brief 客户端配置
@@ -28,6 +29,8 @@ typedef struct {
     int http_status;   /*!< HTTP 状态码，0 表示未拿到响应 */
     int body_len;      /*!< 写入缓冲的响应体长度（不含结尾 NUL） */
     uint8_t attempts;  /*!< 实际尝试次数 */
+    bool truncated;    /*!< 响应体超过调用方缓冲被截断 */
+    bool tls_error;    /*!< TLS 握手或证书校验异常 */
 } api_client_result_t;
 
 /**
