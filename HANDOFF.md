@@ -1,7 +1,7 @@
 # 交接说明（HANDOFF）
 
 > 给接手的开发者 / AI：先读本文件，再读 `AGENTS.md`（工程规则）与 `PRODUCT_SPEC.md`（产品规格）。
-> 最后更新：2026-11-30，分支 `feat/clock-weather`（基于 `main` `52f868b`，PR 待审）。
+> 最后更新：2026-11-30，分支 `feat/brand-anim-v2`（基于 `feat/clock-weather` `ec8ff45`）。
 
 ---
 
@@ -28,8 +28,8 @@ idf.py -B build_clean build       # 全新构建（见下方陷阱 7）
 
 - 目标芯片：ESP32-S3，16 MB Flash / 8 MB PSRAM
 - 分区：`factory` 8 MB、`storage` SPIFFS 7 MB、`nvs` **仅 24 KB**
-- 当前固件：`anyue_pixel_buddy.bin` **`3,232,592 B`（`0x315350`）**（`idf size` `Total image size: 3,232,477 B`），`factory` 分区占用 39%，**剩余 `5,156,016 B`（61% 空闲）**
-- 内部 SRAM（**DIRAM**）：**`125,233 / 341,760 B`（`36.64%`，静态剩余 `216,527 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
+- 当前固件：`anyue_pixel_buddy.bin` **`3,244,704 B`（`0x3182a0`）**（`idf size` `Total image size: 3,244,585 B`），`factory` 分区占用 39%，**剩余 `5,143,904 B`（61% 空闲）**
+- 内部 SRAM（**DIRAM**）：**`125,265 / 341,760 B`（`36.65%`，静态剩余 `216,495 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
 - 字体资源占用（全部位于 Flash `.rodata`，`0 B` DIRAM）：
   - `font_anyue_cjk_18.c.obj`（18px 完整 GB2312 + 标点 + ASCII）：**`878,844 B`**（压缩位图 `808,227 B`）
   - `font_anyue_title_22.c.obj`（22px 静态标题子集 + ASCII）：**`17,555 B`**（压缩位图 `15,851 B`）
@@ -84,8 +84,10 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 | 5 | 网络基础：Wi-Fi / SNTP / 后端契约 / HTTPS 客户端 | `f03105e` |
 | 6 | 数字宠物：渲染、手势、摇晃、状态持久化 | `c4cc3cf` |
 | 7 | **M7.1–M7.4**：RTC 启动恢复、Wi-Fi/宠物节流修复；`espressif/cjson` + `json_util` + `weather_service`；Noto Sans SC CJK 字体、四应用轻量 Shell 与 Clock & Weather UI；主机单测与文档同步 | `ee1f0b6` / `a43eb81` / `a6a5795`（`feat/clock-weather`） |
+| 7b | 实机 SPI DMA 内部内存优化（`sdkconfig.defaults` 关闭 LVGL/Wi-Fi IRAM，释放 +125 KB DIRAM）与真机启动验证 | `ec8ff45`（`feat/clock-weather`） |
+| 8 | 开关机品牌动画素材切换为 `yuexianxing_anyue_pack_v2`（「悦先行 + 广州安粤」lockup、开机 4.2 s / 关机 3.9 s、薄荷绿高光 `#7CFFD6`） | 当前分支 `feat/brand-anim-v2` |
 
-`main` 上游基线为 `52f868b`；当前工作在分支 `feat/clock-weather`。
+`main` 上游基线为 `52f868b`；当前工作在分支 `feat/brand-anim-v2`（基于 `ec8ff45`）。
 
 ---
 
@@ -151,7 +153,7 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 
 烧录后优先验证：
 
-1. 冷启动：Logo 动画 4.0 s → 四应用 Shell（默认宠物页）正常显示，中文字体清晰无 `□` 缺字
+1. 冷启动：v2 品牌动画 4.2 s（「悦先行 + 广州安粤」+ 薄荷绿高光）→ 四应用 Shell（默认宠物页）正常显示，中文字体清晰无 `□` 缺字；物理长按关机播放 3.9 s 动画并在纯黑画面稳定断电
 2. 应用切换：底部四栏切换流畅，切出宠物页时后台动画/IMU 停止占用，切回立即恢复
 3. 时钟与天气：离线重启从 PCF85063 RTC 恢复时间；联网后 SNTP 自动校时并写回 RTC；天气显示、手动刷新、城市切换持久化与断网/过期标注正确
 4. 宠物帧率与节流：轻触/滑动/摇晃流畅，30 秒内多次互动不高频刷写 NVS，关机前状态落盘

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""从 logo_anim_pack 生成 LVGL A8 品牌动画资源。
+"""从 yuexianxing_anyue_pack_v2 生成 LVGL A8 品牌动画资源。
 
 设计要点：
-- 只从原始 Logo 位图提取字形与红色弧线，不重绘、不换字体、不改比例、不改弧线。
+- 只从原始 lockup 位图提取红弧、「悦先行」主字形与「广州安粤」公司名字形，
+  不重绘、不换字体、不改比例、不改弧线与版式。
 - 输出 LV_COLOR_FORMAT_A8（1 字节/像素），运行时通过 image_recolor 上色，
   既保留原始字形与抗锯齿边缘，又能独立控制每个元素的透明度。
-- 三个中文字按列投影自动切分，并记录各自在原图中的绝对坐标，
-  运行时按原坐标摆放即可完整还原原始版式，不做任何重新排版。
+- 先按行投影切分上下两排（上排「悦先行」、下排「广州安粤」），
+  再在各排内按列投影切分单字并记录原图绝对坐标，运行时按原坐标还原版式。
 
 用法：
     python3 tools/gen_brand_assets.py
@@ -30,24 +31,34 @@ import numpy as np
 _HERE = os.path.dirname(os.path.abspath(__file__))
 SRC_REPO = os.path.abspath(os.path.join(_HERE, "..", ".."))
 SRC_LOGO = os.path.join(
-    SRC_REPO, "logo_anim_pack", "logo_layers", "logo_dark_transparent_480.png"
+    SRC_REPO, "yuexianxing_anyue_pack_v2", "logo_layers", "lockup_dark_transparent_480.png"
 )
 OUT_DIR = os.path.abspath(os.path.join(_HERE, "..", "main", "ui", "assets"))
 
-# ---- 品牌色（取自原始 Logo 像素） ----
-TEXT_RGB = (0xF0, 0xF5, 0xFA)   # 深色背景下的品牌白
-ARC_RGB = (0xED, 0x00, 0x06)    # 原始红弧
-BG_RGB = (0x0B, 0x16, 0x20)     # 深色舞台
+# ---- 品牌色（取自 yuexianxing_anyue_pack_v2 dark 主题规范与原始像素） ----
+TEXT_RGB = (0xF0, 0xF5, 0xFA)     # 主字「悦先行」
+COMPANY_RGB = (0xC4, 0xD0, 0xDB)  # 公司名「广州安粤」
+ARC_RGB = (0xED, 0x00, 0x06)      # 原始红弧
+BG_RGB = (0x0B, 0x16, 0x20)       # 深色舞台
+GLINT_RGB = (0x7C, 0xFF, 0xD6)    # v2 薄荷绿高光
 
 # 判定“可见像素”的 alpha 阈值。低于此值的像素仅作抗锯齿尾迹，
 # 不参与边界计算，但只要落在元素外框内仍会完整保留。
 SIGNIFICANT_ALPHA = 16
 
 # ---- 高光条 ----
-GLINT_W, GLINT_H = 56, 150
+GLINT_W = 56
 GLINT_PEAK = 150  # 峰值 alpha，保持“细腻”而非刺眼
 
-GLYPH_LABEL = {"yue": "悦", "xian": "先", "xing": "行"}
+GLYPH_LABEL = {
+    "yue": "悦",
+    "xian": "先",
+    "xing": "行",
+    "comp_guang": "广",
+    "comp_zhou": "州",
+    "comp_an": "安",
+    "comp_yue": "粤",
+}
 
 
 def load_layers():
@@ -64,34 +75,59 @@ def load_layers():
     return alpha, text, arc
 
 
-def find_glyph_runs(text: np.ndarray, sig: np.ndarray) -> list[tuple[int, int]]:
-    """按可见像素的列投影找出三段字形区间（右端为开区间）。"""
-    col = (text & sig).sum(axis=0)
-    empty = col == 0
-
+def _contiguous_runs(counts: np.ndarray) -> list[tuple[int, int]]:
+    """从一维投影数组提取非零连续区间（右端为开区间）。"""
+    empty = counts == 0
     runs: list[tuple[int, int]] = []
     start = None
-    for x, is_empty in enumerate(empty):
+    for idx, is_empty in enumerate(empty):
         if not is_empty and start is None:
-            start = x
+            start = idx
         elif is_empty and start is not None:
-            runs.append((start, x))
+            runs.append((start, idx))
             start = None
     if start is not None:
         runs.append((start, len(empty)))
+    return runs
 
-    # 只保留不触及画布边缘的区间，按宽度取前三段再按位置排序
-    inner = [r for r in runs if r[0] > 0 and r[1] < len(empty)]
+
+def find_row_bands(mask: np.ndarray) -> list[tuple[int, int]]:
+    """按可见像素的行投影找出上下两排文字区间（「悦先行」与「广州安粤」）。"""
+    bands = _contiguous_runs(mask.sum(axis=1))
+    if len(bands) != 2:
+        raise RuntimeError(f"未找到两排文字区间，实际 {len(bands)} 段: {bands}")
+    return bands
+
+
+def find_glyph_runs(
+    mask: np.ndarray, y0: int, y1: int, expected: int
+) -> list[tuple[int, int]]:
+    """在指定行区间 [y0, y1) 内按列投影找出 expected 个字形列区间（右端为开区间）。"""
+    width = mask.shape[1]
+    runs = _contiguous_runs(mask[y0:y1, :].sum(axis=0))
+
+    # 只保留不触及画布边缘的区间，按宽度取前 expected 段再按水平位置排序
+    inner = [r for r in runs if r[0] > 0 and r[1] < width]
     inner.sort(key=lambda t: -(t[1] - t[0]))
-    if len(inner) < 3:
-        raise RuntimeError(f"未找到三段字形区间，实际 {len(inner)} 段: {inner}")
-    return sorted(inner[:3])
+    if len(inner) < expected:
+        raise RuntimeError(
+            f"行区间 [{y0}, {y1}) 未找到 {expected} 段字形区间，实际 {len(inner)} 段: {inner}"
+        )
+    return sorted(inner[:expected])
 
 
-def tight_bbox(mask: np.ndarray, x0: int, x1: int) -> tuple[int, int, int, int]:
-    sub = mask[:, x0:x1]
+def tight_bbox(
+    mask: np.ndarray, x0: int, x1: int, y0: int = 0, y1: int | None = None
+) -> tuple[int, int, int, int]:
+    y_end = mask.shape[0] if y1 is None else y1
+    sub = mask[y0:y_end, x0:x1]
     ys, xs = np.where(sub)
-    return x0 + int(xs.min()), int(ys.min()), x0 + int(xs.max()) + 1, int(ys.max()) + 1
+    return (
+        x0 + int(xs.min()),
+        y0 + int(ys.min()),
+        x0 + int(xs.max()) + 1,
+        y0 + int(ys.max()) + 1,
+    )
 
 
 def crop(alpha: np.ndarray, mask: np.ndarray, box) -> np.ndarray:
@@ -101,29 +137,33 @@ def crop(alpha: np.ndarray, mask: np.ndarray, box) -> np.ndarray:
     return out
 
 
-def make_glint() -> np.ndarray:
+def make_glint(glint_h: int) -> np.ndarray:
     """柔和高光条：水平高斯衰减，垂直两端轻微收敛。"""
     xs = np.arange(GLINT_W, dtype=np.float32)
     center = (GLINT_W - 1) / 2.0
     sigma = GLINT_W / 5.0
     hprof = np.exp(-((xs - center) ** 2) / (2.0 * sigma ** 2))
 
-    ys = np.arange(GLINT_H, dtype=np.float32)
-    cy = (GLINT_H - 1) / 2.0
+    ys = np.arange(glint_h, dtype=np.float32)
+    cy = (glint_h - 1) / 2.0
     vprof = 1.0 - 0.55 * np.abs(ys - cy) / cy
 
     prof = np.outer(vprof, hprof)
     return np.clip(prof * GLINT_PEAK, 0, 255).astype(np.uint8)
 
 
-def emit(entries: dict, out_h: str, out_c: str) -> None:
+def emit(
+    entries: dict, lockup_box: tuple[int, int, int, int], out_h: str, out_c: str
+) -> None:
+    lx, ly, lw, lh = lockup_box
     lines = [
         "#pragma once",
         "",
         "/*",
         " * 本文件由 tools/gen_brand_assets.py 自动生成，请勿手工修改。",
-        " * 字形与红色弧线全部取自 logo_anim_pack 原始 Logo 位图，",
-        " * 未重绘、未替换字体、未改变比例与弧线形状。",
+        " * 红弧、「悦先行」主字形与「广州安粤」公司名全部取自",
+        " * yuexianxing_anyue_pack_v2 原始 lockup 位图，",
+        " * 未重绘、未替换字体、未改变比例与版式。",
         " */",
         "",
         '#include "lvgl.h"',
@@ -151,10 +191,18 @@ def emit(entries: dict, out_h: str, out_c: str) -> None:
 
     lines += [
         "",
-        "/* 品牌色（sRGB） */",
-        f"#define BRAND_COLOR_TEXT  0x{TEXT_RGB[0]:02X}{TEXT_RGB[1]:02X}{TEXT_RGB[2]:02X}",
-        f"#define BRAND_COLOR_ARC   0x{ARC_RGB[0]:02X}{ARC_RGB[1]:02X}{ARC_RGB[2]:02X}",
-        f"#define BRAND_COLOR_BG    0x{BG_RGB[0]:02X}{BG_RGB[1]:02X}{BG_RGB[2]:02X}",
+        "/* 整体视觉包围盒（红弧 + 悦先行 + 广州安粤，供高光裁剪使用） */",
+        f"#define BRAND_LOCKUP_X  {lx}",
+        f"#define BRAND_LOCKUP_Y  {ly}",
+        f"#define BRAND_LOCKUP_W  {lw}",
+        f"#define BRAND_LOCKUP_H  {lh}",
+        "",
+        "/* 品牌色（sRGB，取自 yuexianxing_anyue_pack_v2 dark 主题） */",
+        f"#define BRAND_COLOR_TEXT     0x{TEXT_RGB[0]:02X}{TEXT_RGB[1]:02X}{TEXT_RGB[2]:02X}",
+        f"#define BRAND_COLOR_COMPANY  0x{COMPANY_RGB[0]:02X}{COMPANY_RGB[1]:02X}{COMPANY_RGB[2]:02X}",
+        f"#define BRAND_COLOR_ARC      0x{ARC_RGB[0]:02X}{ARC_RGB[1]:02X}{ARC_RGB[2]:02X}",
+        f"#define BRAND_COLOR_BG       0x{BG_RGB[0]:02X}{BG_RGB[1]:02X}{BG_RGB[2]:02X}",
+        f"#define BRAND_COLOR_GLINT    0x{GLINT_RGB[0]:02X}{GLINT_RGB[1]:02X}{GLINT_RGB[2]:02X}",
         "",
         "#ifdef __cplusplus",
         "}",
@@ -215,17 +263,32 @@ def main() -> int:
 
     alpha, text, arc = load_layers()
     sig = alpha > SIGNIFICANT_ALPHA
+    text_sig = text & sig
 
-    runs = find_glyph_runs(text, sig)
-    names = ["yue", "xian", "xing"]
+    bands = find_row_bands(text_sig)
+    logo_y0, logo_y1 = bands[0]
+    comp_y0, comp_y1 = bands[1]
+
+    logo_runs = find_glyph_runs(text_sig, logo_y0, logo_y1, expected=3)
+    comp_runs = find_glyph_runs(text_sig, comp_y0, comp_y1, expected=4)
+
     entries: dict[str, tuple] = {}
 
-    for name, (x0, x1) in zip(names, runs):
-        box = tight_bbox(text & sig, x0, x1)
+    for name, (x0, x1) in zip(["yue", "xian", "xing"], logo_runs):
+        box = tight_bbox(text_sig, x0, x1, logo_y0, logo_y1)
         entries[name] = (
             box[2] - box[0], box[3] - box[1], box[0], box[1],
             crop(alpha, text, box),
             f"「{GLYPH_LABEL[name]}」字形",
+        )
+
+    comp_names = ["comp_guang", "comp_zhou", "comp_an", "comp_yue"]
+    for name, (x0, x1) in zip(comp_names, comp_runs):
+        box = tight_bbox(text_sig, x0, x1, comp_y0, comp_y1)
+        entries[name] = (
+            box[2] - box[0], box[3] - box[1], box[0], box[1],
+            crop(alpha, text, box),
+            f"公司名「{GLYPH_LABEL[name]}」字形",
         )
 
     arc_box = tight_bbox(arc & sig, 0, arc.shape[1])
@@ -235,8 +298,14 @@ def main() -> int:
         "品牌红弧",
     )
 
-    glint = make_glint()
-    entries["glint"] = (GLINT_W, GLINT_H, 0, 0, glint, "高光扫过条")
+    lockup_x0 = min(x for (_w, _h, x, _y, _d, _c) in entries.values())
+    lockup_y0 = min(y for (_w, _h, _x, y, _d, _c) in entries.values())
+    lockup_x1 = max(x + w for (w, _h, x, _y, _d, _c) in entries.values())
+    lockup_y1 = max(y + h for (_w, h, _x, y, _d, _c) in entries.values())
+    lockup_box = (lockup_x0, lockup_y0, lockup_x1 - lockup_x0, lockup_y1 - lockup_y0)
+
+    glint = make_glint(lockup_box[3])
+    entries["glint"] = (GLINT_W, lockup_box[3], 0, 0, glint, "薄荷绿高光扫过条")
 
     # 覆盖率自检：所有可见原始像素都必须被某个资源覆盖，防止切分漏字
     covered = np.zeros_like(alpha, dtype=bool)
@@ -256,17 +325,24 @@ def main() -> int:
         return 2
 
     os.makedirs(OUT_DIR, exist_ok=True)
-    emit(entries, os.path.join(OUT_DIR, "img_brand_logo.h"),
-         os.path.join(OUT_DIR, "img_brand_logo.c"))
+    emit(
+        entries,
+        lockup_box,
+        os.path.join(OUT_DIR, "img_brand_logo.h"),
+        os.path.join(OUT_DIR, "img_brand_logo.c"),
+    )
 
     total = 0
     for name, (w, h, x, y, data, _c) in entries.items():
         size = w * h
         total += size
         pos = "" if name == "glint" else f" @({x},{y})"
-        print(f"  {name:6s} {w:3d}x{h:3d}  {size:6d} 字节{pos}")
+        print(f"  {name:10s} {w:3d}x{h:3d}  {size:6d} 字节{pos}")
     print(f"  合计 A8 数据 {total} 字节 ({total / 1024:.1f} KB)")
-    print(f"  字形区间: {runs}")
+    print(f"  行区间: {bands}")
+    print(f"  主字形区间: {logo_runs}")
+    print(f"  公司名区间: {comp_runs}")
+    print(f"  整体包围盒: x={lockup_box[0]} y={lockup_box[1]} w={lockup_box[2]} h={lockup_box[3]}")
     return 0
 
 

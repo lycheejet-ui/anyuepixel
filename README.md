@@ -18,7 +18,7 @@
 
 第二阶段已实现：共享 I²C1 总线上的 AXP2101 电源管理、PCF85063 RTC、QMI8658 IMU，ES8311/ES7210 音频通路，GPIO18 按键，以及 NVS 持久化的亮度/音量设置与息屏策略。
 
-第三阶段已完成「悦先行」开/关机动画：从 `logo_anim_pack` 原始位图拆出「悦」「先」「行」三个字形与红弧（A8 掩码，共 52.1 KB），由 `ui_splash.c` 以 LVGL 动画驱动，开机 4.0 s、关机 3.6 s；关机失败可完整回滚。
+第三阶段已完成「悦先行 + 广州安粤」开/关机动画（v2 已替换原 v1 素材）：从 `yuexianxing_anyue_pack_v2` 原始 lockup 位图拆出红弧、「悦」「先」「行」主字形与「广」「州」「安」「粤」公司名字形（A8 掩码 + 薄荷绿高光条，共 63.1 KB），由 `ui_splash.c` 以 LVGL 动画驱动，开机 4.2 s、关机 3.9 s；关机失败可完整回滚。
 
 第四阶段已完成网络基础：`wifi_manager` 提供扫描/连接/断开/忘记与退避自动重连，凭据由 ESP-IDF 写入 NVS 且不打印密码；`time_sync` 支持开机从有效 PCF85063 RTC 恢复系统时间、SNTP 校时并回写硬件 RTC；`api_client` 强制 HTTPS + CA 校验，带超时与退避重试；后端契约见 [`BACKEND_API.md`](BACKEND_API.md)。设置面板已提供可用的 Wi-Fi 配置界面，主界面顶栏显示网络状态。网关地址通过 `CONFIG_ANYUE_API_BASE_URL` 注入，留空即保持离线模式。
 
@@ -55,18 +55,18 @@
 
 内置 **13 组动画 / 49 帧**：`idle`、`blink`、`walk`、`scan`、`happy`、`curious`、`surprised`、`sleepy`、`wake-up`、`low-battery`、`found`、`route`、`done`。全部由生成脚本产出，未手工补帧。
 
-### `logo_anim_pack/` — 「悦先行」开关机动画
+### `yuexianxing_anyue_pack_v2/` — 「悦先行 + 广州安粤」开关机动画（当前启用）
 
-480×480 @ 25 fps，白底（light）与深色（dark）两版。
+480×480 @ 25 fps，白底（light）与深色（dark）两版。v2 在 v1 基础上新增公司名「广州安粤」与薄荷绿高光 `#7CFFD6`。
 
-- 开机 `boot_*`：4.0 s / 100 帧
-- 关机 `shutdown_*`：3.6 s / 90 帧
-- 逐帧 PNG 序列、MP4/GIF 预览、静态定格图、透明分层 logo
+- 开机 `boot_*`：4.2 s / 105 帧
+- 关机 `shutdown_*`：3.9 s / 97 帧
+- 逐帧 PNG 序列、MP4/GIF 预览、静态定格图、透明分层 lockup（`lockup_dark_transparent_480.png`）
 - `logo_anim.py` 生成脚本
 
 两个动画均以纯黑起始、纯黑收尾，与屏幕点亮/熄灭衔接。
 
-> **实现方案**：已在 PR #1 中采用 **LVGL 程序化 A8 掩码方案**（[`ui_splash.c`](anyue-pixel-buddy/main/ui/ui_splash.c) + [`gen_brand_assets.py`](anyue-pixel-buddy/tools/gen_brand_assets.py)），拆分为 4 个 A8 掩码 + 高光条（共约 52 KB Flash），兼顾 100% 原始字形还原与轻量存储；详见 [`PR_REVIEW_FIX_REPORT.md`](PR_REVIEW_FIX_REPORT.md)。
+> **实现方案**：采用 **LVGL 程序化 A8 掩码方案**（[`ui_splash.c`](anyue-pixel-buddy/main/ui/ui_splash.c) + [`gen_brand_assets.py`](anyue-pixel-buddy/tools/gen_brand_assets.py)），拆分为 8 个元素 A8 掩码 + 高光条（共 `64,585 B` / `63.1 KB` Flash，0 RAM 增量），兼顾 100% 原始字形/版式还原与轻量存储。（`logo_anim_pack/` 仅作 v1 历史归档保留，固件不再引用。）
 
 ## 仓库结构
 
@@ -78,7 +78,8 @@ anyuepixel/
 ├── BACKEND_API.md             # 后端 API 契约（网关实现方对接用）
 ├── GEMINI_HANDOFF_REVIEW.md   # 代码接手审查与工程健康核查报告
 ├── xiaoyue_pack/              # ★ 小悦像素形象与动画素材
-├── logo_anim_pack/            # ★ 「悦先行」开关机动画素材
+├── yuexianxing_anyue_pack_v2/ # ★ 「悦先行 + 广州安粤」开关机动画素材（当前启用）
+├── logo_anim_pack/            # 早期 v1 开关机动画素材（历史归档，固件不再使用）
 ├── anyue-pixel-buddy/         # ★ 产品固件工程（ESP-IDF 项目根）
 │   ├── main/
 │   │   ├── app_main.c         # 启动流程编排
@@ -185,7 +186,7 @@ cd ESP32-S3-Touch-AMOLED-2.16 && git checkout e8e5d13
 - [`REUSE_AUDIT.md`](REUSE_AUDIT.md) — 源码资产复用与许可证审计
 - [`BACKEND_API.md`](BACKEND_API.md) — 后端 API 契约（网关实现方对接用）
 - [`xiaoyue_pack/README.md`](xiaoyue_pack/README.md) — 小悦形象包说明
-- [`logo_anim_pack/README.md`](logo_anim_pack/README.md) — 开关机动画包说明
+- [`yuexianxing_anyue_pack_v2/README.md`](yuexianxing_anyue_pack_v2/README.md) — 开关机动画包（v2 当前启用）说明
 
 ---
 
