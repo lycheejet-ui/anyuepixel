@@ -1,6 +1,7 @@
 #include <stdio.h>
 
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
@@ -90,5 +91,9 @@ void app_main(void)
         return;
     }
 
-    ESP_LOGI(TAG, "ANYUE PIXEL BUDDY 启动完成（网络层就绪=%d）", wifi_manager_is_ready() ? 1 : 0);
+    ESP_LOGI(TAG, "ANYUE PIXEL BUDDY 启动完成（网络层就绪=%d, DMA 可用=%u B, 最大连续块=%u B, PSRAM 可用=%u B）",
+             wifi_manager_is_ready() ? 1 : 0,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }

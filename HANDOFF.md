@@ -28,8 +28,8 @@ idf.py -B build_clean build       # 全新构建（见下方陷阱 7）
 
 - 目标芯片：ESP32-S3，16 MB Flash / 8 MB PSRAM
 - 分区：`factory` 8 MB、`storage` SPIFFS 7 MB、`nvs` **仅 24 KB**
-- 当前固件：`anyue_pixel_buddy.bin` **`3,234,656 B`（`0x315b60`）**（`idf size` `Total image size: 3,234,545 B`），`factory` 分区占用 39%，**剩余 `5,153,952 B`（61% 空闲）**
-- 内部 SRAM（**DIRAM**）：**`250,313 / 341,760 B`（`73.24%`，静态剩余 `91,447 B`）** —— 后续功能须继续严控内部 RAM（`liblvgl__lvgl.a` 因 IRAM 加速占约 108 KB，建议后续实机阶段评估开启 `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y`）
+- 当前固件：`anyue_pixel_buddy.bin` **`3,232,592 B`（`0x315350`）**（`idf size` `Total image size: 3,232,477 B`），`factory` 分区占用 39%，**剩余 `5,156,016 B`（61% 空闲）**
+- 内部 SRAM（**DIRAM**）：**`125,233 / 341,760 B`（`36.64%`，静态剩余 `216,527 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
 - 字体资源占用（全部位于 Flash `.rodata`，`0 B` DIRAM）：
   - `font_anyue_cjk_18.c.obj`（18px 完整 GB2312 + 标点 + ASCII）：**`878,844 B`**（压缩位图 `808,227 B`）
   - `font_anyue_title_22.c.obj`（22px 静态标题子集 + ASCII）：**`17,555 B`**（压缩位图 `15,851 B`）
@@ -132,6 +132,8 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 11. **ESP-IDF v6.0.2 内置树已无 `json` 组件**：已通过 `main/idf_component.yml` 引入官方 `espressif/cjson`（`1.7.19~2`），各业务模块统一调用 `services/json_util.h`。
 
 12. **中文字库由 `tools/gen_cjk_fonts.py` 生成，禁止手工编辑 `.c`**：新增静态 UI 中文字符后运行脚本重新生成并核查覆盖率 100%；LVGL 内置 Montserrat 字体不含 `°`/`℃`，温度单位及中文标点须使用 `ui_font_body_18()`。
+
+13. **Waveshare BSP 屏幕需 48 KB 连续内部 DMA 缓冲**：官方 BSP 将 LVGL 绘制缓冲放在 PSRAM（`480×50×2 = 48,000 B`），每次刷屏需 `spicommon_dma_setup_priv_buffer` 分配 48 KB 连续内部 DMA 弹跳缓冲。因此 `sdkconfig.defaults` 必须保持 `CONFIG_LV_ATTRIBUTE_FAST_MEM_USE_IRAM=n`、`CONFIG_ESP_WIFI_IRAM_OPT=n`、`CONFIG_ESP_WIFI_RX_IRAM_OPT=n`、`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y` 与 `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y`，避免内部 DMA 内存耗尽触发 `Draw bitmap failed: ESP_ERR_NO_MEM`。
 
 ---
 
