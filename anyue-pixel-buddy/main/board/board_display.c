@@ -15,13 +15,13 @@
 
 static const char *TAG = "board_display";
 
-#define GRAM_CLEAR_STRIP_LINES  30
+#define GRAM_CLEAR_STRIP_LINES  20
 
 /*
  * 复用 Waveshare ESP32-S3-Touch-AMOLED-2.16 v2.0.1 验证过的 CO5300 寄存器序列，
- * 仅做两处冷启动防白屏/防闪光调整：
- *  1) 0x51 初始亮度设为 0x00（原 BSP 为 0xFF 满亮度）
- *  2) 不在 init_cmds 内下发 0x29 (DISPON)，延后至 GRAM 清黑且 LVGL 首帧纯黑刷屏完成
+ * 仅做一处冷启动防闪光调整：将 0x51 初始亮度设为 0x00（原 BSP 为 0xFF 满亮度）。
+ * 面板在 0% 亮度下正常完成 0x29 (DISPON) 上电时序并接收 GRAM 清黑与纯黑首帧，
+ * 避免未就绪写 GRAM 导致的雪花乱码，也避免开屏瞬间的满亮度白闪。
  */
 static const co5300_lcd_init_cmd_t s_co5300_init_cmds[] = {
     {0x11, (uint8_t[]){0x00}, 0, 600}, /* Sleep out */
@@ -35,11 +35,12 @@ static const co5300_lcd_init_cmd_t s_co5300_init_cmds[] = {
     {0x3A, (uint8_t[]){0x55}, 1, 0},
     {0x35, (uint8_t[]){0x00}, 1, 0},
     {0x53, (uint8_t[]){0x20}, 1, 0},
-    {0x51, (uint8_t[]){0x00}, 1, 0},   /* 初始亮度为 0，避免未清屏前点亮闪光 */
+    {0x51, (uint8_t[]){0x00}, 1, 0},   /* 初始亮度为 0，在 0 发光纯黑态完成开屏时序 */
     {0x63, (uint8_t[]){0xFF}, 1, 0},
     {0x2A, (uint8_t[]){0x00, 0x00, 0x01, 0xDF}, 4, 0},
     {0x2B, (uint8_t[]){0x00, 0x00, 0x01, 0xDF}, 4, 0},
     {0x36, (uint8_t[]){0xA0}, 1, 0},
+    {0x29, (uint8_t[]){0x00}, 0, 120}, /* Display ON at 0% brightness */
 };
 
 static esp_lcd_panel_handle_t s_panel = NULL;
@@ -133,7 +134,7 @@ lv_display_t *board_display_init(void)
         return NULL;
     }
 
-    const int max_transfer_sz = BSP_LCD_H_RES * BSP_LCD_V_RES * BSP_LCD_BITS_PER_PIXEL / 8;
+    const int max_transfer_sz = BSP_LCD_H_RES * 30 * (BSP_LCD_BITS_PER_PIXEL / 8);
     const spi_bus_config_t buscfg = CO5300_PANEL_BUS_QSPI_CONFIG(
         BSP_LCD_PCLK, BSP_LCD_DATA0, BSP_LCD_DATA1, BSP_LCD_DATA2, BSP_LCD_DATA3, max_transfer_sz);
     if (spi_bus_initialize(BSP_LCD_SPI_NUM, &buscfg, SPI_DMA_CH_AUTO) != ESP_OK) {
@@ -171,12 +172,13 @@ lv_display_t *board_display_init(void)
         ESP_LOGE(TAG, "复位/初始化 CO5300 面板失败");
         return NULL;
     }
+    s_display_enabled = true;
 
     if (clear_panel_gram_black() != ESP_OK) {
         ESP_LOGE(TAG, "冷启动清黑 GRAM 失败");
         return NULL;
     }
-    ESP_LOGI(TAG, "CO5300 暗态初始化与 GRAM 清黑完成 (t=%lld ms, DISPOFF, brightness=0%%)",
+    ESP_LOGI(TAG, "CO5300 零亮度初始化与 GRAM 清黑完成 (t=%lld ms, brightness=0%%)",
              (long long)(esp_timer_get_time() / 1000LL));
 
     esp_lv_adapter_display_config_t disp_cfg = {
@@ -187,10 +189,10 @@ lv_display_t *board_display_init(void)
             .rotation = bsp_cfg.rotation,
             .hor_res = BSP_LCD_H_RES,
             .ver_res = BSP_LCD_V_RES,
-            .buffer_height = 50,
-            .use_psram = true,
+            .buffer_height = 20,          /* 480 * 20 * 2 = 19,200 B，偶数行满足 CO5300 2px 对齐 */
+            .use_psram = false,           /* 内部 DMA 直传，消除 spicommon_dma_setup_priv_buffer OOM */
             .enable_ppa_accel = false,
-            .require_double_buffer = true,
+            .require_double_buffer = false,
         },
         .tear_avoid_mode = bsp_cfg.tear_avoid_mode,
     };
@@ -233,10 +235,11 @@ lv_display_t *board_display_init(void)
     }
 
     s_brightness_percent = 0;
-    s_display_enabled = false;
-    ESP_LOGI(TAG, "AMOLED 暗态就绪 (%dx%d, 纯黑首帧已刷新, 耗时 %lld ms)",
+    ESP_LOGI(TAG, "AMOLED 零亮度就绪 (%dx%d, 耗时 %lld ms, DMA 可用=%u B, 最大连续块=%u B)",
              BSP_LCD_H_RES, BSP_LCD_V_RES,
-             (long long)((esp_timer_get_time() - t0_us) / 1000LL));
+             (long long)((esp_timer_get_time() - t0_us) / 1000LL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA));
     return s_disp;
 }
 
