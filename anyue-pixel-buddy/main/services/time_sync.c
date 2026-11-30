@@ -60,6 +60,78 @@ static void apply_timezone(const char *tz)
     unlock();
 }
 
+bool time_sync_validate_rtc_tm(const struct tm *tm_val, bool integrity_ok, time_t *out_epoch)
+{
+    if (tm_val == NULL || !integrity_ok) {
+        return false;
+    }
+
+    if (tm_val->tm_year < 120 || tm_val->tm_year > 199 ||
+        tm_val->tm_mon < 0 || tm_val->tm_mon > 11 ||
+        tm_val->tm_mday < 1 || tm_val->tm_mday > 31 ||
+        tm_val->tm_hour < 0 || tm_val->tm_hour > 23 ||
+        tm_val->tm_min < 0 || tm_val->tm_min > 59 ||
+        tm_val->tm_sec < 0 || tm_val->tm_sec > 59) {
+        return false;
+    }
+
+    struct tm copy = *tm_val;
+    copy.tm_isdst = -1;
+    time_t epoch = mktime(&copy);
+    if (epoch == (time_t)-1 || (int64_t)epoch < TIME_SYNC_VALID_EPOCH) {
+        return false;
+    }
+
+    /* 拒绝 2 月 31 日等经 mktime 归一化跨月的非法日期 */
+    if (copy.tm_year != tm_val->tm_year ||
+        copy.tm_mon != tm_val->tm_mon ||
+        copy.tm_mday != tm_val->tm_mday ||
+        copy.tm_hour != tm_val->tm_hour ||
+        copy.tm_min != tm_val->tm_min ||
+        copy.tm_sec != tm_val->tm_sec) {
+        return false;
+    }
+
+    if (out_epoch != NULL) {
+        *out_epoch = epoch;
+    }
+    return true;
+}
+
+static void restore_from_rtc(void)
+{
+    if (!board_rtc_is_ready()) {
+        ESP_LOGW(TAG, "硬件 RTC 未就绪，等待 SNTP 校时");
+        return;
+    }
+
+    struct tm rtc_tm = {0};
+    bool integrity_ok = false;
+    esp_err_t err = board_rtc_get_time(&rtc_tm, &integrity_ok);
+    time_t epoch = 0;
+
+    if (err != ESP_OK || !time_sync_validate_rtc_tm(&rtc_tm, integrity_ok, &epoch)) {
+        ESP_LOGW(TAG, "硬件 RTC 时间无效或未校准（err=%s, integrity=%d），等待 SNTP 校时",
+                 esp_err_to_name(err), integrity_ok ? 1 : 0);
+        return;
+    }
+
+    struct timeval tv = {
+        .tv_sec = epoch,
+        .tv_usec = 0,
+    };
+    if (settimeofday(&tv, NULL) == 0) {
+        lock();
+        s_status.rtc_restored = true;
+        unlock();
+        ESP_LOGI(TAG, "已从硬件 RTC 恢复系统时间：%04d-%02d-%02d %02d:%02d:%02d",
+                 rtc_tm.tm_year + 1900, rtc_tm.tm_mon + 1, rtc_tm.tm_mday,
+                 rtc_tm.tm_hour, rtc_tm.tm_min, rtc_tm.tm_sec);
+    } else {
+        ESP_LOGW(TAG, "settimeofday 恢复 RTC 时间失败");
+    }
+}
+
 /* 在独立定时器上下文中写 RTC，避免占用 lwIP 线程做 I2C 事务 */
 static void rtc_write_timer_cb(void *arg)
 {
@@ -125,6 +197,7 @@ esp_err_t time_sync_init(const char *server, const char *tz)
     }
 
     apply_timezone(tz);
+    restore_from_rtc();
 
     const char *ntp_server = (server != NULL && server[0] != '\0') ? server : TIME_SYNC_DEFAULT_SERVER;
 

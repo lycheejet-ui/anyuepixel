@@ -9,6 +9,7 @@
 #include "board_display.h"
 #include "board_keys.h"
 #include "board_pmu.h"
+#include "pet_state.h"
 #include "settings_store.h"
 #include "ui_splash.h"
 
@@ -294,7 +295,12 @@ static void perform_graceful_shutdown(void)
         ESP_LOGW(TAG, "获取 LVGL 锁失败，跳过关机动画直接断电");
     }
 
-    // 5. 尝试 PMU 断电
+    // 5. 关机前落盘宠物待写状态，随后尝试 PMU 断电
+    esp_err_t pet_ret = pet_state_flush();
+    if (pet_ret != ESP_OK) {
+        ESP_LOGW(TAG, "关机前落盘宠物状态失败: %s", esp_err_to_name(pet_ret));
+    }
+
     board_display_set_brightness(0);
     esp_err_t ret = board_pmu_shutdown();
 

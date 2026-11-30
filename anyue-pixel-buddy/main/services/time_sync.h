@@ -31,9 +31,20 @@ typedef enum {
 typedef struct {
     time_sync_state_t state;
     int64_t last_sync_unix;       /*!< 最近一次同步的 UTC 秒，0 表示从未同步 */
+    bool rtc_restored;            /*!< 开机是否成功从硬件 RTC 恢复系统时间 */
     char server[TIME_SYNC_SERVER_MAX];
     char tz[TIME_SYNC_TZ_MAX];
 } time_sync_status_t;
+
+/**
+ * @brief 校验硬件 RTC 日历时间并换算为 Unix 时间戳（按当前 TZ 解释）
+ *
+ * @param tm_val       RTC 读出的本地日历时间
+ * @param integrity_ok PCF85063 振荡器完整性标志（false 表示掉电或未校准）
+ * @param out_epoch    校验通过时输出对应的 UTC 秒
+ * @return true 表示有效且不早于 TIME_SYNC_VALID_EPOCH
+ */
+bool time_sync_validate_rtc_tm(const struct tm *tm_val, bool integrity_ok, time_t *out_epoch);
 
 /**
  * @brief 初始化 SNTP 客户端并设置本地时区

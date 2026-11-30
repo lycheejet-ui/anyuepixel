@@ -55,6 +55,7 @@ typedef enum {
 } reaction_t;
 
 static SemaphoreHandle_t s_lock;
+static SemaphoreHandle_t s_nvs_lock;
 static TaskHandle_t s_save_task;
 
 static uint32_t s_interactions;
@@ -124,16 +125,27 @@ static void bump_mood(uint8_t gain)
 /* 持久化                                                              */
 /* ------------------------------------------------------------------ */
 
-static void save_now(void)
+static esp_err_t save_now(void)
 {
     uint32_t count;
     uint8_t mood;
     uint8_t level;
 
+    if (s_lock == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    if (s_nvs_lock != NULL) {
+        xSemaphoreTake(s_nvs_lock, portMAX_DELAY);
+    }
+
     lock();
     if (!s_dirty) {
         unlock();
-        return;
+        if (s_nvs_lock != NULL) {
+            xSemaphoreGive(s_nvs_lock);
+        }
+        return ESP_OK;
     }
     count = s_interactions;
     mood = s_mood;
@@ -148,13 +160,22 @@ static void save_now(void)
         lock();
         s_dirty = true;
         unlock();
-        return;
+        if (s_nvs_lock != NULL) {
+            xSemaphoreGive(s_nvs_lock);
+        }
+        return err;
     }
 
-    nvs_set_u32(handle, KEY_COUNT, count);
-    nvs_set_u8(handle, KEY_MOOD, mood);
-    nvs_set_u8(handle, KEY_LEVEL, level);
-    err = nvs_commit(handle);
+    err = nvs_set_u32(handle, KEY_COUNT, count);
+    if (err == ESP_OK) {
+        err = nvs_set_u8(handle, KEY_MOOD, mood);
+    }
+    if (err == ESP_OK) {
+        err = nvs_set_u8(handle, KEY_LEVEL, level);
+    }
+    if (err == ESP_OK) {
+        err = nvs_commit(handle);
+    }
     nvs_close(handle);
 
     if (err != ESP_OK) {
@@ -162,15 +183,23 @@ static void save_now(void)
         lock();
         s_dirty = true;
         unlock();
-        return;
+        if (s_nvs_lock != NULL) {
+            xSemaphoreGive(s_nvs_lock);
+        }
+        return err;
     }
 
     lock();
     s_last_save_us = esp_timer_get_time();
     unlock();
 
+    if (s_nvs_lock != NULL) {
+        xSemaphoreGive(s_nvs_lock);
+    }
+
     ESP_LOGD(TAG, "宠物状态已保存：互动=%u 心情=%u 等级=%u",
              (unsigned)count, (unsigned)mood, (unsigned)level);
+    return ESP_OK;
 }
 
 static void save_task(void *arg)
@@ -178,7 +207,7 @@ static void save_task(void *arg)
     (void)arg;
     for (;;) {
         (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        save_now();
+        (void)save_now();
     }
 }
 
@@ -200,7 +229,8 @@ esp_err_t pet_state_init(void)
     }
 
     s_lock = xSemaphoreCreateMutex();
-    if (s_lock == NULL) {
+    s_nvs_lock = xSemaphoreCreateMutex();
+    if (s_lock == NULL || s_nvs_lock == NULL) {
         return ESP_ERR_NO_MEM;
     }
 
@@ -341,7 +371,6 @@ void pet_state_on_tap(void)
     unlock();
 
     enter_reaction(REACT_TAP, TAP_HOLD_US, true);
-    request_save();
 }
 
 void pet_state_on_swipe(void)
@@ -354,7 +383,6 @@ void pet_state_on_swipe(void)
     unlock();
 
     enter_reaction(REACT_SWIPE, SWIPE_HOLD_US, true);
-    request_save();
 }
 
 void pet_state_on_shake(void)
@@ -367,7 +395,6 @@ void pet_state_on_shake(void)
     unlock();
 
     enter_reaction(REACT_SHAKE, SHAKE_HOLD_US, true);
-    request_save();
 }
 
 void pet_state_get(pet_snapshot_t *out)
@@ -388,10 +415,5 @@ void pet_state_get(pet_snapshot_t *out)
 
 esp_err_t pet_state_flush(void)
 {
-    if (s_save_task != NULL) {
-        request_save();
-        return ESP_OK;
-    }
-    save_now();
-    return ESP_OK;
+    return save_now();
 }
