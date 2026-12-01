@@ -6,10 +6,16 @@
 static const char *TAG = "ui_fonts";
 
 LV_FONT_DECLARE(font_anyue_cjk_18);
-LV_FONT_DECLARE(font_anyue_title_22);
+LV_FONT_DECLARE(font_anyue_body_24);
+LV_FONT_DECLARE(font_anyue_title_30);
+LV_FONT_DECLARE(font_anyue_num_34);
+LV_FONT_DECLARE(font_anyue_num_88);
 
 static lv_font_t s_body_18;
-static lv_font_t s_title_22;
+static lv_font_t s_body_24;
+static lv_font_t s_title_30;
+static lv_font_t s_num_34;
+static lv_font_t s_num_88;
 static lv_font_t *s_ext_binfont = NULL;
 static bool s_inited = false;
 
@@ -22,11 +28,20 @@ void ui_fonts_init(void)
     s_body_18 = font_anyue_cjk_18;
     s_body_18.fallback = &lv_font_montserrat_18;
 
-    s_title_22 = font_anyue_title_22;
-    s_title_22.fallback = &s_body_18;
+    s_body_24 = font_anyue_body_24;
+    s_body_24.fallback = &s_body_18;
+
+    s_title_30 = font_anyue_title_30;
+    s_title_30.fallback = &s_body_24;
+
+    s_num_34 = font_anyue_num_34;
+    s_num_34.fallback = &lv_font_montserrat_32;
+
+    s_num_88 = font_anyue_num_88;
+    s_num_88.fallback = &lv_font_montserrat_48;
 
     s_inited = true;
-    ESP_LOGI(TAG, "字体系统就绪: 18px CJK(GB2312) + 22px 标题 + 32/48px 数字回退链");
+    ESP_LOGI(TAG, "高分字体系统就绪: 24px/30px CJK + 34px/88px 大数字 -> 18px 全量 GB2312 兜底");
 }
 
 const lv_font_t *ui_font_body_18(void)
@@ -37,12 +52,41 @@ const lv_font_t *ui_font_body_18(void)
     return &s_body_18;
 }
 
-const lv_font_t *ui_font_title_22(void)
+const lv_font_t *ui_font_body_24(void)
 {
     if (!s_inited) {
         ui_fonts_init();
     }
-    return &s_title_22;
+    return &s_body_24;
+}
+
+const lv_font_t *ui_font_title_30(void)
+{
+    if (!s_inited) {
+        ui_fonts_init();
+    }
+    return &s_title_30;
+}
+
+const lv_font_t *ui_font_title_22(void)
+{
+    return ui_font_title_30();
+}
+
+const lv_font_t *ui_font_num_34(void)
+{
+    if (!s_inited) {
+        ui_fonts_init();
+    }
+    return &s_num_34;
+}
+
+const lv_font_t *ui_font_num_88(void)
+{
+    if (!s_inited) {
+        ui_fonts_init();
+    }
+    return &s_num_88;
 }
 
 const lv_font_t *ui_font_clock_48(void)

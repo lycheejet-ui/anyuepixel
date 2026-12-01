@@ -27,13 +27,14 @@ idf.py -B build_clean build       # 全新构建（见下方陷阱 7）
 
 - 目标芯片：ESP32-S3，16 MB Flash / 8 MB PSRAM
 - 分区：`factory` 8 MB、`storage` SPIFFS 7 MB、`nvs` **仅 24 KB**
-- 当前固件（**Stage 6 完成后实测**）：`anyue_pixel_buddy.bin` **`3,548,160 B`（`0x362400`）**（`idf size` `Total image size: 3,548,049 B`），`factory` 8 MB 分区占用 42%，**剩余 `4,840,448 B`（`0x49dc00`，58% 空闲）**
-- 内部 SRAM（**DIRAM**）：**`126,049 / 341,760 B`（`36.88%`，静态剩余 `215,711 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
+- 当前固件（**Stage 7 全部重构收官实测**）：`anyue_pixel_buddy.bin` **`3,764,240 B`（`0x397010`）**（`idf size` `Total image size: 3,764,121 B`），`factory` 8 MB 分区占用 45%，**剩余 `4,624,368 B`（`0x468ff0`，55% 空闲）**
+- 内部 SRAM（**DIRAM**）：**`126,177 / 341,760 B`（`36.92%`，静态剩余 `215,583 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
 - 笑虾虾分帧资源包（Flash `.rodata`）：`xiaoxiaxia_pack.bin` **`794,624 B`（`776.0 KB`）**，同时驱动吉祥物首页（320×320）与语音助手化身（160×160 下采样）
-- 字体资源占用（全部位于 Flash `.rodata`，`0 B` DIRAM）：
-  - `font_anyue_cjk_18.c.obj`（18px 完整 GB2312 + 标点 + ASCII）：**`878,844 B`**（压缩位图 `808,227 B`）
-  - `font_anyue_title_22.c.obj`（22px 静态标题子集 + ASCII）：**`17,555 B`**（压缩位图 `15,851 B`）
-  - `lv_font_montserrat_32` + `lv_font_montserrat_48`：`45,921 B` + `96,737 B`
+- 字体资源占用（全部位于 Flash `.rodata`，`0 B` DIRAM；高分 24/30/34/88 px 优先，18 px 完整 GB2312 兜底防缺字）：
+  - `font_anyue_cjk_18.c`（18px 完整 6,763 字 GB2312 + 标点 + ASCII 兜底）：**`808,227 B` 位图**（7,639 码点）
+  - `font_anyue_body_24.c`（24px 高分正文）：**`90,470 B` 位图**（633 码点，100% 静态 UI 覆盖）
+  - `font_anyue_title_30.c`（30px 高分标题）：**`121,989 B` 位图**（633 码点，100% 静态 UI 覆盖）
+  - `font_anyue_num_34.c` + `font_anyue_num_88.c`（34px 涨跌 + 88px 主大数字）：**`2,231 B` + `5,676 B` 位图**
 - PSRAM 运行期图形缓冲：吉祥物首页单帧缓冲 `204,800 B` + 语音页笑虾虾 160×160 化身缓冲 `51,200 B`（录音 ≤ 256 KB / TTS ≤ 512 KB 按需在 PSRAM 申请并用后即释）
 
 ---
@@ -99,8 +100,8 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 - **Stage 3（已完成 `beb287f`）**：Weather & Calendar 双模式页面迁移并回收 `xiaoyue_sheet.bin`（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
 - **Stage 4（已完成 `026ad33`）**：极简三行股票行情模块迁移（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
 - **Stage 5（已完成 `0819977`）**：笑虾虾语音助手迁移（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
-- **Stage 6（已完成）**：Settings 全中文大砖块重构与电源深度整合——新增纯 C 格式化逻辑 `power_logic.{h,c}`；全面重构 `ui_settings.c`（全简体中文、大触控滑条与 `2×2` 无线网络 / 自动息屏循环 / 天气城市切换 / 实时电池续航大砖块、立即息屏、系统关机与硬件诊断入口，彻底清零旧版英文列表和 12/16px 小字体）；并在 `voice_service.c` 录音与播报期间对称挂载 `power_manager_set_timeout_inhibited()`；**Compile PASS**（0 error / 0 project warning，`anyue_pixel_buddy.bin` `3,548,160 B` / `58%` factory 空闲，`DIRAM` `126,049 B`）、**Unit Test PASS**（8 套全过含 `test_power_settings_stage6`）、**Hardware Test NOT RUN**。
-- **Stage 7**：**大字库 CJK 升级、四模块联合压力/内存审计与真机核对清单**。
+- **Stage 6（已完成 `1663525`）**：全中文大砖块 Settings 与电源深度整合（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
+- **Stage 7（已完成）**：高分字体升级、静态审计与收官验收——扩展 `tools/gen_cjk_fonts.py` 生成 24px/30px/34px/88px 四档高分 4bpp 压缩字库（同步保留 18px 6,763 字 GB2312 全量兜底），经 `ui_fonts.{h,c}` 与 `ui_theme.c` 全局生效并微调大字号页面排布（含 Market 8+ 位长价 48px 自适应防裁切）；静态审计确认 0 `opa_layered`、0 `lv_image_set_scale`、100% 静态中文覆盖；产出 [HARDWARE_VERIFICATION_CHECKLIST.md](file:///Users/JethroLai/agy-test/anyuepixel/HARDWARE_VERIFICATION_CHECKLIST.md)；**Compile PASS**（0 error / 0 project warning，`anyue_pixel_buddy.bin` `3,764,240 B` / `55%` factory 空闲，`DIRAM` `126,177 B`）、**Unit Test PASS**（全部 8 套全过）、**Static Analysis PASS**、**Hardware Test NOT RUN**。
 - **Stage 6–7**：Settings 全中文大砖块与电源回归、大字库 CJK 升级、系统压测与真机验收。
 
 ---

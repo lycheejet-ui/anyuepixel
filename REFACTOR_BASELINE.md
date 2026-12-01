@@ -58,8 +58,8 @@ app_main.c
 | **Stage 3：天气与日历双模式（`ui_weather_calendar`）** | 完成 (`beb287f`) | Compile PASS（`3,477,920 B` / 59% 空闲 / DIRAM `124,849 B`）；**Unit Test PASS** (`test_weather_calendar_stage3`)；Hardware NOT RUN |
 | **Stage 4：极简三行股票行情（`ui_market`）** | 完成 (`026ad33`) | Compile PASS（`3,536,000 B` / 58% 空闲 / DIRAM `125,553 B`）；**Unit Test PASS** (`test_market_stage4`)；Hardware NOT RUN |
 | **Stage 5：笑虾虾语音助手（`ui_voice` + 裸 WAV）** | 完成 (`0819977`) | Compile PASS（`3,546,224 B` / 58% 空闲 / DIRAM `126,049 B`）；**Unit Test PASS** (`test_voice_stage5`)；Hardware NOT RUN |
-| **Stage 6：全中文大砖块 Settings 与电源整合（`ui_settings` + `power_logic`）** | **完成** | **Compile PASS**（0 project warnings，`anyue_pixel_buddy.bin` `3,548,160 B` 占 `factory` 42% / **58% 空闲**，`DIRAM` `126,049 / 341,760 B` 余 `215,711 B`）；**Unit Test PASS**（8 套全过含 `test_power_settings_stage6` 息屏循环、电量和续航中文格式、城市轮询）；Hardware NOT RUN |
-| Stage 7：大字库 CJK 升级、系统压测与真机验收清单 | 待 Stage 7 收官 | 即将开展最终收官阶段 |
+| **Stage 6：全中文大砖块 Settings 与电源整合（`ui_settings` + `power_logic`）** | 完成 (`1663525`) | Compile PASS（`3,548,160 B` / 58% 空闲 / DIRAM `126,049 B`）；**Unit Test PASS** (`test_power_settings_stage6`)；Hardware NOT RUN |
+| **Stage 7：高分 CJK 字库升级、静态/内存审计与真机核对清单** | **完成** | **Compile PASS**（0 project warnings；接入 `24/30/34/88 px` 四档高分字库 + `18 px` 全 GB2312 兜底后 `anyue_pixel_buddy.bin` **`3,764,240 B`（`0x397010`）**，8 MB `factory` **55% 空闲**，`DIRAM` **`126,177 / 341,760 B`（`36.92%`）** 余 `215,583 B`）；**Unit Test PASS**（8 套全过）；**Static Analysis PASS**（0 `opa_layered`、0 `lv_image_set_scale`、100% 高分 UI 字符覆盖）；真机待按 [HARDWARE_VERIFICATION_CHECKLIST.md](file:///Users/JethroLai/agy-test/anyuepixel/HARDWARE_VERIFICATION_CHECKLIST.md) 烧录验收（Hardware NOT RUN） |
 
 ---
 

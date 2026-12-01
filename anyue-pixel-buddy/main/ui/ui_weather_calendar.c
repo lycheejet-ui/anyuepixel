@@ -411,7 +411,7 @@ static void build_weather_card(void)
     lv_obj_remove_style_all(temp_row);
     make_static_nonclickable(temp_row);
     lv_obj_set_size(temp_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(temp_row, LV_ALIGN_TOP_LEFT, 0, 74);
+    lv_obj_align(temp_row, LV_ALIGN_TOP_LEFT, 0, 66);
     lv_obj_set_flex_flow(temp_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(temp_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_column(temp_row, 4, LV_PART_MAIN);
@@ -580,7 +580,7 @@ static void build_calendar_card(void)
     lv_obj_remove_style_all(date_row);
     make_static_nonclickable(date_row);
     lv_obj_set_size(date_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(date_row, LV_ALIGN_TOP_LEFT, 0, 56);
+    lv_obj_align(date_row, LV_ALIGN_TOP_LEFT, 0, 44);
     lv_obj_set_flex_flow(date_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(date_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_column(date_row, 5, LV_PART_MAIN);
@@ -595,7 +595,7 @@ static void build_calendar_card(void)
     lv_label_set_text(s_c_date_suffix_m, "月");
     lv_obj_set_style_text_font(s_c_date_suffix_m, ui_theme_font_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_date_suffix_m, lv_color_hex(0xFAF6EE), LV_PART_MAIN);
-    lv_obj_set_style_pad_bottom(s_c_date_suffix_m, 6, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(s_c_date_suffix_m, 10, LV_PART_MAIN);
     make_static_nonclickable(s_c_date_suffix_m);
 
     s_c_day_lbl = lv_label_create(date_row);
@@ -608,7 +608,7 @@ static void build_calendar_card(void)
     lv_label_set_text(s_c_date_suffix_d, "日");
     lv_obj_set_style_text_font(s_c_date_suffix_d, ui_theme_font_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_date_suffix_d, lv_color_hex(0xFAF6EE), LV_PART_MAIN);
-    lv_obj_set_style_pad_bottom(s_c_date_suffix_d, 6, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(s_c_date_suffix_d, 10, LV_PART_MAIN);
     make_static_nonclickable(s_c_date_suffix_d);
 
     /* 星期（香槟金） */
@@ -616,7 +616,7 @@ static void build_calendar_card(void)
     lv_label_set_text(s_c_week_lbl, "等待校时");
     lv_obj_set_style_text_font(s_c_week_lbl, ui_theme_font_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_week_lbl, lv_color_hex(0xE2C68D), LV_PART_MAIN);
-    lv_obj_align(s_c_week_lbl, LV_ALIGN_TOP_LEFT, 0, 146);
+    lv_obj_align(s_c_week_lbl, LV_ALIGN_TOP_LEFT, 0, 156);
     make_static_nonclickable(s_c_week_lbl);
 
     /* 农历日期（温润象牙灰） */
@@ -624,7 +624,7 @@ static void build_calendar_card(void)
     lv_label_set_text(s_c_lunar_lbl, "联网后自动同步时间");
     lv_obj_set_style_text_font(s_c_lunar_lbl, ui_theme_font_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_lunar_lbl, lv_color_hex(0xD8D2C5), LV_PART_MAIN);
-    lv_obj_align(s_c_lunar_lbl, LV_ALIGN_TOP_LEFT, 0, 188);
+    lv_obj_align(s_c_lunar_lbl, LV_ALIGN_TOP_LEFT, 0, 200);
     make_static_nonclickable(s_c_lunar_lbl);
 
     /* 细分隔线 */

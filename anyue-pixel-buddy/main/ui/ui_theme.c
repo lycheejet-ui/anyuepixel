@@ -9,20 +9,20 @@ void ui_theme_init(void)
 
 const lv_font_t *ui_theme_font_title(void)
 {
-    return ui_font_title_22();
+    return ui_font_title_30();
 }
 
 const lv_font_t *ui_theme_font_body(void)
 {
-    return ui_font_body_18();
+    return ui_font_body_24();
 }
 
 const lv_font_t *ui_theme_font_num_lg(void)
 {
-    return ui_font_clock_48();
+    return ui_font_num_88();
 }
 
 const lv_font_t *ui_theme_font_num_md(void)
 {
-    return ui_font_num_32();
+    return ui_font_num_34();
 }

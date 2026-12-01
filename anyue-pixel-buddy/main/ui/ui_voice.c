@@ -412,7 +412,7 @@ void ui_voice_init(lv_obj_t *parent)
     lv_obj_set_width(s_title_lbl, 396);
     lv_obj_set_style_text_align(s_title_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(s_title_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_align(s_title_lbl, LV_ALIGN_TOP_MID, 0, 186);
+    lv_obj_align(s_title_lbl, LV_ALIGN_TOP_MID, 0, 178);
     make_static_nonclickable(s_title_lbl);
 
     s_summary_lbl = lv_label_create(s_card);
@@ -420,10 +420,10 @@ void ui_voice_init(lv_obj_t *parent)
     lv_obj_set_style_text_font(s_summary_lbl, ui_theme_font_body(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_summary_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_SUB), LV_PART_MAIN);
     lv_obj_set_width(s_summary_lbl, 384);
-    lv_obj_set_style_max_height(s_summary_lbl, 76, LV_PART_MAIN);
+    lv_obj_set_style_max_height(s_summary_lbl, 84, LV_PART_MAIN);
     lv_obj_set_style_text_align(s_summary_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(s_summary_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_align(s_summary_lbl, LV_ALIGN_TOP_MID, 0, 224);
+    lv_obj_align(s_summary_lbl, LV_ALIGN_TOP_MID, 0, 218);
     make_static_nonclickable(s_summary_lbl);
 
     s_tts_warn_lbl = lv_label_create(s_card);

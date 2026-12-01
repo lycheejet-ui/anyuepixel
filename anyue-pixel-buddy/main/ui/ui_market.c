@@ -15,6 +15,7 @@
 #include "esp_log.h"
 #include "market_logic.h"
 #include "market_service.h"
+#include "ui_fonts.h"
 #include "ui_gesture.h"
 #include "ui_theme.h"
 
@@ -205,6 +206,10 @@ static void refresh_market_view(void)
 
     if (s_first_paint || strcmp(s_last_price, price_buf) != 0) {
         snprintf(s_last_price, sizeof(s_last_price), "%s", price_buf);
+        const lv_font_t *pfont = (strlen(price_buf) >= 8U)
+                                     ? ui_font_clock_48()
+                                     : ui_theme_font_num_lg();
+        lv_obj_set_style_text_font(s_price_lbl, pfont, LV_PART_MAIN);
         lv_label_set_text(s_price_lbl, price_buf);
     }
 

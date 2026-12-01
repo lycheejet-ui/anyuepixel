@@ -2,8 +2,11 @@
 """从 Noto Sans SC 构建期生成 ANYUE Pixel Buddy 的 LVGL 9 CJK 字体。
 
 生成文件：
-  main/ui/assets/fonts/font_anyue_cjk_18.c    18px 4bpp 压缩字库（完整 GB2312 + 标点 + ASCII + 静态 UI）
-  main/ui/assets/fonts/font_anyue_title_22.c  22px 4bpp 压缩字库（产品静态 UI 标题子集 + ASCII）
+  main/ui/assets/fonts/font_anyue_cjk_18.c    18px 4bpp 压缩字库（完整 GB2312 + 标点 + ASCII + 静态 UI 兜底）
+  main/ui/assets/fonts/font_anyue_body_24.c   24px 4bpp 压缩字库（扫描静态 UI + 高频中文/粤语/黄历/城市/行情子集 + ASCII）
+  main/ui/assets/fonts/font_anyue_title_30.c  30px 4bpp 压缩字库（扫描静态 UI + 标题/城市/天气/语音状态子集 + ASCII）
+  main/ui/assets/fonts/font_anyue_num_34.c    34px 4bpp 压缩字库（涨跌幅、中等重点数字与符号）
+  main/ui/assets/fonts/font_anyue_num_88.c    88px 4bpp 压缩字库（天气主温度、公历日月大数字、行情大价格）
 
 用法：
   python3 tools/gen_cjk_fonts.py [--font /path/to/NotoSansSC-Regular.otf] [--dry-run]
@@ -34,31 +37,24 @@ DEFAULT_FONT_CANDIDATES = [
 # 产品静态 UI 与高频状态词汇（同时用于 18px 补充覆盖及最终覆盖率强制校验）
 CURATED_UI_STRINGS = (
     "广州安粤信息科技有限公司"
-    "悦先行"
-    "小悦"
-    "数字宠物 时钟天气 股票行情 语音助手"
-    "小悦 天气 行情 语音 设置"
+    "悦先行 笑虾虾"
+    "天气与日历 股票行情 笑虾虾语音 系统设置"
+    "哈哈 早晨好 你来啦 该休息啦 醒来啦 咦 哇"
     "星期日 星期一 星期二 星期三 星期四 星期五 星期六"
     "年月日时分秒周天"
-    "晴 少云 多云 阴 小雨 中雨 大雨 暴雨 阵雨 雷阵雨 雷雨 雪 小雪 中雪 大雪 雾 霾 沙尘 微风 大风 未知"
+    "农历闰正二三四五六七八九十冬腊月初廿"
+    "宜忌祭祀出行动土安葬嫁娶开市祈福沐浴理发纳采栽种搬迁安床"
+    "晴 少云 多云 阴 小雨 中雨 大雨 暴雨 阵雨 雷阵雨 雷雨 雪 小雪 中雪 大雪 雾 霾 沙尘 微风 大风 晴夜 待接入 待同步 同步中"
     "广州 深圳 北京 上海 杭州 成都 武汉 香港 重庆 南京 苏州 天津 西安 长沙 东莞 佛山 珠海 厦门"
-    "体感 湿度 实时 已更新 数据已过期 离线 缓存 无数据 未配置网关 正在获取 获取失败 刷新 切换城市 城市选择 取消 返回"
-    "时间未同步 等待校时 本地走时 已同步 证书错误 城市无效 服务异常 解析异常 即将上线"
-    "上证指数 涨跌 延迟 行情"
-    "按住说话 待办 提醒 记事 确认 删除 轻触 滑动 摇晃 心情 等级"
-    "未启动 等待网络 同步失败"
+    "最高 最低 缓存 离线 未配置 等待校时 联网后自动同步时间 今日日历 宜忌暂未同步 宜忌同步中"
+    "上证指数 腾讯控股 高通 浦发银行 平安银行 实时 延迟 休市 异常 输入代码 清空 退格 取消 查询 确认"
+    "按住说话 松开提交 松开结束 我在听 想一想 按住打断 按住重试 记好啦 网络开小差了 再试一次吧 没听清 语音播报不可用 麦克风不可用"
+    "屏幕亮度 扬声器音量 静音 已静音 无线网络 自动息屏 天气城市 电池续航 立即息屏 系统关机 硬件诊断与系统信息 返回 打开 检测中 外接供电 已充满 充电中 供电中 正在充电 续航估算中 外接电源运行 秒分钟小时"
     "℃，。、；：？！“”‘’（）【】《》—…·～°±×÷¥￥▼"
 )
 
-# 22px 标题字体：仅保留产品静态 UI 标题、品牌、常见城市/天气词与 ASCII，控Flash体积
-CURATED_TITLE_22_STRINGS = (
-    "悦先行 小悦"
-    "数字宠物 时钟天气 股票行情 语音助手"
-    "广州 深圳 北京 上海 杭州 成都 武汉 香港"
-    "晴 少云 多云 阴 小雨 中雨 大雨 暴雨 阵雨 雷阵雨 雷雨 雪 雾 霾 沙尘 微风 大风 未知"
-    "设置 网络 诊断 城市选择 即将上线 实时 离线 暂无天气数据"
-    "℃°·，。：！？（）-"
-)
+NUM_34_CHARS = "0123456789.+-()%:°/ "
+NUM_88_CHARS = "0123456789.+-:° "
 
 
 def find_font_file(user_font: str | None) -> Path:
@@ -240,55 +236,57 @@ def main() -> int:
     static_required = scanned_ui | curated_body
 
     body_18_cps = ascii_printable() | gb_hanzi | gb_punct | static_required
-    title_22_cps = ascii_printable() | {ord(c) for c in CURATED_TITLE_22_STRINGS if not c.isspace()}
+    highres_cjk_cps = ascii_printable() | static_required
+    num_34_cps = {ord(c) for c in NUM_34_CHARS}
+    num_88_cps = {ord(c) for c in NUM_88_CHARS}
 
     print(f"字体源: {font_path}")
     print(f"GB2312 汉字数: {len(gb_hanzi)}, GB2312 标点数: {len(gb_punct)}")
     print(f"静态 UI 扫描非 ASCII 字符数: {len(scanned_ui)}, 静态必选集合(含标点): {len(static_required)}")
-    print(f"18px 正文字库总码点数: {len(body_18_cps)}")
-    print(f"22px 标题字库总码点数: {len(title_22_cps)}")
+    print(f"18px 兜底全字库码点数: {len(body_18_cps)}")
+    print(f"24px 正文 / 30px 标题码点数: {len(highres_cjk_cps)}")
+    print(f"34px / 88px 大数字码点数: {len(num_34_cps)} / {len(num_88_cps)}")
 
     if args.dry_run:
         return 0
 
     base_cmd = resolve_lv_font_conv_cmd()
     out_18 = OUT_DIR / "font_anyue_cjk_18.c"
-    out_22 = OUT_DIR / "font_anyue_title_22.c"
+    out_24 = OUT_DIR / "font_anyue_body_24.c"
+    out_30 = OUT_DIR / "font_anyue_title_30.c"
+    out_34 = OUT_DIR / "font_anyue_num_34.c"
+    out_88 = OUT_DIR / "font_anyue_num_88.c"
 
     run_lv_font_conv(base_cmd, font_path, 18, body_18_cps, out_18)
-    run_lv_font_conv(base_cmd, font_path, 22, title_22_cps, out_22)
+    run_lv_font_conv(base_cmd, font_path, 24, highres_cjk_cps, out_24)
+    run_lv_font_conv(base_cmd, font_path, 30, highres_cjk_cps, out_30)
+    run_lv_font_conv(base_cmd, font_path, 34, num_34_cps, out_34)
+    run_lv_font_conv(base_cmd, font_path, 88, num_88_cps, out_88)
 
-    info_18 = inspect_generated_c(out_18, static_required)
-    info_22 = inspect_generated_c(out_22, title_22_cps)
+    specs = [
+        ("font_anyue_cjk_18.c", out_18, body_18_cps, static_required),
+        ("font_anyue_body_24.c", out_24, highres_cjk_cps, static_required),
+        ("font_anyue_title_30.c", out_30, highres_cjk_cps, static_required),
+        ("font_anyue_num_34.c", out_34, num_34_cps, num_34_cps),
+        ("font_anyue_num_88.c", out_88, num_88_cps, num_88_cps),
+    ]
 
     print("\n=== 生成覆盖率报告 ===")
-    print(
-        f"font_anyue_cjk_18.c:   {info_18['file_bytes']} B 源码, "
-        f"{info_18['bitmap_bytes']} B 压缩位图, "
-        f"导出码点 {info_18['covered_count']} / 请求 {len(body_18_cps)} "
-        f"({100.0 * info_18['covered_count'] / len(body_18_cps):.2f}%)"
-    )
-    print(
-        f"font_anyue_title_22.c: {info_22['file_bytes']} B 源码, "
-        f"{info_22['bitmap_bytes']} B 压缩位图, "
-        f"导出码点 {info_22['covered_count']} / 请求 {len(title_22_cps)} "
-        f"({100.0 * info_22['covered_count'] / len(title_22_cps):.2f}%)"
-    )
+    for name, path, req_all, req_must in specs:
+        info = inspect_generated_c(path, req_must)
+        print(
+            f"{name:22s} {info['file_bytes']:8d} B 源码, "
+            f"{info['bitmap_bytes']:7d} B 位图, "
+            f"码点 {info['covered_count']} / {len(req_all)}"
+        )
+        missing = info["missing"]
+        assert isinstance(missing, list)
+        if missing:
+            chars = "".join(chr(c) for c in missing)
+            print(f"错误: {name} 缺失必选字符: {chars}", file=sys.stderr)
+            return 1
 
-    missing_18 = info_18["missing"]
-    missing_22 = info_22["missing"]
-    assert isinstance(missing_18, list) and isinstance(missing_22, list)
-
-    if missing_18:
-        chars = "".join(chr(c) for c in missing_18)
-        print(f"错误: 18px 字库缺失静态 UI 必选字符: {chars}", file=sys.stderr)
-        return 1
-    if missing_22:
-        chars = "".join(chr(c) for c in missing_22)
-        print(f"错误: 22px 标题字库缺失目标字符: {chars}", file=sys.stderr)
-        return 1
-
-    print("校验通过：所有产品 UI 静态中文字符覆盖率 100%。")
+    print("校验通过：所有高分字体静态 UI 中文与大数字字符覆盖率 100%。")
     return 0
 
 

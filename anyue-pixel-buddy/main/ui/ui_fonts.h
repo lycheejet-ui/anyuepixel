@@ -1,13 +1,10 @@
 #pragma once
 
 /*
- * 统一字体访问层与扩展接口
+ * 统一字体访问层与分级回退链（Stage 7 高分升级版）
  *
- * - 构建期生成 Noto Sans SC 18px（完整 GB2312 + 标点 + ASCII）与 22px 标题子集，
- *   直接编入 Flash .rodata，零运行期堆风险。
- * - 默认回退链：title_22 -> body_18 -> [可选 SPIFFS binfont] -> montserrat_18 -> placeholder。
- * - 后续若需支持生僻字，可通过 ui_fonts_mount_ext_binfont() 从 SPIFFS storage 分区加载
- *   LVGL 原生二进制字体（lv_binfont_create），无需引入 FreeType。
+ * - 主交互界面采用 24px 正文 / 30px 标题 / 34px 涨跌 / 88px 主数值，均为 4bpp 压缩字库。
+ * - 全量 6,763 字 GB2312 18px 字体挂接在回退链末端，保障服务端动态文本零缺字（□）。
  */
 
 #include <stdbool.h>
@@ -24,29 +21,47 @@ extern "C" {
 void ui_fonts_init(void);
 
 /**
- * @brief 18px 中英文正文字体（Noto Sans SC GB2312 + Montserrat 18 回退）
+ * @brief 18px 完整 GB2312 兜底正文字体
  */
 const lv_font_t *ui_font_body_18(void);
 
 /**
- * @brief 22px 产品静态中文标题字体（Noto Sans SC 标题子集 -> body_18 回退）
+ * @brief 24px 高分中英文正文字体（回退至 18px 全量 GB2312）
+ */
+const lv_font_t *ui_font_body_24(void);
+
+/**
+ * @brief 30px 高分标题字体（回退至 24px 正文 -> 18px 全量 GB2312）
+ */
+const lv_font_t *ui_font_title_30(void);
+
+/**
+ * @brief 兼容接口（映射至 30px 高分标题字体）
  */
 const lv_font_t *ui_font_title_22(void);
 
 /**
- * @brief 48px 大号时间/主数字字体（Montserrat 48 Latin）
+ * @brief 34px 中等重点数字与涨跌字体
+ */
+const lv_font_t *ui_font_num_34(void);
+
+/**
+ * @brief 88px 大号温度 / 主价格 / 公历日月字体
+ */
+const lv_font_t *ui_font_num_88(void);
+
+/**
+ * @brief 48px 降档数字字体（长价格自动适配时使用）
  */
 const lv_font_t *ui_font_clock_48(void);
 
 /**
- * @brief 32px 温度/辅助数字字体（Montserrat 32 Latin）
+ * @brief 32px 数字字体（向后兼容保留）
  */
 const lv_font_t *ui_font_num_32(void);
 
 /**
- * @brief 预留扩展接口：从 LVGL FS 路径（如 SPIFFS storage 分区）挂载二进制生僻字库
- *
- * @param lv_fs_path LVGL 文件系统路径，例如 "S:/fonts/ext_cjk_18.bin"
+ * @brief 预留扩展接口：从 LVGL FS 路径挂载二进制生僻字库
  */
 esp_err_t ui_fonts_mount_ext_binfont(const char *lv_fs_path);
 
