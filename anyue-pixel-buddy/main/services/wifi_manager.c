@@ -23,6 +23,9 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "calendar_service.h"
+#include "time_sync.h"
+#include "weather_service.h"
 
 static const char *TAG = "wifi_mgr";
 
@@ -40,6 +43,8 @@ typedef enum {
     CMD_DISCONNECT,
     CMD_FORGET,
     CMD_RECONNECT,
+    CMD_ENABLE,
+    CMD_DISABLE,
 } wifi_cmd_t;
 
 typedef struct {
@@ -55,8 +60,12 @@ static esp_event_handler_instance_t s_wifi_inst;
 static esp_event_handler_instance_t s_ip_inst;
 
 static bool s_ready;
+static bool s_enabled;
 static bool s_user_disconnect;
 static bool s_has_saved;
+static bool s_is_connected;
+static bool s_scanning;
+static bool s_suppress_disc;
 static wifi_mgr_state_t s_state = WIFI_MGR_STATE_UNINIT;
 static char s_ssid[WIFI_MGR_SSID_MAX];
 static char s_ip[WIFI_MGR_IP_MAX];
@@ -107,6 +116,23 @@ static void set_error(const char *msg)
 {
     lock();
     snprintf(s_last_error, sizeof(s_last_error), "%s", msg);
+    unlock();
+}
+
+static void finish_scan_state(void)
+{
+    lock();
+    s_scanning = false;
+    if (!s_enabled) {
+        s_state = WIFI_MGR_STATE_DISABLED;
+    } else if (s_is_connected) {
+        s_state = WIFI_MGR_STATE_CONNECTED;
+    } else if (!s_user_disconnect && s_has_saved &&
+               s_retry > 0U && s_retry <= RECONNECT_MAX_ATTEMPTS) {
+        s_state = WIFI_MGR_STATE_RECONNECTING;
+    } else {
+        s_state = WIFI_MGR_STATE_IDLE;
+    }
     unlock();
 }
 
@@ -188,7 +214,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
 
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {
         lock();
-        if (s_state != WIFI_MGR_STATE_SCANNING) {
+        if (!s_scanning) {
             s_state = WIFI_MGR_STATE_CONNECTING;
         }
         unlock();
@@ -201,17 +227,39 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
         bool should_retry;
 
         lock();
+        if (!s_enabled) {
+            s_is_connected = false;
+            s_suppress_disc = false;
+            s_state = WIFI_MGR_STATE_DISABLED;
+            s_ip[0] = '\0';
+            s_rssi = 0;
+            unlock();
+            return;
+        }
+        if (s_suppress_disc) {
+            s_suppress_disc = false;
+            s_is_connected = false;
+            s_ip[0] = '\0';
+            s_rssi = 0;
+            unlock();
+            return;
+        }
         user_initiated = s_user_disconnect;
         should_retry = !user_initiated && s_has_saved;
+        s_is_connected = false;
         s_ip[0] = '\0';
         s_rssi = 0;
-        if (user_initiated) {
-            s_state = WIFI_MGR_STATE_IDLE;
+        if (!s_scanning) {
+            if (user_initiated) {
+                s_state = WIFI_MGR_STATE_IDLE;
+                s_retry = 0;
+            } else if (should_retry) {
+                s_state = WIFI_MGR_STATE_RECONNECTING;
+            } else {
+                s_state = WIFI_MGR_STATE_IDLE;
+            }
+        } else if (user_initiated) {
             s_retry = 0;
-        } else if (should_retry) {
-            s_state = WIFI_MGR_STATE_RECONNECTING;
-        } else {
-            s_state = WIFI_MGR_STATE_IDLE;
         }
         snprintf(s_last_error, sizeof(s_last_error), "连接断开 (reason=%d)", ev->reason);
         unlock();
@@ -241,7 +289,11 @@ static void ip_event_handler(void *arg, esp_event_base_t base, int32_t id, void 
     snprintf(s_ip, sizeof(s_ip), IPSTR, IP2STR(&ev->ip_info.ip));
     snprintf(ip_copy, sizeof(ip_copy), "%s", s_ip);
     snprintf(ssid_copy, sizeof(ssid_copy), "%s", s_ssid);
-    s_state = WIFI_MGR_STATE_CONNECTED;
+    s_is_connected = true;
+    s_suppress_disc = false;
+    if (!s_scanning) {
+        s_state = WIFI_MGR_STATE_CONNECTED;
+    }
     s_retry = 0;
     s_last_error[0] = '\0';
     unlock();
@@ -253,7 +305,10 @@ static void ip_event_handler(void *arg, esp_event_base_t base, int32_t id, void 
         unlock();
     }
 
-    ESP_LOGI(TAG, "已连接：%s  IP=%s", ssid_copy, ip_copy);
+    ESP_LOGI(TAG, "Wi-Fi GOT_IP：ssid=%s  IP=%s", ssid_copy, ip_copy);
+    time_sync_request();
+    weather_service_on_wifi_connected();
+    (void)calendar_service_request_refresh();
 }
 
 /* ------------------------------------------------------------------ */
@@ -262,7 +317,15 @@ static void ip_event_handler(void *arg, esp_event_base_t base, int32_t id, void 
 
 static void do_scan(void)
 {
-    set_state(WIFI_MGR_STATE_SCANNING);
+    lock();
+    if (!s_enabled) {
+        s_state = WIFI_MGR_STATE_DISABLED;
+        unlock();
+        return;
+    }
+    s_scanning = true;
+    s_state = WIFI_MGR_STATE_SCANNING;
+    unlock();
 
     wifi_scan_config_t cfg = {0};
     cfg.show_hidden = false;
@@ -272,7 +335,7 @@ static void do_scan(void)
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "扫描失败: %s", esp_err_to_name(err));
         set_error("扫描失败");
-        set_state(WIFI_MGR_STATE_IDLE);
+        finish_scan_state();
         return;
     }
 
@@ -281,7 +344,7 @@ static void do_scan(void)
         lock();
         s_ap_count = 0;
         unlock();
-        set_state(WIFI_MGR_STATE_IDLE);
+        finish_scan_state();
         ESP_LOGI(TAG, "扫描完成，未发现接入点");
         return;
     }
@@ -293,14 +356,14 @@ static void do_scan(void)
     wifi_ap_record_t *recs = (wifi_ap_record_t *)calloc(num, sizeof(wifi_ap_record_t));
     if (recs == NULL) {
         set_error("内存不足");
-        set_state(WIFI_MGR_STATE_IDLE);
+        finish_scan_state();
         return;
     }
 
     if (esp_wifi_scan_get_ap_records(&num, recs) != ESP_OK) {
         free(recs);
         set_error("读取扫描结果失败");
-        set_state(WIFI_MGR_STATE_IDLE);
+        finish_scan_state();
         return;
     }
 
@@ -348,14 +411,21 @@ static void do_scan(void)
     lock();
     memcpy(s_aps, found, (size_t)count * sizeof(wifi_mgr_ap_t));
     s_ap_count = count;
-    s_state = WIFI_MGR_STATE_IDLE;
     unlock();
+    finish_scan_state();
 
     ESP_LOGI(TAG, "扫描完成，发现 %d 个接入点", count);
 }
 
 static void do_connect(const wifi_msg_t *msg)
 {
+    lock();
+    bool en = s_enabled;
+    unlock();
+    if (!en) {
+        set_error("Wi-Fi 已关闭");
+        return;
+    }
     wifi_config_t conf = {0};
     size_t ssid_len = strnlen(msg->ssid, WIFI_MGR_SSID_MAX - 1U);
     size_t pass_len = strnlen(msg->pass, WIFI_MGR_PASS_MAX - 1U);
@@ -372,9 +442,16 @@ static void do_connect(const wifi_msg_t *msg)
     conf.sta.pmf_cfg.required = false;
 
     lock();
+    bool need_disc = s_is_connected ||
+                     (s_state == WIFI_MGR_STATE_CONNECTING) ||
+                     (s_state == WIFI_MGR_STATE_RECONNECTING);
     s_user_disconnect = false;
+    s_is_connected = false;
+    s_ip[0] = '\0';
+    s_rssi = 0;
     s_retry = 0;
     s_has_saved = true;
+    s_suppress_disc = need_disc;
     snprintf(s_ssid, sizeof(s_ssid), "%s", msg->ssid);
     s_state = WIFI_MGR_STATE_CONNECTING;
     s_last_error[0] = '\0';
@@ -384,18 +461,31 @@ static void do_connect(const wifi_msg_t *msg)
         (void)esp_timer_stop(s_retry_timer);
     }
 
+    if (need_disc) {
+        if (esp_wifi_disconnect() != ESP_OK) {
+            lock();
+            s_suppress_disc = false;
+            unlock();
+        }
+    }
+
     esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &conf);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "写入 Wi-Fi 配置失败: %s", esp_err_to_name(err));
+        lock();
+        s_suppress_disc = false;
+        unlock();
         set_error("保存配置失败");
         set_state(WIFI_MGR_STATE_IDLE);
         return;
     }
 
-    (void)esp_wifi_disconnect();   /* 未连接时返回错误，忽略即可 */
     err = esp_wifi_connect();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "发起连接失败: %s", esp_err_to_name(err));
+        lock();
+        s_suppress_disc = false;
+        unlock();
         set_error("发起连接失败");
         set_state(WIFI_MGR_STATE_IDLE);
         return;
@@ -408,6 +498,8 @@ static void do_disconnect(void)
 {
     lock();
     s_user_disconnect = true;
+    s_is_connected = false;
+    s_suppress_disc = false;
     s_state = WIFI_MGR_STATE_IDLE;
     s_retry = 0;
     s_ip[0] = '\0';
@@ -425,6 +517,8 @@ static void do_forget(void)
 {
     lock();
     s_user_disconnect = true;
+    s_is_connected = false;
+    s_suppress_disc = false;
     unlock();
 
     if (s_retry_timer != NULL) {
@@ -448,6 +542,53 @@ static void do_forget(void)
     unlock();
 
     ESP_LOGI(TAG, "已清除保存的 Wi-Fi 凭据");
+}
+
+static void do_enable(void)
+{
+    lock();
+    if (s_enabled) {
+        unlock();
+        return;
+    }
+    s_enabled = true;
+    s_user_disconnect = false;
+    s_retry = 0;
+    s_last_error[0] = '\0';
+    s_state = WIFI_MGR_STATE_IDLE;
+    unlock();
+
+    esp_err_t err = esp_wifi_start();
+    if (err != ESP_OK && err != ESP_ERR_WIFI_STATE) {
+        ESP_LOGW(TAG, "esp_wifi_start 失败: %s", esp_err_to_name(err));
+    } else {
+        ESP_LOGI(TAG, "Wi-Fi 已开启");
+    }
+}
+
+static void do_disable(void)
+{
+    if (s_retry_timer != NULL) {
+        (void)esp_timer_stop(s_retry_timer);
+    }
+
+    lock();
+    s_enabled = false;
+    s_user_disconnect = true;
+    s_is_connected = false;
+    s_scanning = false;
+    s_suppress_disc = false;
+    s_ap_count = 0;
+    s_ip[0] = '\0';
+    s_rssi = 0;
+    s_retry = 0;
+    s_last_error[0] = '\0';
+    s_state = WIFI_MGR_STATE_DISABLED;
+    unlock();
+
+    (void)esp_wifi_disconnect();
+    (void)esp_wifi_stop();
+    ESP_LOGI(TAG, "Wi-Fi 已关闭");
 }
 
 static void wifi_worker(void *arg)
@@ -474,9 +615,18 @@ static void wifi_worker(void *arg)
             do_forget();
             break;
         case CMD_RECONNECT:
-            if (esp_wifi_connect() != ESP_OK) {
+            lock();
+            bool en = s_enabled;
+            unlock();
+            if (en && esp_wifi_connect() != ESP_OK) {
                 schedule_reconnect();
             }
+            break;
+        case CMD_ENABLE:
+            do_enable();
+            break;
+        case CMD_DISABLE:
+            do_disable();
             break;
         default:
             break;
@@ -561,6 +711,7 @@ esp_err_t wifi_manager_init(void)
         return err;
     }
 
+    s_enabled = true;
     s_ready = true;
     ESP_LOGI(TAG, "Wi-Fi 服务已启动（STA 模式）");
     return ESP_OK;
@@ -579,7 +730,8 @@ void wifi_manager_get_status(wifi_mgr_status_t *out)
 
     lock();
     out->state = s_state;
-    out->connected = (s_state == WIFI_MGR_STATE_CONNECTED);
+    out->enabled = s_enabled;
+    out->connected = s_is_connected;
     out->has_saved_config = s_has_saved;
     snprintf(out->ssid, sizeof(out->ssid), "%s", s_ssid);
     snprintf(out->ip, sizeof(out->ip), "%s", s_ip);
@@ -591,15 +743,15 @@ void wifi_manager_get_status(wifi_mgr_status_t *out)
 
 const char *wifi_manager_state_name(wifi_mgr_state_t state)
 {
-    /* 界面暂无中文字库，状态名使用英文，与设置面板其余文案保持一致 */
     switch (state) {
-    case WIFI_MGR_STATE_UNINIT:       return "Not Ready";
-    case WIFI_MGR_STATE_IDLE:         return "Idle";
-    case WIFI_MGR_STATE_SCANNING:     return "Scanning";
-    case WIFI_MGR_STATE_CONNECTING:   return "Connecting";
-    case WIFI_MGR_STATE_CONNECTED:    return "Connected";
-    case WIFI_MGR_STATE_RECONNECTING: return "Reconnecting";
-    default:                          return "Unknown";
+    case WIFI_MGR_STATE_UNINIT:       return "未就绪";
+    case WIFI_MGR_STATE_IDLE:         return "未连接";
+    case WIFI_MGR_STATE_SCANNING:     return "扫描中";
+    case WIFI_MGR_STATE_CONNECTING:   return "连接中";
+    case WIFI_MGR_STATE_CONNECTED:    return "已连接";
+    case WIFI_MGR_STATE_RECONNECTING: return "重连中";
+    case WIFI_MGR_STATE_DISABLED:     return "已关闭";
+    default:                          return "未知";
     }
 }
 
@@ -657,5 +809,14 @@ esp_err_t wifi_manager_forget(void)
         return ESP_ERR_INVALID_STATE;
     }
     post_cmd(CMD_FORGET);
+    return ESP_OK;
+}
+
+esp_err_t wifi_manager_set_enabled(bool enabled)
+{
+    if (!s_ready) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    post_cmd(enabled ? CMD_ENABLE : CMD_DISABLE);
     return ESP_OK;
 }

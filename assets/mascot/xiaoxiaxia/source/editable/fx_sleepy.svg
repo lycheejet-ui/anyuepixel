@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 可编辑特效图层：SLEEPY 嘴边睡觉泡泡、Zzz 与月牙 -->
+  <defs>
+    <radialGradient id="bubbleGrad" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="55%" stop-color="#B8E4FF" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#88C8F2" stop-opacity="0.72"/>
+    </radialGradient>
+  </defs>
+  <!-- 嘴边半透明睡觉泡泡（对齐面部正中偏右下嘴位） -->
+  <g id="sleep_bubble" transform="translate(558, 492)">
+    <circle cx="0" cy="0" r="34" fill="url(#bubbleGrad)" stroke="#570706" stroke-width="4.5"/>
+    <ellipse cx="-11" cy="-12" rx="10" ry="6" transform="rotate(-30 -11 -12)" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+  <!-- 漂浮 Zzz -->
+  <g id="zzz_group" fill="#9FD6FF" stroke="#570706" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M745,255 L785,255 L745,298 L785,298" fill="none" stroke="#570706" stroke-width="14"/>
+    <path d="M745,255 L785,255 L745,298 L785,298" fill="none" stroke="#B7E1FF" stroke-width="7"/>
+    <path d="M815,180 L870,180 L815,240 L870,240" fill="none" stroke="#570706" stroke-width="17"/>
+    <path d="M815,180 L870,180 L815,240 L870,240" fill="none" stroke="#9FD6FF" stroke-width="9"/>
+    <path d="M885,95 L950,95 L885,165 L950,165" fill="none" stroke="#570706" stroke-width="20"/>
+    <path d="M885,95 L950,95 L885,165 L950,165" fill="none" stroke="#85C7FF" stroke-width="11"/>
+  </g>
+  <!-- 左上柔和暖月牙 -->
+  <g id="crescent_moon" transform="translate(175, 195) rotate(-18)">
+    <path d="M22,-48 C-16,-48 -42,-16 -42,18 C-42,54 -14,76 26,74 C-2,64 -14,38 -10,8 C-6,-20 8,-38 22,-48 Z"
+          fill="#FFE082" stroke="#570706" stroke-width="5.5" stroke-linejoin="round"/>
+  </g>
+</svg>

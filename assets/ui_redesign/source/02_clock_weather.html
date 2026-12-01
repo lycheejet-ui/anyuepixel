@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>02_clock_weather</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'Noto Sans SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 20;
+  }
+
+
+            .bg-glow {
+              position: absolute;
+              inset: 0;
+              background: radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.08) 0%, #0B1620 65%);
+            }
+            .main {
+              position: relative;
+              z-index: 5;
+              height: 100%;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              padding-top: 52px;
+            }
+            .time {
+              font-size: 64px;
+              font-weight: 700;
+              line-height: 1.05;
+              letter-spacing: 3px;
+              color: #F8FAFC;
+            }
+            .date {
+              margin-top: 12px;
+              font-size: 24px;
+              font-weight: 500;
+              color: #94A3B8;
+            }
+            .weather-row {
+              margin-top: 46px;
+              display: flex;
+              align-items: center;
+              gap: 24px;
+            }
+            .temp-col {
+              display: flex;
+              flex-direction: column;
+              align-items: flex-start;
+            }
+            .temp {
+              font-size: 52px;
+              font-weight: 700;
+              line-height: 1;
+              color: #F8FAFC;
+            }
+            .cond {
+              margin-top: 8px;
+              font-size: 28px;
+              font-weight: 600;
+              color: #CBD5E1;
+            }
+            .city {
+              margin-top: 42px;
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              font-size: 26px;
+              font-weight: 600;
+              color: #F8FAFC;
+            }
+            
+</style>
+</head>
+<body>
+
+            <div class="bg-glow"></div>
+            <div class="main">
+              <div class="time">09:42</div>
+              <div class="date">12月1日 周二</div>
+              <div class="weather-row">
+                
+    <svg width="82" height="82" viewBox="0 0 82 82" fill="none">
+      <circle cx="31" cy="29" r="14" fill="#FBBF24"/>
+      <path d="M31 7V11M31 47V51M9 29H13M49 29H53M15.4 13.4L18.3 16.3M43.7 41.7L46.6 44.6M46.6 13.4L43.7 16.3M18.3 41.7L15.4 44.6" stroke="#FBBF24" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M26 62H61C67.6274 62 73 56.6274 73 50C73 43.9277 68.4883 38.9096 62.6335 38.1112C60.6295 30.5625 53.7524 25 45.5 25C35.835 25 28 32.835 28 42.5C28 43.091 28.0293 43.6752 28.0865 44.2512C22.4265 45.2227 18 50.1516 18 56C18 59.3137 21.6863 62 26 62Z" fill="#E2E8F0"/>
+    </svg>
+    
+                <div class="temp-col">
+                  <div class="temp">26°</div>
+                  <div class="cond">多云</div>
+                </div>
+              </div>
+              <div class="city">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+      <path d="M12 21C12 21 18.5 14.8 18.5 9.8C18.5 6.04446 15.5899 3 12 3C8.41015 3 5.5 6.04446 5.5 9.8C5.5 14.8 12 21 12 21Z" fill="#ED0006"/>
+      <circle cx="12" cy="9.8" r="2.6" fill="#0B1620"/>
+    </svg>
+    <span>广州</span></div>
+            </div>
+            <div class="dots"><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div><div class="swipe-cue"></div>
+            
+</body>
+</html>

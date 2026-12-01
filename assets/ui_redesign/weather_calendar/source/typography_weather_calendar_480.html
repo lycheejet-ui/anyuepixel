@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>typography_weather_calendar_480</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'SF Pro Display', 'Noto Sans SC', 'Hiragino Sans GB', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .widget-card {
+    position: absolute;
+    inset: 8px;
+    border-radius: 46px;
+    overflow: hidden;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 30;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.30);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    z-index: 30;
+  }
+
+
+        .wrap {
+          height: 480px;
+          padding: 16px 22px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+        .hdr {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding-bottom: 6px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        .hdr-t { font-size: 22px; font-weight: 700; color: #7CFFD6; }
+        .hdr-b { font-size: 20px; font-weight: 600; color: #E2C68D; }
+        .row { display: flex; align-items: baseline; gap: 12px; }
+        .sz { min-width: 58px; font-size: 20px; font-weight: 600; color: #94A3B8; }
+        .w96 { font-size: 92px; font-weight: 300; line-height: 0.92; color: #FFFFFF; }
+        .c68 { font-size: 64px; font-weight: 500; line-height: 1.02; color: #FAF6EE; }
+        .c32 { font-size: 32px; font-weight: 600; line-height: 1.15; color: #E2C68D; }
+        .w28 { font-size: 28px; font-weight: 600; line-height: 1.2; color: #FFFFFF; }
+        .w26 { font-size: 26px; font-weight: 500; line-height: 1.2; color: rgba(255,255,255,0.88); }
+        .c24yi { font-size: 24px; font-weight: 600; line-height: 1.2; color: #8AD4B5; }
+        .c24ji { font-size: 24px; font-weight: 600; line-height: 1.2; color: #E0877B; }
+        
+</style>
+</head>
+<body>
+
+        <div class="wrap">
+          <div class="hdr">
+            <span class="hdr-t">天气与日历 1:1 字体规范</span>
+            <span class="hdr-b">≥22px</span>
+          </div>
+          <div class="row"><span class="sz">92px</span><span class="w96">20°</span></div>
+          <div class="row"><span class="sz">64px</span><span class="c68">12月1日</span></div>
+          <div class="row"><span class="sz">32px</span><span class="c32">星期二 · 香槟金</span></div>
+          <div class="row"><span class="sz">28px</span><span class="w28">广州市天河区  多云  农历十月廿三</span></div>
+          <div class="row"><span class="sz">26px</span><span class="w26">最高 26°   最低 19°</span></div>
+          <div class="row"><span class="sz">24px</span><span class="c24yi">宜 祭祀 · 出行</span>&nbsp;&nbsp;<span class="c24ji">忌 动土 · 安葬</span></div>
+        </div>
+        
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>market_sse_flat</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F5F3EC;
+    font-family: 'PingFang SC', 'SF Pro Display', 'Noto Sans SC', 'Hiragino Sans GB', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .widget-card {
+    position: absolute;
+    inset: 8px;
+    border-radius: 46px;
+    overflow: hidden;
+    background: linear-gradient(155deg, #192624 0%, #141E1E 54%, #101718 100%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 30;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 30;
+  }
+
+
+        .stock-pad {
+          padding: 40px 34px 58px 34px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+        .row1 {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 10px;
+        }
+        .id-group {
+          display: flex;
+          align-items: baseline;
+          gap: 10px;
+          min-width: 0;
+        }
+        .s-name {
+          font-size: 30px;
+          font-weight: 600;
+          color: #F5F3EC;
+          white-space: nowrap;
+        }
+        .s-code {
+          font-size: 24px;
+          font-weight: 500;
+          color: #8C9896;
+          white-space: nowrap;
+        }
+        .status {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          font-size: 20px;
+          font-weight: 500;
+          color: #8C9896;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .s-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 999px;
+          display: inline-block;
+        }
+        .quote-group {
+          margin-top: auto;
+        }
+        .price {
+          font-size: 88px;
+          font-weight: 300;
+          line-height: 1.02;
+          letter-spacing: -1.5px;
+          color: #F5F3EC;
+        }
+        .delta {
+          margin-top: 16px;
+          font-size: 34px;
+          font-weight: 500;
+          line-height: 1.15;
+          color: #9CA6B0;
+        }
+        
+</style>
+</head>
+<body>
+
+        <div class="widget-card stock-pad">
+          <div class="row1">
+            <div class="id-group">
+              <span class="s-name">上证指数</span>
+              <span class="s-code">000001</span>
+            </div>
+            <div class="status"><span>休市</span></div>
+          </div>
+          <div class="quote-group">
+            <div class="price">3320.00</div>
+            <div class="delta">0.00 (0.00%)</div>
+          </div>
+        </div>
+        <div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot active"></span><span class="dot"></span></div><div class="swipe-cue"></div>
+        
+</body>
+</html>

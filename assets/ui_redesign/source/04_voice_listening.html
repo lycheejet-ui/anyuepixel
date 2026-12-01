@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>04_voice_listening</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'Noto Sans SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 20;
+  }
+
+
+            .bg-glow {
+              position: absolute;
+              inset: 0;
+              background: radial-gradient(circle at 50% 46%, rgba(237, 0, 6, 0.20) 0%, #0B1620 65%);
+            }
+            .main {
+              position: relative;
+              z-index: 5;
+              height: 100%;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              padding-top: 34px;
+            }
+            .title {
+              font-size: 28px;
+              font-weight: 600;
+              color: #94A3B8;
+            }
+            .ring2 {
+              margin-top: 26px;
+              width: 232px;
+              height: 232px;
+              border-radius: 999px;
+              border: 2px solid rgba(255, 77, 87, 0.25);
+              background: rgba(237, 0, 6, 0.08);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            }
+            .ring1 {
+              width: 196px;
+              height: 196px;
+              border-radius: 999px;
+              border: 2px solid rgba(255, 77, 87, 0.45);
+              background: rgba(237, 0, 6, 0.18);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            }
+            .orb {
+              width: 158px;
+              height: 158px;
+              border-radius: 999px;
+              background: #ED0006;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            }
+            .prompt {
+              margin-top: 22px;
+              font-size: 32px;
+              font-weight: 700;
+              color: #FF4D57;
+            }
+            .sub {
+              margin-top: 10px;
+              font-size: 22px;
+              font-weight: 500;
+              color: #94A3B8;
+            }
+            
+</style>
+</head>
+<body>
+
+            <div class="bg-glow"></div>
+            <div class="main">
+              <div class="title">语音助手</div>
+              <div class="ring2"><div class="ring1"><div class="orb">
+    <svg width="74" height="74" viewBox="0 0 64 64" fill="none">
+      <rect x="11" y="25" width="6" height="14" rx="3" fill="#FFFFFF"/>
+      <rect x="21" y="17" width="6" height="30" rx="3" fill="#FFFFFF"/>
+      <rect x="31" y="11" width="6" height="42" rx="3" fill="#FFFFFF"/>
+      <rect x="41" y="19" width="6" height="26" rx="3" fill="#FFFFFF"/>
+      <rect x="51" y="24" width="6" height="16" rx="3" fill="#FFFFFF"/>
+    </svg>
+    </div></div></div>
+              <div class="prompt">正在聆听…</div>
+              <div class="sub">松开结束</div>
+            </div>
+            <div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot active"></span></div><div class="swipe-cue"></div>
+            
+</body>
+</html>

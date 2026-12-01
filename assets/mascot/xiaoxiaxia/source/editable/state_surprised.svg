@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 笑虾虾（surprised）可编辑分层工程文件：背景特效 → 静态主视觉引用 → 矢量特效/贴纸引用 -->
+  <g id="layer_character">
+    <image href="../../static/surprised.png" x="0" y="0" width="1024" height="1024"/>
+  </g>
+  <g id="layer_fx_1" data-source="fx_surprised.svg"/>
+</svg>

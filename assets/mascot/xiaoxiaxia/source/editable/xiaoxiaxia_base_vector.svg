@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 笑虾虾（Xiao Xia Xia）基础分层可编辑矢量参考图（供衍生排版与组件级编辑使用） -->
+  <defs>
+    <radialGradient id="hoodCoral" cx="65%" cy="45%" r="52%">
+      <stop offset="0%" stop-color="#FB9476" stop-opacity="0.88"/>
+      <stop offset="55%" stop-color="#FCBD8D" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FCFDD3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="skirtBase" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF5DF"/>
+      <stop offset="100%" stop-color="#FDEFD0"/>
+    </linearGradient>
+  </defs>
+
+  <g id="xiaoxiaxia_base" stroke="#570706" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 1. 两侧粉色蝴蝶结 -->
+    <g id="twin_bows" fill="#FBAAA8" stroke-width="8">
+      <path d="M306,338 C264,302 238,328 256,364 C244,394 274,412 308,378 Z"/>
+      <circle cx="305" cy="360" r="13"/>
+      <path d="M718,338 C760,302 786,328 768,364 C780,394 750,412 716,378 Z"/>
+      <circle cx="719" cy="360" r="13"/>
+    </g>
+
+    <!-- 2. 虾饺头套主体（含8道波浪褶皱与虾仁透光） -->
+    <g id="shrimp_hood">
+      <path d="M305,360 C290,260 345,195 395,180 C412,160 442,165 462,155 C488,142 522,142 548,158 C576,154 605,168 628,188 C675,205 725,265 718,360 C725,455 660,540 512,540 C364,540 298,455 305,360 Z"
+            fill="#FCFDD3" stroke-width="10"/>
+      <path d="M312,355 C300,265 350,202 398,186 C455,152 570,152 624,194 C670,212 718,268 712,355 C714,445 655,532 512,532 C370,532 310,445 312,355 Z"
+            fill="url(#hoodCoral)" stroke="none"/>
+      <!-- 虾饺捏褶纹理 -->
+      <g fill="none" stroke="#DF6C57" stroke-width="5.5" opacity="0.82">
+        <path d="M385,185 C395,222 415,248 430,270"/>
+        <path d="M432,165 C442,210 456,242 465,266"/>
+        <path d="M485,152 C490,202 496,238 500,262"/>
+        <path d="M542,158 C538,204 532,240 526,264"/>
+        <path d="M598,176 C586,220 572,248 560,270"/>
+        <path d="M648,210 C628,248 610,272 595,292"/>
+      </g>
+    </g>
+
+    <!-- 3. 面部开窗与五官 -->
+    <g id="face_layer">
+      <ellipse cx="512" cy="406" rx="146" ry="108" fill="#FFFDF7" stroke-width="9"/>
+      <!-- 腮红 -->
+      <ellipse cx="408" cy="434" rx="22" ry="12" fill="#FBAAA8" opacity="0.65" stroke="none"/>
+      <ellipse cx="616" cy="434" rx="22" ry="12" fill="#FBAAA8" opacity="0.65" stroke="none"/>
+      <!-- 眼睛 -->
+      <g id="eyes" stroke="none">
+        <circle cx="446" cy="402" r="24" fill="#570706"/>
+        <circle cx="438" cy="393" r="8" fill="#FFFFFF"/>
+        <circle cx="454" cy="410" r="3.5" fill="#FFFFFF"/>
+        <circle cx="578" cy="402" r="24" fill="#570706"/>
+        <circle cx="570" cy="393" r="8" fill="#FFFFFF"/>
+        <circle cx="586" cy="410" r="3.5" fill="#FFFFFF"/>
+      </g>
+      <!-- 微笑嘴型 -->
+      <path d="M494,432 Q512,452 530,432" fill="none" stroke="#570706" stroke-width="7"/>
+    </g>
+
+    <!-- 4. 手臂与新中式盘扣上衣 -->
+    <g id="upper_body">
+      <path d="M398,568 L345,622 C332,636 348,656 365,642 L412,606 Z" fill="#FFFDF7" stroke-width="8"/>
+      <path d="M626,568 L679,622 C692,636 676,656 659,642 L612,606 Z" fill="#FFFDF7" stroke-width="8"/>
+      <path d="M425,536 L599,536 L628,592 L584,612 L584,630 L440,630 L440,612 L396,592 Z"
+            fill="#FFFDF7" stroke-width="8"/>
+      <!-- 斜襟盘扣 -->
+      <path d="M512,538 C495,568 468,595 445,612" fill="none" stroke-width="5"/>
+      <line x1="468" y1="572" x2="486" y2="582" stroke-width="5"/>
+      <line x1="454" y1="588" x2="472" y2="598" stroke-width="5"/>
+    </g>
+
+    <!-- 5. 浅青色腰带 + 广彩荔枝百褶裙 -->
+    <g id="skirt_and_sash">
+      <rect x="438" y="618" width="148" height="22" rx="8" fill="#BDE8D3" stroke-width="7"/>
+      <path d="M438,640 L586,640 L642,768 C560,788 464,788 382,768 Z"
+            fill="url(#skirtBase)" stroke-width="9"/>
+      <!-- 广彩荔枝纹样示意 -->
+      <g stroke-width="4">
+        <circle cx="468" cy="705" r="14" fill="#E96656"/>
+        <path d="M468,690 Q482,676 490,688" fill="#77B28C"/>
+        <circle cx="556" cy="705" r="14" fill="#E96656"/>
+        <path d="M556,690 Q542,676 534,688" fill="#77B28C"/>
+        <circle cx="512" cy="735" r="9" fill="#5D8AA8"/>
+      </g>
+    </g>
+
+    <!-- 6. 腿袜与荔枝红玛丽珍鞋 -->
+    <g id="legs_and_shoes">
+      <rect x="444" y="776" width="38" height="36" fill="#FFFDF7" stroke-width="7"/>
+      <rect x="542" y="776" width="38" height="36" fill="#FFFDF7" stroke-width="7"/>
+      <rect x="424" y="806" width="76" height="46" rx="22" fill="#E54042" stroke-width="8"/>
+      <rect x="524" y="806" width="76" height="46" rx="22" fill="#E54042" stroke-width="8"/>
+      <circle cx="478" cy="816" r="7" fill="#F5CC79" stroke-width="4"/>
+      <circle cx="546" cy="816" r="7" fill="#F5CC79" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

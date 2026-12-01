@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>05_settings</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'Noto Sans SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 20;
+  }
+
+
+            .pull-bar {
+              margin: 10px auto 0 auto;
+              width: 48px;
+              height: 5px;
+              border-radius: 999px;
+              background: rgba(255, 255, 255, 0.28);
+            }
+            .header {
+              padding: 8px 20px 10px 20px;
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+            }
+            .back-btn {
+              width: 56px;
+              height: 56px;
+              border-radius: 28px;
+              background: rgba(255, 255, 255, 0.09);
+              border: 1.5px solid rgba(255, 255, 255, 0.16);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            }
+            .title {
+              font-size: 30px;
+              font-weight: 700;
+              color: #F8FAFC;
+            }
+            .spacer {
+              width: 56px;
+              height: 56px;
+            }
+            .slider-row {
+              height: 68px;
+              margin: 0 20px 12px 20px;
+              padding: 0 18px;
+              border-radius: 18px;
+              background: rgba(255, 255, 255, 0.06);
+              border: 1px solid rgba(255, 255, 255, 0.10);
+              display: flex;
+              align-items: center;
+              gap: 14px;
+            }
+            .row-lbl {
+              font-size: 24px;
+              font-weight: 600;
+              color: #F8FAFC;
+              min-width: 52px;
+            }
+            .track {
+              flex: 1;
+              height: 18px;
+              border-radius: 9px;
+              background: rgba(255, 255, 255, 0.14);
+              position: relative;
+            }
+            .fill-red {
+              width: 80%;
+              height: 100%;
+              border-radius: 9px;
+              background: #ED0006;
+            }
+            .fill-white {
+              width: 65%;
+              height: 100%;
+              border-radius: 9px;
+              background: #7CFFD6;
+            }
+            .knob-red {
+              position: absolute;
+              left: 80%;
+              top: 50%;
+              transform: translate(-50%, -50%);
+              width: 30px;
+              height: 30px;
+              border-radius: 999px;
+              background: #FFFFFF;
+              border: 3px solid #ED0006;
+            }
+            .knob-mint {
+              position: absolute;
+              left: 65%;
+              top: 50%;
+              transform: translate(-50%, -50%);
+              width: 30px;
+              height: 30px;
+              border-radius: 999px;
+              background: #FFFFFF;
+              border: 3px solid #7CFFD6;
+            }
+            .row-val {
+              min-width: 52px;
+              text-align: right;
+              font-size: 22px;
+              font-weight: 600;
+              color: #CBD5E1;
+            }
+            .grid {
+              margin: 0 20px;
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 12px;
+            }
+            .tile {
+              height: 102px;
+              border-radius: 20px;
+              background: rgba(255, 255, 255, 0.06);
+              border: 1px solid rgba(255, 255, 255, 0.11);
+              padding: 14px 18px;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+            }
+            .tile-top {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+            }
+            .tile-lbl {
+              font-size: 26px;
+              font-weight: 700;
+              color: #F8FAFC;
+            }
+            .tile-val-ok {
+              font-size: 20px;
+              font-weight: 600;
+              color: #2EE59D;
+            }
+            .tile-val-muted {
+              font-size: 20px;
+              font-weight: 500;
+              color: #94A3B8;
+            }
+            
+</style>
+</head>
+<body>
+
+            <div class="pull-bar"></div>
+            <div class="header">
+              <div class="back-btn">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+      <path d="M6 9L12 15L18 9" stroke="#F8FAFC" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    </div>
+              <div class="title">系统设置</div>
+              <div class="spacer"></div>
+            </div>
+            <div class="slider-row">
+              
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="5" fill="#FBBF24"/>
+      <path d="M12 2V4.5M12 19.5V22M2 12H4.5M19.5 12H22M4.9 4.9L6.7 6.7M17.3 17.3L19.1 19.1M19.1 4.9L17.3 6.7M6.7 17.3L4.9 19.1" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>
+    
+              <span class="row-lbl">亮度</span>
+              <div class="track"><div class="fill-red"></div><div class="knob-red"></div></div>
+              <span class="row-val">80%</span>
+            </div>
+            <div class="slider-row">
+              
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <path d="M3.5 9.5V14.5H7.5L12.5 19V5L7.5 9.5H3.5Z" fill="#7CFFD6"/>
+      <path d="M16.5 8.5C18 10 18.5 11.4 18.5 12C18.5 12.6 18 14 16.5 15.5" stroke="#7CFFD6" stroke-width="2.3" stroke-linecap="round"/>
+    </svg>
+    
+              <span class="row-lbl">音量</span>
+              <div class="track"><div class="fill-white"></div><div class="knob-mint"></div></div>
+              <span class="row-val">65%</span>
+            </div>
+            <div class="grid">
+              <div class="tile">
+                <div class="tile-top"><span class="tile-lbl">Wi-Fi</span>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <path d="M2.5 8.8C7.8 4.2 16.2 4.2 21.5 8.8" stroke="#2EE59D" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M6 12.6C9.4 9.7 14.6 9.7 18 12.6" stroke="#2EE59D" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M9.5 16.4C10.9 15.2 13.1 15.2 14.5 16.4" stroke="#2EE59D" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="12" cy="19.5" r="1.6" fill="#2EE59D"/>
+    </svg>
+    </div>
+                <div class="tile-val-ok">已连接</div>
+              </div>
+              <div class="tile">
+                <div class="tile-top"><span class="tile-lbl">息屏</span>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <path d="M19.5 14.2A7.5 7.5 0 0 1 9.8 4.5A8 8 0 1 0 19.5 14.2Z" stroke="#94A3B8" stroke-width="2.3" stroke-linejoin="round"/>
+    </svg>
+    </div>
+                <div class="tile-val-muted">1 分钟</div>
+              </div>
+              <div class="tile">
+                <div class="tile-top"><span class="tile-lbl">电量</span>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <rect x="3" y="7" width="16" height="10" rx="2.5" stroke="#2EE59D" stroke-width="2.2"/>
+      <rect x="5.5" y="9.5" width="9.5" height="5" rx="1" fill="#2EE59D"/>
+      <path d="M21 10V14" stroke="#2EE59D" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+    </div>
+                <div class="tile-val-ok">86% 正常</div>
+              </div>
+              <div class="tile">
+                <div class="tile-top"><span class="tile-lbl">关于</span>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="9" stroke="#94A3B8" stroke-width="2.2"/>
+      <circle cx="12" cy="8" r="1.3" fill="#94A3B8"/>
+      <path d="M12 11.5V16.5" stroke="#94A3B8" stroke-width="2.3" stroke-linecap="round"/>
+    </svg>
+    </div>
+                <div class="tile-val-muted">系统信息</div>
+              </div>
+            </div>
+            
+</body>
+</html>

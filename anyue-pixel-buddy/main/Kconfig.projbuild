@@ -8,11 +8,36 @@ menu "ANYUE Pixel Buddy"
             必须以 https:// 开头；留空表示后端未配置，天气/行情/语音功能保持禁用。
             此处只填地址，不得写入任何 API 密钥或令牌。
 
+    config ANYUE_API_DEVICE_TOKEN
+        string "Optional backend device bearer token"
+        default ""
+        help
+            可选自建网关设备鉴权 Bearer Token。留空则不发送 Authorization 头。
+            切勿将真实生产凭据提交到 Git 仓库。
+
     config ANYUE_NTP_SERVER
-        string "SNTP server"
+        string "Primary SNTP server"
+        default "ntp.tencent.com"
+        help
+            首选用于校时的 NTP 服务器（推荐国内腾讯云 NTP）。
+
+    config ANYUE_NTP_SERVER_2
+        string "Secondary SNTP server"
+        default "ntp1.tencent.com"
+        help
+            第二备用 NTP 服务器。
+
+    config ANYUE_NTP_SERVER_3
+        string "Tertiary SNTP server"
+        default "ntp2.tencent.com"
+        help
+            第三备用 NTP 服务器。
+
+    config ANYUE_NTP_SERVER_4
+        string "Fallback SNTP server"
         default "pool.ntp.org"
         help
-            开机后用于校时的 NTP 服务器。
+            第四备用全球 NTP 服务器。
 
     config ANYUE_DEFAULT_CITY_ID
         string "Default weather city id"

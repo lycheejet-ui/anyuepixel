@@ -9,6 +9,7 @@
 #include "board_display.h"
 #include "board_keys.h"
 #include "board_pmu.h"
+#include "pet_state.h"
 #include "settings_store.h"
 #include "ui_splash.h"
 
@@ -19,7 +20,7 @@ static const char *TAG = "power_manager";
 #define RUNTIME_MIN_ELAPSED_US      (10LL * 60LL * 1000000LL) /* 至少观察 10 分钟 */
 #define RUNTIME_MIN_SOC_DROP        2
 #define RUNTIME_MAX_MINUTES         (48U * 60U)
-#define SHUTDOWN_ANIM_WAIT_MS       4200U  /* 关机动画 3.6 s + 余量 */
+#define SHUTDOWN_ANIM_WAIT_MS       4500U  /* 关机动画 3.9 s + 600 ms 余量 */
 #define SHUTDOWN_LOCK_TIMEOUT_MS    500U
 #define SHUTDOWN_ROLLBACK_LOCK_MS   2000U
 #define SHUTDOWN_VERIFY_MS          3000U  /* 下发断电后仍存活则认为未生效 */
@@ -294,7 +295,12 @@ static void perform_graceful_shutdown(void)
         ESP_LOGW(TAG, "获取 LVGL 锁失败，跳过关机动画直接断电");
     }
 
-    // 5. 尝试 PMU 断电
+    // 5. 关机前落盘宠物待写状态，随后尝试 PMU 断电
+    esp_err_t pet_ret = pet_state_flush();
+    if (pet_ret != ESP_OK) {
+        ESP_LOGW(TAG, "关机前落盘宠物状态失败: %s", esp_err_to_name(pet_ret));
+    }
+
     board_display_set_brightness(0);
     esp_err_t ret = board_pmu_shutdown();
 

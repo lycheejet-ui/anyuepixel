@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
 
@@ -44,6 +45,32 @@ esp_err_t board_audio_play_test_tone(void);
  * @return esp_err_t ESP_OK 表示采集成功
  */
 esp_err_t board_audio_sample_mic_rms(uint16_t *out_rms);
+
+/**
+ * @brief 录制 16 kHz / 16-bit / 单声道 PCM（底层读取 ES7210 双声道后混音，支持按需停止与实时 RMS 输出）
+ *
+ * @param[out] out_mono_pcm 外部调用方提供的单声道样本缓冲
+ * @param[in]  max_samples  缓冲可容纳的最大样本数
+ * @param[out] out_samples  实际写入的单声道样本数
+ * @param[in]  stop_flag    置 true 时在当前 32 ms 块结束后立即停止录制
+ * @param[out] out_live_rms 可选实时 RMS 输出（每 32 ms 刷新）
+ */
+esp_err_t board_audio_record_pcm(int16_t *out_mono_pcm,
+                                 size_t max_samples,
+                                 size_t *out_samples,
+                                 volatile bool *stop_flag,
+                                 volatile uint16_t *out_live_rms);
+
+/**
+ * @brief 播放 16 kHz / 16-bit / 单声道 PCM（自动扩展至 ES8311 双声道，支持每 16 ms 响应打断信号）
+ *
+ * @param[in] mono_pcm     单声道 PCM 样本指针
+ * @param[in] sample_count 样本总数
+ * @param[in] stop_flag    置 true 时立即中断后续块并清空 DMA 尾端
+ */
+esp_err_t board_audio_play_pcm_mono(const int16_t *mono_pcm,
+                                    size_t sample_count,
+                                    volatile bool *stop_flag);
 
 #ifdef __cplusplus
 }

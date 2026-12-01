@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>typography_audit_480</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'Noto Sans SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 20;
+  }
+
+
+            .wrap {
+              height: 480px;
+              padding: 16px 22px;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+            }
+            .hdr {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              padding-bottom: 6px;
+              border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+            }
+            .hdr-title {
+              font-size: 22px;
+              font-weight: 700;
+              color: #7CFFD6;
+            }
+            .hdr-tag {
+              font-size: 20px;
+              font-weight: 600;
+              color: #ED0006;
+            }
+            .row {
+              display: flex;
+              align-items: baseline;
+              gap: 14px;
+            }
+            .sz {
+              min-width: 58px;
+              font-size: 20px;
+              font-weight: 600;
+              color: #94A3B8;
+            }
+            .t64 { font-size: 64px; font-weight: 700; line-height: 1; color: #F8FAFC; }
+            .t48 { font-size: 48px; font-weight: 700; line-height: 1.05; color: #F8FAFC; }
+            .t32 { font-size: 32px; font-weight: 700; line-height: 1.15; color: #F8FAFC; }
+            .t28 { font-size: 28px; font-weight: 600; line-height: 1.2; color: #F8FAFC; }
+            .t26 { font-size: 26px; font-weight: 600; line-height: 1.2; color: #E2E8F0; }
+            .t24 { font-size: 24px; font-weight: 500; line-height: 1.2; color: #CBD5E1; }
+            .t22 { font-size: 22px; font-weight: 500; line-height: 1.2; color: #94A3B8; }
+            .t20 { font-size: 20px; font-weight: 600; line-height: 1.2; color: #FBBF24; }
+            
+</style>
+</head>
+<body>
+
+            <div class="wrap">
+              <div class="hdr">
+                <span class="hdr-title">1:1 字体验收 (480×480)</span>
+                <span class="hdr-tag">下限 20px</span>
+              </div>
+              <div class="row"><span class="sz">64px</span><span class="t64">09:42</span></div>
+              <div class="row"><span class="sz">48px</span><span class="t48">26°  3348.26</span></div>
+              <div class="row"><span class="sz">32px</span><span class="t32">笑虾虾 · 上证指数</span></div>
+              <div class="row"><span class="sz">28px</span><span class="t28">明天多云，体感舒适</span></div>
+              <div class="row"><span class="sz">26px</span><span class="t26">按住说话  系统设置</span></div>
+              <div class="row"><span class="sz">24px</span><span class="t24">广州  12月1日 周二</span></div>
+              <div class="row"><span class="sz">22px</span><span class="t22">SSE:000001  正在播报</span></div>
+              <div class="row"><span class="sz">20px</span><span class="t20">实时 14:32 · 离线缓存（禁&lt;20px）</span></div>
+            </div>
+            
+</body>
+</html>

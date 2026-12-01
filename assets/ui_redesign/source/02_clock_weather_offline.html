@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>02_clock_weather_offline</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'Noto Sans SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 20;
+  }
+
+
+            .badge {
+              position: absolute;
+              top: 22px;
+              right: 22px;
+              height: 40px;
+              padding: 0 16px;
+              border-radius: 20px;
+              background: rgba(245, 158, 11, 0.16);
+              border: 1.5px solid rgba(245, 158, 11, 0.55);
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              font-size: 20px;
+              font-weight: 600;
+              color: #FBBF24;
+              z-index: 10;
+            }
+            .badge-dot {
+              width: 8px;
+              height: 8px;
+              border-radius: 999px;
+              background: #F59E0B;
+            }
+            .main {
+              height: 100%;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              padding-top: 66px;
+            }
+            .time {
+              font-size: 64px;
+              font-weight: 700;
+              line-height: 1.05;
+              letter-spacing: 3px;
+              color: #F8FAFC;
+            }
+            .date {
+              margin-top: 12px;
+              font-size: 24px;
+              font-weight: 500;
+              color: #94A3B8;
+            }
+            .weather-row {
+              margin-top: 42px;
+              display: flex;
+              align-items: center;
+              gap: 24px;
+              opacity: 0.82;
+            }
+            .temp-col {
+              display: flex;
+              flex-direction: column;
+              align-items: flex-start;
+            }
+            .temp {
+              font-size: 52px;
+              font-weight: 700;
+              line-height: 1;
+              color: #CBD5E1;
+            }
+            .cond {
+              margin-top: 8px;
+              font-size: 28px;
+              font-weight: 600;
+              color: #94A3B8;
+            }
+            .city {
+              margin-top: 40px;
+              font-size: 22px;
+              font-weight: 500;
+              color: #F59E0B;
+            }
+            
+</style>
+</head>
+<body>
+
+            <div class="badge"><span class="badge-dot"></span><span>离线缓存</span></div>
+            <div class="main">
+              <div class="time">09:42</div>
+              <div class="date">12月1日 周二</div>
+              <div class="weather-row">
+                
+    <svg width="82" height="82" viewBox="0 0 82 82" fill="none">
+      <path d="M24 58H59C65.6274 58 71 52.6274 71 46C71 39.9277 66.4883 34.9096 60.6335 34.1112C58.6295 26.5625 51.7524 21 43.5 21C33.835 21 26 28.835 26 38.5C26 39.091 26.0293 39.6752 26.0865 40.2512C20.4265 41.2227 16 46.1516 16 52C16 55.3137 19.6863 58 24 58Z" fill="#64748B"/>
+    </svg>
+    
+                <div class="temp-col">
+                  <div class="temp">26°</div>
+                  <div class="cond">多云</div>
+                </div>
+              </div>
+              <div class="city">广州 · 未连接网络</div>
+            </div>
+            <div class="dots"><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div><div class="swipe-cue"></div>
+            
+</body>
+</html>

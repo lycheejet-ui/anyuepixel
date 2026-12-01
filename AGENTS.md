@@ -4,14 +4,14 @@ These rules apply to all AI coding agents working in this repository. Read `PROD
 
 ## 1. Product scope
 
-Build **ANYUE Pixel Buddy** for Guangzhou Anyue Information Technology Co., Ltd. The product has exactly four primary applications in V1:
+Build **ANYUE Pixel Buddy — Xiaoxiaxia Edition** for Guangzhou Anyue Information Technology Co., Ltd. The product has exactly four full-screen `480×480` modules navigated linearly via horizontal swipe (NO persistent Tab Bar or nav dock):
 
-1. **Digital Pet** — pixel-art companion related to 安粤 / 悦先行. The character is a friendly quadcopter–robot hybrid named **小悦 (Xiaoyue)**. Touch and motion interactions, expressions, idle/sleep/wake states, and persistent pet state are required.
-2. **Clock & Weather** — time, date, company logo, selected city, current weather and data timestamp. Default city: Guangzhou; allow city configuration. Sync time from SNTP when online and use the board RTC for local timekeeping.
-3. **Market** — default instrument is the Shanghai Composite Index (`SSE:000001`). Allow entry of a six-digit security code and resolve the correct exchange/instrument. Show price, absolute/percentage change, market status and quote timestamp.
-4. **Voice Assistant “小悦”** — DeepSeek-backed Chinese voice assistant for to-dos, reminders and notes. It shares the 小悦 persona with the Digital Pet. Use push-to-talk in V1; no always-on microphone/wake-word listening.
+1. **Mascot — 笑虾虾 (Xiao Xia Xia)** — Cantonese shrimp-dumpling (har gow) companion (Cantonese homophone for 笑哈哈). Uses the redesigned mascot assets under `assets/mascot/xiaoxiaxia/` (six states: `happy`, `curious`, `surprised`, `sleepy`, `wake-up`, `low-battery`), touch + QMI8658 shake interactions, idle/sleep/wake/low-battery handling, and persistent state.
+2. **Weather & Calendar — 天气与日历** — Single-tap dual-mode `480×480` widget (no tabs/buttons). Defaults to Weather (dynamic weather-reactive gradient, left-aligned city default Guangzhou, 84–100 px current temp, vector icon + condition, bottom high/low); single tap toggles Calendar (gregorian, weekday, offline/verified lunar date, verified Almanac 宜/忌 or unavailable state, `Asia/Shanghai`).
+3. **Market — 股票行情** — Minimal three-row quote widget (`name + code + live/delayed/cached/closed status`, `88–104 px` tabular price, `30–36 px` change & %). Default `SSE:000001` (上证指数), supports 6-digit security code entry and multi-market color conventions (A-share/HK red-up/green-down; US green-up/red-down). No K-lines or sparklines.
+4. **Voice Assistant — 笑虾虾** — Voice-first, mascot-driven DeepSeek assistant sharing the **笑虾虾** persona and facial expressions (`IDLE / LISTENING / THINKING / SPEAKING / SUCCESS / ERROR`). Push-to-talk in V1, audio barge-in supported, zero live speech-to-text transcripts or chat-bubble lists, screen shows concise answer summary while full answer plays via TTS.
 
-In addition to the four user applications, V1 **must include a system-level Settings panel and shared Power Manager**. This is not a fifth primary application. It provides Wi-Fi configuration, volume, AMOLED brightness, battery/charging status and estimated remaining runtime, screen timeout (30 seconds to 15 minutes), and physical PWR-key screen off/wake behavior.
+In addition to the four full-screen modules, V1 **must include an independent swipe-up Settings overlay and shared Power Manager**. Swipe up from any main module opens Settings; swipe down at scroll top (or Back button) returns to the exact previous module without re-initializing it. Settings is not a fifth primary application. It provides Wi-Fi configuration, volume/mute, AMOLED brightness, battery/charging status and estimated remaining runtime, screen timeout (30 seconds to 15 minutes), and physical PWR-key screen off/wake behavior.
 
 **Do not add an Arcade/Game Center or mini-games to V1.** This is a branded utility companion, not a game console. Do not silently expand scope.
 
@@ -64,7 +64,8 @@ Replace the serial port with the actual device found using `ls /dev/cu.*`. For t
 ## 5. Architecture rules
 
 - Keep board support, display/touch, sensors, network, audio, storage, power, system settings UI and each application module separate.
-- Implement a system-level Settings panel (opened from the home/status UI) and a shared Power Manager. Settings are not a fifth primary app and must be available from all four apps.
+- Implement an independent **swipe-up Settings overlay** (`ui_settings`) reachable from any main module and a shared Power Manager (`power_manager`). Settings is not a fifth primary app. No persistent top status bar or bottom Tab Bar may clutter the `480×480` module screens.
+- Enforce unified `480×480` readability via `ui_theme` + `ui_fonts`: Noto Sans SC build-time subsets (`>= 20 px` principle minimum across all UI; core digits 48–104 px, titles 30–34 px, CJK body 26–28 px, labels 24–26 px, secondary 22 px). Use official `espressif/cjson` for JSON parsing in background tasks only.
 - Settings V1: Wi-Fi scan/select/connect/disconnect/forget and password entry; volume and mute; AMOLED brightness; battery percentage, charging state and battery voltage; estimated remaining runtime; screen timeout options 30s/1m/2m/3m/5m/10m/15m (default 1m); PWR-key screen off/wake.
 - Store Wi-Fi credentials and user settings in NVS; never print passwords or secrets to logs. Persist brightness, volume, mute and timeout settings. Do not store credentials in source control or firmware defaults.
 - Use the AXP2101 E-Gauge fuel-gauge percentage (register/API exposed by the validated driver) as the primary battery SOC source, and expose charging/input status and battery voltage where supported. The AXP2101 datasheet describes an E-Gauge with OCV/coulomb-counting/calibration and an SOC percentage output; calibrate/configure it for the actual supplied battery. Do not substitute a naïve voltage-only percentage when E-Gauge data is available.
@@ -85,18 +86,20 @@ Replace the serial port with the actual device found using `ls /dev/cu.*`. For t
 
 ## 6. Brand assets, mascot and boot animation
 
-The character is **小悦 (Xiaoyue)**. One name covers the pixel mascot in the Digital Pet app, the voice-assistant persona, and the brand animation. The former working names “安小巡” (robot) and “小跃” (assistant) are **retired** — do not reintroduce them in code, UI strings, asset filenames or documentation.
+The character is **笑虾虾 (Xiao Xia Xia)** — Cantonese shrimp-dumpling mascot (original duo IP source `广府点心双人IP · 笑虾虾与笑包包.pdf`, licensed basis). One mascot persona covers the home Mascot screen and the Voice Assistant screen. Former character definitions **“安小巡”** (robot), **“小跃”**, and the deprecated robot mascot **“小悦”** are **retired** — do not reintroduce them in new UI strings or product copy.
 
-Visual assets live at the repository root and are the single source of truth:
+Visual assets at the repository root:
 
 | Path | Contents | Use |
 |---|---|---|
-| `xiaoyue_pack/` | 49 frames across 13 animation sets (idle, blink, walk, scan, happy, curious, surprised, sleepy, wake-up, low-battery, found, route, done), 48×48 native and 480×480 10× frames, sprite sheet (8 columns) + timing JSON, scene backgrounds, generator script | Digital Pet rendering |
-| `logo_anim_pack/` | 480×480 @25fps boot (4.0 s / 100 frames) and shutdown (3.6 s / 90 frames), light + dark, PNG frame sequences, MP4/GIF previews, static logo, layered logo, generator script | Boot/shutdown screen, splash, standby cover |
+| `assets/mascot/xiaoxiaxia/` | Redesigned Xiao Xia Xia character (`style_guide/`, 6 static poses & 20 animated frames across `happy`, `curious`, `surprised`, `sleepy`, `wake-up`, `low-battery`, sprite sheets, editable SVGs) | Primary **笑虾虾** Mascot & Voice UI assets (Stage 2 / Stage 5 migration) |
+| `yuexianxing_anyue_pack_v2/` | 「悦先行 + 广州安粤」480×480 boot (4.2 s) and shutdown (3.9 s) brand lockup masks | Active boot/shutdown splash (`ui_splash.c`) |
+| `xiaoyue_pack/` & `logo_anim_pack/` | Deprecated V1 robot & v1 logo packs | **Archived read-only** during refactoring; do not overwrite, reuse only as temporary Stage 1 compile baseline until Stage 2 cutover |
 
 Rules:
 
-- Render the mascot with **nearest-neighbour scaling only**. Never enable bilinear filtering or anti-aliasing on mascot images; the pack is authored for integer 10× scaling from 48×48 to 480×480.
+- **Cold-boot stability**: Keep `board_display.c` 20-line internal DMA single draw buffer (`use_psram = false`), `0x51=0x00` init + GRAM black clear, and `board_display_enable_output()` reveal sequence untouched so cold boot remains `Power On -> Stable Black Frame -> Yuexianxing Boot Animation -> Main UI` without white flash or DMA OOM.
+- **Asset placement during Stages 2–5**: Place pre-scaled/compressed Xiao Xia Xia animation frames in PSRAM / `storage` SPIFFS (`7 MB`) cleanly decoded frame-by-frame into one PSRAM buffer; never decode all frames into internal SRAM or rely on LVGL runtime software image scaling.
 - Take animation timing from `xiaoyue_pack/spritesheet.json`. Do not hardcode frame counts or durations that contradict the pack. Frame IDs for two sets contain hyphens (`wake-up_*`, `low-battery_*`) — treat IDs as opaque strings and map them to valid C identifiers in code.
 - The pet renders from **one ARGB8888 sprite sheet** (`ui/assets/xiaoyue_sheet.bin`) embedded through CMake `EMBED_FILES`; the frame is selected with `lv_image_set_offset_x/y`. Never expand the sheet into a C array — it would add ~3 MB of source and slow every build. Regenerate with `tools/gen_pet_assets.py`.
 - Always scale the pet by an **integer factor** with `lv_image_set_antialias(obj, false)`. Non-integer or filtered scaling destroys pixel-art edges.

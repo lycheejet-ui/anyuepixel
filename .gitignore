@@ -33,6 +33,11 @@ ESP32-S3-Touch-AMOLED-2.16/
 *.swp
 *~
 
+# ---- Python 缓存与后端本地环境 ----
+__pycache__/
+*.py[cod]
+backend/**/.env
+
 # ---- 本地工具与内部记录 ----
 .workbuddy-ai/
 

@@ -10,25 +10,25 @@
 #include "board_imu.h"
 #include "board_rtc.h"
 #include "power_manager.h"
-#include "ui_pet.h"
+#include "ui_fonts.h"
 #include "ui_settings.h"
-#include "wifi_manager.h"
+#include "ui_shell.h"
+#include "ui_theme.h"
 
 static const char *TAG = "ui_hw_baseline";
 
 #define TOUCH_DEBOUNCE_US       (250 * 1000LL)
 #define BASELINE_REFRESH_MS     500U
 
-static lv_obj_t *s_status_time_lbl = NULL;
-static lv_obj_t *s_status_bat_lbl = NULL;
-static lv_obj_t *s_status_wifi_lbl = NULL;
 static lv_obj_t *s_diag = NULL;
+static lv_obj_t *s_font_diag = NULL;
 static lv_obj_t *s_pmu_line1_lbl = NULL;
 static lv_obj_t *s_pmu_line2_lbl = NULL;
 static lv_obj_t *s_rtc_lbl = NULL;
 static lv_obj_t *s_imu_acc_lbl = NULL;
 static lv_obj_t *s_imu_gyro_lbl = NULL;
 static lv_obj_t *s_audio_status_lbl = NULL;
+static bool s_last_display_off = false;
 
 static uint32_t s_tap_count = 0;
 static int64_t s_last_tap_us = 0;
@@ -82,13 +82,6 @@ static void update_audio_status_label(void)
     } else {
         lv_label_set_text_fmt(s_audio_status_lbl, "Mic RMS: --  |  Tap: %" PRIu32 " (RAM)",
                               s_tap_count);
-    }
-}
-
-static void on_settings_clicked(lv_event_t *e)
-{
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
-        ui_settings_open();
     }
 }
 
@@ -159,18 +152,9 @@ static void refresh_timer_cb(lv_timer_t *timer)
         power_manager_notify_activity();
     }
 
-    // 1. 刷新 PMU 与顶部电池状态
+    // 1. 刷新 PMU 与诊断面板电量状态
     power_snapshot_t snap;
     power_manager_get_snapshot(&snap);
-    if (s_status_bat_lbl != NULL) {
-        if (snap.pmu.ready && snap.pmu.batt_connected) {
-            lv_label_set_text_fmt(s_status_bat_lbl, "%s %d%%",
-                                  snap.pmu.charging ? LV_SYMBOL_CHARGE : LV_SYMBOL_BATTERY_FULL,
-                                  snap.pmu.soc_percent);
-        } else {
-            lv_label_set_text(s_status_bat_lbl, LV_SYMBOL_USB " USB");
-        }
-    }
 
     if (s_pmu_line1_lbl != NULL && s_pmu_line2_lbl != NULL) {
         if (!snap.pmu.ready) {
@@ -191,48 +175,37 @@ static void refresh_timer_cb(lv_timer_t *timer)
         }
     }
 
-    // 2. 刷新 PCF85063 RTC 与顶部时间
-    struct tm tm_now = {0};
-    bool rtc_ok = false;
-    if (board_rtc_get_time(&tm_now, &rtc_ok) == ESP_OK) {
-        if (s_status_time_lbl != NULL) {
-            lv_label_set_text_fmt(s_status_time_lbl, "%02d:%02d", tm_now.tm_hour, tm_now.tm_min);
+    // 2. 诊断界面仅在开启时轮询 PCF85063 RTC 与 QMI8658 IMU，避免空闲状态额外占总线
+    if (s_diag != NULL && !lv_obj_is_hidden(s_diag)) {
+        struct tm tm_now = {0};
+        bool rtc_ok = false;
+        if (board_rtc_get_time(&tm_now, &rtc_ok) == ESP_OK) {
+            if (s_rtc_lbl != NULL) {
+                lv_label_set_text_fmt(s_rtc_lbl, "%04d-%02d-%02d %02d:%02d:%02d (%s)",
+                                      tm_now.tm_year + 1900, tm_now.tm_mon + 1, tm_now.tm_mday,
+                                      tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
+                                      rtc_ok ? "OK" : "UNSET");
+            }
+        } else if (s_rtc_lbl != NULL) {
+            lv_label_set_text(s_rtc_lbl, "RTC: Read Error");
         }
-        if (s_rtc_lbl != NULL) {
-            lv_label_set_text_fmt(s_rtc_lbl, "%04d-%02d-%02d %02d:%02d:%02d (%s)",
-                                  tm_now.tm_year + 1900, tm_now.tm_mon + 1, tm_now.tm_mday,
-                                  tm_now.tm_hour, tm_now.tm_min, tm_now.tm_sec,
-                                  rtc_ok ? "OK" : "UNSET");
+
+        board_imu_sample_t imu = {0};
+        if (board_imu_read(&imu) == ESP_OK && s_imu_acc_lbl != NULL && s_imu_gyro_lbl != NULL) {
+            lv_label_set_text_fmt(s_imu_acc_lbl, "ACC (m/s2): X=%+.2f  Y=%+.2f  Z=%+.2f",
+                                  (double)imu.accel_x, (double)imu.accel_y, (double)imu.accel_z);
+            lv_label_set_text_fmt(s_imu_gyro_lbl, "GYR (dps):  X=%+.1f  Y=%+.1f  Z=%+.1f",
+                                  (double)imu.gyro_x, (double)imu.gyro_y, (double)imu.gyro_z);
         }
-    } else if (s_rtc_lbl != NULL) {
-        lv_label_set_text(s_rtc_lbl, "RTC: Read Error");
     }
 
-    // 3. 刷新 QMI8658 IMU 姿态读数
-    board_imu_sample_t imu = {0};
-    if (board_imu_read(&imu) == ESP_OK && s_imu_acc_lbl != NULL && s_imu_gyro_lbl != NULL) {
-        lv_label_set_text_fmt(s_imu_acc_lbl, "ACC (m/s2): X=%+.2f  Y=%+.2f  Z=%+.2f",
-                              (double)imu.accel_x, (double)imu.accel_y, (double)imu.accel_z);
-        lv_label_set_text_fmt(s_imu_gyro_lbl, "GYR (dps):  X=%+.1f  Y=%+.1f  Z=%+.1f",
-                              (double)imu.gyro_x, (double)imu.gyro_y, (double)imu.gyro_z);
+    // 4. 同步 DISPLAY_OFF 挂起/恢复与 Settings 实时电量
+    bool display_off = (snap.state == POWER_STATE_DISPLAY_OFF);
+    if (display_off != s_last_display_off) {
+        s_last_display_off = display_off;
+        ui_shell_set_display_suspended(display_off);
     }
 
-    // 4. 刷新 Wi-Fi 状态指示（已连接=青色，连接中=琥珀，未连接=灰色）
-    if (s_status_wifi_lbl != NULL) {
-        wifi_mgr_status_t wifi;
-        wifi_manager_get_status(&wifi);
-        uint32_t wifi_color = 0x64748B;
-        if (wifi.state == WIFI_MGR_STATE_CONNECTED) {
-            wifi_color = 0x22D3EE;
-        } else if (wifi.state == WIFI_MGR_STATE_CONNECTING ||
-                   wifi.state == WIFI_MGR_STATE_RECONNECTING ||
-                   wifi.state == WIFI_MGR_STATE_SCANNING) {
-            wifi_color = 0xFFB020;
-        }
-        lv_obj_set_style_text_color(s_status_wifi_lbl, lv_color_hex(wifi_color), LV_PART_MAIN);
-    }
-
-    // 5. 若设置面板已打开，同步刷新实时电量
     if (ui_settings_is_open()) {
         ui_settings_refresh(&snap);
     }
@@ -245,6 +218,31 @@ static void on_diag_back_clicked(lv_event_t *e)
     }
 }
 
+static void on_font_diag_open_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && s_font_diag != NULL) {
+        lv_obj_set_hidden(s_font_diag, false);
+        lv_obj_move_foreground(s_font_diag);
+    }
+}
+
+static void on_font_diag_back_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && s_font_diag != NULL) {
+        lv_obj_set_hidden(s_font_diag, true);
+    }
+}
+
+static void add_font_diag_label(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
+                                const char *text, const lv_font_t *font, uint32_t hex_color)
+{
+    lv_obj_t *lbl = lv_label_create(parent);
+    lv_label_set_text(lbl, text);
+    lv_obj_set_style_text_font(lbl, font, LV_PART_MAIN);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(hex_color), LV_PART_MAIN);
+    lv_obj_set_pos(lbl, x, y);
+}
+
 void ui_hw_baseline_create(void)
 {
     lv_obj_t *scr = lv_screen_active();
@@ -252,46 +250,8 @@ void ui_hw_baseline_create(void)
     lv_obj_set_style_bg_color(scr, lv_color_hex(0x0B162C), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, LV_PART_MAIN);
 
-    // 顶部状态栏 (480x48)
-    lv_obj_t *topbar = lv_obj_create(scr);
-    lv_obj_set_scrollable(topbar, false);
-    lv_obj_set_size(topbar, 480, 48);
-    lv_obj_set_pos(topbar, 0, 0);
-    lv_obj_set_style_radius(topbar, 0, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(topbar, lv_color_hex(0x111F3D), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(topbar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_width(topbar, 0, LV_PART_MAIN);
-
-    lv_obj_t *brand_lbl = lv_label_create(topbar);
-    lv_label_set_text(brand_lbl, "ANYUE PIXEL BUDDY");
-    lv_obj_set_style_text_font(brand_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(brand_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
-    lv_obj_align(brand_lbl, LV_ALIGN_LEFT_MID, 8, 0);
-
-    s_status_time_lbl = lv_label_create(topbar);
-    lv_label_set_text(s_status_time_lbl, "--:--");
-    lv_obj_set_style_text_font(s_status_time_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_status_time_lbl, lv_color_hex(0x22D3EE), LV_PART_MAIN);
-    lv_obj_align(s_status_time_lbl, LV_ALIGN_RIGHT_MID, -138, 0);
-
-    s_status_bat_lbl = lv_label_create(topbar);
-    lv_label_set_text(s_status_bat_lbl, "--%");
-    lv_obj_set_style_text_font(s_status_bat_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_status_bat_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
-    lv_obj_align(s_status_bat_lbl, LV_ALIGN_RIGHT_MID, -58, 0);
-
-    // 网络状态指示：颜色区分已连接 / 连接中 / 未连接
-    s_status_wifi_lbl = lv_label_create(topbar);
-    lv_label_set_text(s_status_wifi_lbl, LV_SYMBOL_WIFI);
-    lv_obj_set_style_text_font(s_status_wifi_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_status_wifi_lbl, lv_color_hex(0x64748B), LV_PART_MAIN);
-    lv_obj_align(s_status_wifi_lbl, LV_ALIGN_RIGHT_MID, -186, 0);
-
-    create_action_btn(topbar, LV_SYMBOL_SETTINGS, lv_color_hex(0xD92B2B),
-                      416, -6, 46, 36, on_settings_clicked);
-
-    // 主视图：数字宠物（产品主界面）
-    ui_pet_init(scr);
+    // 主视图：全屏四模块系统 Shell（笑虾虾 → 天气日历 → 股票行情 → 笑虾虾语音）
+    ui_shell_init(scr);
 
     // 诊断面板：默认隐藏，承载原有硬件基线读数，可从设置面板进入
     s_diag = lv_obj_create(scr);
@@ -331,6 +291,22 @@ void ui_hw_baseline_create(void)
     lv_obj_t *diag_title = lv_label_create(diag_header);
     lv_label_set_text(diag_title, "HARDWARE DIAGNOSTICS");
     lv_obj_set_style_text_font(diag_title, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_align(diag_title, LV_ALIGN_CENTER, 0, 0);
+
+    lv_obj_t *font_btn = lv_button_create(diag_header);
+    lv_obj_set_size(font_btn, 92, 42);
+    lv_obj_set_ext_click_area(font_btn, 11);
+    lv_obj_align(font_btn, LV_ALIGN_RIGHT_MID, -10, 0);
+    lv_obj_set_style_bg_color(font_btn, lv_color_hex(0x0E7490), LV_PART_MAIN);
+    lv_obj_set_style_radius(font_btn, 10, LV_PART_MAIN);
+    lv_obj_set_style_shadow_width(font_btn, 0, LV_PART_MAIN);
+    lv_obj_add_event_cb(font_btn, on_font_diag_open_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *font_btn_lbl = lv_label_create(font_btn);
+    lv_label_set_text(font_btn_lbl, "Font");
+    lv_obj_set_style_text_font(font_btn_lbl, &lv_font_montserrat_22, LV_PART_MAIN);
+    lv_obj_set_style_text_color(font_btn_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
+    lv_obj_center(font_btn_lbl);
     lv_obj_set_style_text_color(diag_title, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
     lv_obj_align(diag_title, LV_ALIGN_CENTER, 24, 0);
 
@@ -412,6 +388,62 @@ void ui_hw_baseline_create(void)
     create_action_btn(io_card, "TAP +1", lv_color_hex(0xD92B2B),
                       290, 58, 132, 64, on_tap_clicked);
 
+    // 字体渲染专项诊断浮层（纯黑背景，覆盖 Test A-D）
+    s_font_diag = lv_obj_create(scr);
+    lv_obj_set_scrollable(s_font_diag, false);
+    lv_obj_set_size(s_font_diag, 480, 480);
+    lv_obj_set_pos(s_font_diag, 0, 0);
+    lv_obj_set_style_bg_color(s_font_diag, lv_color_hex(0x000000), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_font_diag, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_font_diag, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(s_font_diag, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(s_font_diag, 0, LV_PART_MAIN);
+    lv_obj_set_hidden(s_font_diag, true);
+
+    /* Test D (顶部) */
+    add_font_diag_label(s_font_diag, 16, 14, "笑虾虾 广州天气", ui_theme_font_body(), 0xFFFFFF);
+
+    lv_obj_t *f_back_btn = lv_button_create(s_font_diag);
+    lv_obj_set_size(f_back_btn, 96, 44);
+    lv_obj_set_ext_click_area(f_back_btn, 10);
+    lv_obj_align(f_back_btn, LV_ALIGN_TOP_RIGHT, -12, 8);
+    lv_obj_set_style_bg_color(f_back_btn, lv_color_hex(0x1E3A5F), LV_PART_MAIN);
+    lv_obj_set_style_radius(f_back_btn, 12, LV_PART_MAIN);
+    lv_obj_set_style_shadow_width(f_back_btn, 0, LV_PART_MAIN);
+    lv_obj_add_event_cb(f_back_btn, on_font_diag_back_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *f_back_lbl = lv_label_create(f_back_btn);
+    lv_label_set_text(f_back_lbl, "返回");
+    lv_obj_set_style_text_font(f_back_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(f_back_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
+    lv_obj_center(f_back_lbl);
+
+    /* Test A (内置无压缩字体) */
+    add_font_diag_label(s_font_diag, 16, 60, "ASCII: ABCxyz 012345 !?.,",
+                        &lv_font_montserrat_22, 0x93C5FD);
+
+    /* Test B (指定中文诊断串 - 36px/32px/30px) */
+    add_font_diag_label(s_font_diag, 16, 94, "中华人民共和国", ui_theme_font_page_title(), 0xFFFFFF);
+    add_font_diag_label(s_font_diag, 16, 142, "笑虾虾  广州天气晴朗", ui_theme_font_label(), 0xFDE047);
+    add_font_diag_label(s_font_diag, 16, 188, "字体渲染测试 1234567890",
+                        ui_theme_font_body(), 0xE2E8F0);
+
+    /* Test D (中部) */
+    add_font_diag_label(s_font_diag, 16, 238, "笑虾虾 广州天气晴朗", ui_theme_font_body(), 0x86EFAC);
+
+    /* Test C (宽间距孤立字形) */
+    add_font_diag_label(s_font_diag, 16, 286, "今   日   月   等   联   宜",
+                        ui_theme_font_label(), 0xFFFFFF);
+    add_font_diag_label(s_font_diag, 16, 332, "暂   未   同   步   校   时",
+                        ui_theme_font_body(), 0xCBD5E1);
+
+    /* 22px 兜底字库检查 */
+    add_font_diag_label(s_font_diag, 16, 378, "22px: 中华人民共和国 笑虾虾 广州天气",
+                        ui_font_cjk_22(), 0x94A3B8);
+
+    /* Test D (底部) */
+    add_font_diag_label(s_font_diag, 16, 424, "笑虾虾 广州天气晴朗", ui_theme_font_body(), 0xFCA5A5);
+
     // 初始化全屏系统设置面板（默认隐藏，位于最顶层）
     ui_settings_init(scr);
 
@@ -431,9 +463,17 @@ void ui_hw_baseline_show_diagnostics(void)
 
 void ui_hw_baseline_hide_diagnostics(void)
 {
+    if (s_font_diag != NULL) {
+        lv_obj_set_hidden(s_font_diag, true);
+    }
     if (s_diag == NULL) {
         return;
     }
     lv_obj_set_hidden(s_diag, true);
     ESP_LOGI(TAG, "关闭硬件诊断面板");
+}
+
+bool ui_hw_baseline_is_diagnostics_open(void)
+{
+    return (s_diag != NULL) && !lv_obj_is_hidden(s_diag);
 }

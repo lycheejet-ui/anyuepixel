@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>weather_snowy</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'SF Pro Display', 'Noto Sans SC', 'Hiragino Sans GB', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .widget-card {
+    position: absolute;
+    inset: 8px;
+    border-radius: 46px;
+    overflow: hidden;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 30;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.30);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    z-index: 30;
+  }
+
+
+        .card-bg {
+          background: linear-gradient(148deg, #274D6E 0%, #44779C 56%, #74A4C4 100%);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          padding: 36px 38px 54px 38px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+        .top-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          position: relative;
+          z-index: 10;
+        }
+        .loc {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 28px;
+          font-weight: 600;
+          color: #FFFFFF;
+          max-width: 310px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .cache-pill {
+          height: 38px;
+          padding: 0 14px;
+          border-radius: 19px;
+          background: rgba(11, 22, 32, 0.42);
+          border: 1px solid rgba(251, 191, 36, 0.55);
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 20px;
+          font-weight: 600;
+          color: #FDE68A;
+          flex-shrink: 0;
+        }
+        .cache-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 999px;
+          background: #FBBF24;
+        }
+        .temp {
+          margin-top: 2px;
+          font-size: 96px;
+          font-weight: 300;
+          line-height: 1.02;
+          letter-spacing: -2px;
+          color: #FFFFFF;
+          position: relative;
+          z-index: 10;
+        }
+        .bottom-group {
+          position: relative;
+          z-index: 10;
+          margin-top: auto;
+        }
+        .icon-wrap {
+          width: 58px;
+          height: 54px;
+          display: flex;
+          align-items: center;
+        }
+        .cond {
+          margin-top: 6px;
+          font-size: 28px;
+          font-weight: 600;
+          color: #FFFFFF;
+        }
+        .minmax {
+          margin-top: 10px;
+          display: flex;
+          align-items: baseline;
+          font-size: 26px;
+          font-weight: 500;
+          color: #FFFFFF;
+        }
+        .mm-lbl {
+          color: rgba(255, 255, 255, 0.80);
+          margin-right: 6px;
+        }
+        .mm-val {
+          color: #FFFFFF;
+          font-weight: 600;
+        }
+        .mm-gap {
+          width: 24px;
+          display: inline-block;
+        }
+        
+</style>
+</head>
+<body>
+
+        <div class="widget-card card-bg">
+          
+        <div style="position:absolute;top:52px;right:54px;width:16px;height:16px;border-radius:999px;background:rgba(255,255,255,0.24);"></div>
+        <div style="position:absolute;top:138px;right:92px;width:10px;height:10px;border-radius:999px;background:rgba(255,255,255,0.32);"></div>
+        <div style="position:absolute;top:210px;right:48px;width:14px;height:14px;border-radius:999px;background:rgba(224,242,254,0.26);"></div>
+        <div style="position:absolute;bottom:108px;right:84px;width:12px;height:12px;border-radius:999px;background:rgba(255,255,255,0.22);"></div>
+        
+          <div>
+            <div class="top-row">
+              <div class="loc"><span>北京 · 示例</span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;">
+  <path d="M20.5 3.5L3.5 10.8L10.8 13.2L13.2 20.5L20.5 3.5Z" fill="#FFFFFF" fill-opacity="0.95"/>
+</svg>
+</div>
+              
+            </div>
+            <div class="temp">1°</div>
+          </div>
+          <div class="bottom-group">
+            <div class="icon-wrap">
+    <svg width="58" height="54" viewBox="0 0 60 56" fill="none">
+      <path d="M15 35H44C48.971 35 53 30.971 53 26C53 21.345 49.461 17.515 44.922 17.049C43.368 11.264 38.086 7 31.8 7C24.344 7 18.3 13.044 18.3 20.5C18.3 21.025 18.33 21.543 18.388 22.052C14.189 22.822 11 26.498 11 30.9C11 33.4 12.7 35 15 35Z" fill="#F0F7FC"/>
+      <circle cx="21" cy="43" r="2.6" fill="#FFFFFF"/>
+      <circle cx="31" cy="47" r="2.6" fill="#DFF3FF"/>
+      <circle cx="41" cy="43" r="2.6" fill="#FFFFFF"/>
+    </svg>
+    </div>
+            <div class="cond">小雪</div>
+            <div class="minmax">
+              <span class="mm-lbl">最高</span><span class="mm-val">3°</span>
+              <span class="mm-gap"></span>
+              <span class="mm-lbl">最低</span><span class="mm-val">-4°</span>
+            </div>
+          </div>
+        </div>
+        <div class="dots"><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div><div class="swipe-cue"></div>
+        
+</body>
+</html>
