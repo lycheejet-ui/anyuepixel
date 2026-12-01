@@ -15,6 +15,7 @@ idf_component_register(
         "services/market_service.c"
         "services/mascot_logic.c"
         "services/pet_state.c"
+        "services/power_logic.c"
         "services/power_manager.c"
         "services/settings_store.c"
         "services/time_sync.c"

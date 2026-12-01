@@ -22,7 +22,8 @@ BIN_MASCOT="$(mktemp /tmp/anyue_test_mascot.XXXXXX)"
 BIN_WC3="$(mktemp /tmp/anyue_test_wc3.XXXXXX)"
 BIN_MKT4="$(mktemp /tmp/anyue_test_mkt4.XXXXXX)"
 BIN_VOI5="$(mktemp /tmp/anyue_test_voi5.XXXXXX)"
-trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}" "${BIN_MKT4}" "${BIN_VOI5}"' EXIT
+BIN_PWR6="$(mktemp /tmp/anyue_test_pwr6.XXXXXX)"
+trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}" "${BIN_MKT4}" "${BIN_VOI5}" "${BIN_PWR6}"' EXIT
 
 CFLAGS=(-Wall -Wextra -Werror -std=c11 "${OS_DEF}"
     "-I${PROJ_ROOT}/tests/host/stubs"
@@ -92,5 +93,12 @@ cc "${CFLAGS[@]}" \
     "${CJSON_C}" \
     -o "${BIN_VOI5}"
 "${BIN_VOI5}"
+
+echo "[host-tests] 编译并运行 test_power_settings_stage6..."
+cc "${CFLAGS[@]}" \
+    "${PROJ_ROOT}/tests/host/test_power_settings_stage6.c" \
+    "${PROJ_ROOT}/main/services/power_logic.c" \
+    -o "${BIN_PWR6}"
+"${BIN_PWR6}"
 
 echo "[host-tests] 全部主机侧单元测试通过。"

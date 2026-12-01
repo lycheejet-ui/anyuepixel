@@ -22,6 +22,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "power_manager.h"
 #include "wifi_manager.h"
 
 static const char *TAG = "voice_svc";
@@ -288,7 +289,9 @@ static void voice_worker(void *arg)
         if (xQueueReceive(s_queue, &cmd, portMAX_DELAY) == pdTRUE) {
             if (cmd == CMD_START_LISTEN) {
                 s_worker_busy = true;
+                power_manager_set_timeout_inhibited(true);
                 run_voice_turn();
+                power_manager_set_timeout_inhibited(false);
                 s_worker_busy = false;
             }
         }
@@ -372,6 +375,7 @@ void voice_service_cancel(void)
     s_rec_stop = true;
     s_play_stop = true;
     (void)xQueueReset(s_queue);
+    power_manager_set_timeout_inhibited(false);
 
     lock();
     s_snap.has_pending_action = false;
