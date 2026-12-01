@@ -13,6 +13,8 @@ extern "C" {
 #define SETTINGS_DEFAULT_MUTED          false
 #define SETTINGS_DEFAULT_TIMEOUT_SEC    60U
 #define SETTINGS_CITY_ID_MAX            32U
+#define SETTINGS_INSTRUMENT_MAX         16U
+#define SETTINGS_DEFAULT_INSTRUMENT     "SSE:000001"
 
 /**
  * @brief 系统级持久化设置
@@ -23,6 +25,7 @@ typedef struct {
     bool muted;                         /*!< 是否静音 */
     uint16_t screen_timeout_sec;        /*!< 息屏超时秒数 (30/60/120/180/300/600/900) */
     char weather_city_id[SETTINGS_CITY_ID_MAX]; /*!< 天气默认城市标识 */
+    char market_instrument[SETTINGS_INSTRUMENT_MAX]; /*!< 默认关注股票代码 */
 } app_settings_t;
 
 /**
@@ -69,6 +72,16 @@ esp_err_t settings_store_save_timeout_sec(uint16_t timeout_sec);
  * @brief 仅在值发生变化时将天气城市标识写入 NVS
  */
 esp_err_t settings_store_save_city_id(const char *city_id);
+
+/**
+ * @brief 判断股票代码是否合法（交易所:代码，如 SSE:000001）
+ */
+bool settings_store_is_valid_market_instrument(const char *instrument);
+
+/**
+ * @brief 仅在值发生变化时将关注股票写入 NVS
+ */
+esp_err_t settings_store_save_market_instrument(const char *instrument);
 
 #ifdef __cplusplus
 }

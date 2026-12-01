@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include "esp_log.h"
 #include "ui_gesture.h"
+#include "ui_market.h"
 #include "ui_mascot.h"
 #include "ui_navigation.h"
 #include "ui_settings.h"
@@ -88,9 +89,13 @@ static bool wc_tap(int32_t x, int32_t y)
     return true;
 }
 
-static void market_create(lv_obj_t *c)
+static void market_create(lv_obj_t *c) { ui_market_init(c); }
+static void market_enter(void)         { ui_market_set_active(true); }
+static void market_leave(void)         { ui_market_set_active(false); }
+static bool market_tap(int32_t x, int32_t y)
 {
-    create_stage_placeholder(c, "股票行情", "SSE:000001", "Stage 4 迁移：极简三行行情");
+    ui_market_on_tap(x, y);
+    return true;
 }
 
 static void voice_create(lv_obj_t *c)
@@ -126,12 +131,12 @@ static const ui_page_ops_t k_page_market = {
     .id = UI_PAGE_MARKET,
     .name = "股票行情",
     .create = market_create,
-    .enter = NULL,
-    .suspend = NULL,
-    .resume = NULL,
-    .leave = NULL,
+    .enter = market_enter,
+    .suspend = market_leave,
+    .resume = market_enter,
+    .leave = market_leave,
     .destroy = NULL,
-    .on_tap = NULL,
+    .on_tap = market_tap,
 };
 
 static const ui_page_ops_t k_page_voice = {

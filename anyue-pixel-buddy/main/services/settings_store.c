@@ -4,6 +4,7 @@
 #include "nvs.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
+#include "market_logic.h"
 #include "weather_logic.h"
 
 static const char *TAG = "settings_store";
@@ -14,6 +15,7 @@ static const char *TAG = "settings_store";
 #define KEY_MUTED               "muted"
 #define KEY_TIMEOUT_SEC         "timeout_s"
 #define KEY_CITY_ID             "city_id"
+#define KEY_MARKET_INST         "mkt_inst"
 #define FALLBACK_CITY_ID        "guangzhou"
 
 static app_settings_t s_cached = {
@@ -22,6 +24,7 @@ static app_settings_t s_cached = {
     .muted = SETTINGS_DEFAULT_MUTED,
     .screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC,
     .weather_city_id = FALLBACK_CITY_ID,
+    .market_instrument = SETTINGS_DEFAULT_INSTRUMENT,
 };
 static bool s_initialized = false;
 
@@ -83,6 +86,7 @@ esp_err_t settings_store_init(void)
     s_cached.muted = SETTINGS_DEFAULT_MUTED;
     s_cached.screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC;
     snprintf(s_cached.weather_city_id, sizeof(s_cached.weather_city_id), "%s", default_city_id());
+    snprintf(s_cached.market_instrument, sizeof(s_cached.market_instrument), "%s", SETTINGS_DEFAULT_INSTRUMENT);
 
     nvs_handle_t handle;
     esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READONLY, &handle);
@@ -108,6 +112,12 @@ esp_err_t settings_store_init(void)
         if (nvs_get_str(handle, KEY_CITY_ID, city_buf, &city_len) == ESP_OK &&
             settings_store_is_valid_city_id(city_buf)) {
             snprintf(s_cached.weather_city_id, sizeof(s_cached.weather_city_id), "%s", city_buf);
+        }
+        char inst_buf[SETTINGS_INSTRUMENT_MAX] = {0};
+        size_t inst_len = sizeof(inst_buf);
+        if (nvs_get_str(handle, KEY_MARKET_INST, inst_buf, &inst_len) == ESP_OK &&
+            settings_store_is_valid_market_instrument(inst_buf)) {
+            snprintf(s_cached.market_instrument, sizeof(s_cached.market_instrument), "%s", inst_buf);
         }
         nvs_close(handle);
     } else if (ret != ESP_ERR_NVS_NOT_FOUND) {
@@ -236,6 +246,37 @@ esp_err_t settings_store_save_city_id(const char *city_id)
 
     if (ret == ESP_OK) {
         snprintf(s_cached.weather_city_id, sizeof(s_cached.weather_city_id), "%s", city_id);
+    }
+    return ret;
+}
+
+bool settings_store_is_valid_market_instrument(const char *instrument)
+{
+    return market_instrument_is_valid(instrument);
+}
+
+esp_err_t settings_store_save_market_instrument(const char *instrument)
+{
+    if (!settings_store_is_valid_market_instrument(instrument)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (strcmp(s_cached.market_instrument, instrument) == 0) {
+        return ESP_OK;
+    }
+
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = nvs_set_str(handle, KEY_MARKET_INST, instrument);
+    if (ret == ESP_OK) {
+        ret = nvs_commit(handle);
+    }
+    nvs_close(handle);
+
+    if (ret == ESP_OK) {
+        snprintf(s_cached.market_instrument, sizeof(s_cached.market_instrument), "%s", instrument);
     }
     return ret;
 }

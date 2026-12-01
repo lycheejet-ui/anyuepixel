@@ -27,14 +27,14 @@ idf.py -B build_clean build       # 全新构建（见下方陷阱 7）
 
 - 目标芯片：ESP32-S3，16 MB Flash / 8 MB PSRAM
 - 分区：`factory` 8 MB、`storage` SPIFFS 7 MB、`nvs` **仅 24 KB**
-- 当前固件（**Stage 3 完成后实测**）：`anyue_pixel_buddy.bin` **`3,477,920 B`（`0x3511a0`）**（`idf size` `Total image size: 3,477,809 B`），相比 Stage 2 净省 `584,192 B`（已回收旧 `xiaoyue_sheet.bin`），`factory` 8 MB 分区仅占 41%，**剩余 `4,910,688 B`（`0x4aee60`，59% 空闲）**
-- 内部 SRAM（**DIRAM**）：**`124,849 / 341,760 B`（`36.53%`，静态剩余 `216,911 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
+- 当前固件（**Stage 4 完成后实测**）：`anyue_pixel_buddy.bin` **`3,536,000 B`（`0x35f480`）**（`idf size` `Total image size: 3,535,881 B`），`factory` 8 MB 分区占用 42%，**剩余 `4,852,608 B`（`0x4a0b80`，58% 空闲）**
+- 内部 SRAM（**DIRAM**）：**`125,553 / 341,760 B`（`36.74%`，静态剩余 `216,207 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
 - 笑虾虾分帧资源包（Flash `.rodata`）：`xiaoxiaxia_pack.bin` **`794,624 B`（`776.0 KB`）**，含 22 帧 `320×320` `#0B1620` 预乘 `RGB565 + zlib9` 帧流
 - 字体资源占用（全部位于 Flash `.rodata`，`0 B` DIRAM）：
   - `font_anyue_cjk_18.c.obj`（18px 完整 GB2312 + 标点 + ASCII）：**`878,844 B`**（压缩位图 `808,227 B`）
   - `font_anyue_title_22.c.obj`（22px 静态标题子集 + ASCII）：**`17,555 B`**（压缩位图 `15,851 B`）
   - `lv_font_montserrat_32` + `lv_font_montserrat_48`：`45,921 B` + `96,737 B`
-- PSRAM 运行期图形缓冲：笑虾虾单帧解压缓冲 `204,800 B`（Stage 3 移除旧 `ui_clock_weather.c` 后净回收 `18,432 B` 旧小悦头像缓冲）
+- PSRAM 运行期图形缓冲：笑虾虾单帧解压缓冲 `204,800 B`（行情与天气日历页零长驻 PSRAM 帧缓冲）
 
 ---
 
@@ -96,8 +96,9 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 - **Stage 0（已完成 `1b3c1eb`）**：建立 `REFACTOR_BASELINE.md`、`FIRMWARE_REFACTOR_MIGRATION.md`，对齐全部产品与 API 文档。
 - **Stage 1（已完成 `4ecfe7c`）**：移除 48px 顶栏与 52px 底 Tab 栏，落地 `ui_page` / `ui_gesture_logic` / `ui_gesture` / `ui_navigation` / `ui_theme` / `ui_shell` 全屏横向四页轮播与上/下滑 Settings 覆盖层（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
 - **Stage 2（已完成 `fc8225c`）**：笑虾虾吉祥物全面迁移——`xiaoxiaxia_pack.bin` + `mascot_logic.{h,c}` + `ui_mascot.{h,c}` 全屏视图（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
-- **Stage 3（已完成）**：Weather & Calendar 双模式页面迁移——向后兼容扩展 `api_weather_t`（`temp_max_c` / `temp_min_c` / `has_range`）及 7 态天气渐变映射；新增 1900–2100 离线确定性农历引擎与黄历解析 `calendar_logic.{h,c}` + 后台 `calendar_service.{h,c}`（接入 `app_main.c`）；新建全屏 `ui_weather_calendar.{h,c}`（默认 Weather 四层左对齐 + 几何天气图标，同屏单击 `180 ms` 切换 Calendar 公历/星期/农历/权威宜忌及 `00:00` 翻日刷新）；移除旧 `ui_clock_weather.{h,c}` 并回收 `xiaoyue_sheet.bin`；**Compile PASS**（0 error / 0 project warning，`3,477,920 B` / `59%` factory 空闲，`DIRAM` `124,849 B`）、**Unit Test PASS**（5 套全过，含 `test_weather_calendar_stage3`）、**Static Analysis PASS**（201 年 73,384 天农历单调连续性校验通过）、**Hardware Test NOT RUN**。
-- **Stage 4–5**：依次完成 **极简三行 Market** → **笑虾虾语音（Voice-First + `POST /v1/assistant/turn` 裸 WAV + 打断）**。
+- **Stage 3（已完成 `beb287f`）**：Weather & Calendar 双模式页面迁移并回收 `xiaoyue_sheet.bin`（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
+- **Stage 4（已完成）**：极简三行股票行情模块迁移——新增纯 C 逻辑 `market_logic.{h,c}`、拓展 `settings_store.{h,c}` NVS 标的持久化（`mkt_inst` 默认 `SSE:000001`）、异步后台轮询与 `/v1/market/lookup` 服务 `market_service.{h,c}`，以及哑光深松岩三行行情界面 `ui_market.{h,c}`（名称/代码/无框状态 + 大号等宽价格 + A/港/美股涨跌色 + 点击首行唤起代码输入键盘并锁定全局滑屏手势）；**Compile PASS**（0 error / 0 project warning，`anyue_pixel_buddy.bin` `3,536,000 B` / `58%` factory 空闲，`DIRAM` `125,553 B`）、**Unit Test PASS**（6 套全过含 `test_market_stage4`）、**Hardware Test NOT RUN**。
+- **Stage 5–7**：**笑虾虾语音（Voice-First + `POST /v1/assistant/turn` 裸 WAV + 打断）** → **Settings 全中文大砖块与电源回归** → **大字库 CJK 升级与真机联合验收**。
 - **Stage 6–7**：Settings 全中文大砖块与电源回归、大字库 CJK 升级、系统压测与真机验收。
 
 ---
