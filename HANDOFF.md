@@ -1,14 +1,13 @@
 # 交接说明（HANDOFF）
 
-> 给接手的开发者 / AI：先读本文件，再读 `AGENTS.md`（工程规则）与 `PRODUCT_SPEC.md`（产品规格）。
-> 最后更新：2026-11-30，分支 `feat/brand-anim-v2`（基于 `feat/clock-weather` `ec8ff45`）。
+> 给接手的开发者 / AI：先读本文件，再读 `AGENTS.md`、`PRODUCT_SPEC.md`、`REFACTOR_BASELINE.md` 与 `FIRMWARE_REFACTOR_MIGRATION.md`。
+> 最后更新：2026-12-01，分支 `refactor/xiaoxiaxia-product-v1`（基于 `feat/brand-anim-v2` `572e975`）。
 
 ---
 
 ## 1. 一句话状态
 
-硬件基线、品牌开关机动画、网络基础层、数字宠物、**时钟与天气（含四应用轻量 UI Shell、Noto Sans SC 中文字库与 `espressif/cjson` 统一解析规范）已完成并编译 / 主机单测通过**；四大应用中还剩**股票行情、语音助手「小悦」**待开发。
-所有已有改动已推送或即将通过 PR 合并，**尚未在任何真机上烧录验证（0% Hardware PASS）**。
+硬件底座、`yuexianxing_anyue_pack_v2` 开关机动画及**冷启动白屏/亮闪/SPI DMA OOM 修复（`0357180` + `572e975`）已完成且经实机验证通过（Hardware PASS）**；网络基础、`time_sync`、`espressif/cjson`、`weather_service` 已完成并通过主机单测。当前正式进入 **ANYUE Pixel Buddy — Xiaoxiaxia Edition（Stage 0–7）** 固件重构阶段，旧版「小悦」机器人、顶栏与底部 Tab 栏按 `FIRMWARE_REFACTOR_MIGRATION.md` 分阶段升级为「笑虾虾」全屏四模块手势系统。
 
 ---
 
@@ -85,27 +84,18 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 | 6 | 数字宠物：渲染、手势、摇晃、状态持久化 | `c4cc3cf` |
 | 7 | **M7.1–M7.4**：RTC 启动恢复、Wi-Fi/宠物节流修复；`espressif/cjson` + `json_util` + `weather_service`；Noto Sans SC CJK 字体、四应用轻量 Shell 与 Clock & Weather UI；主机单测与文档同步 | `ee1f0b6` / `a43eb81` / `a6a5795`（`feat/clock-weather`） |
 | 7b | 实机 SPI DMA 内部内存优化（`sdkconfig.defaults` 关闭 LVGL/Wi-Fi IRAM，释放 +125 KB DIRAM）与真机启动验证 | `ec8ff45`（`feat/clock-weather`） |
-| 8 | 开关机品牌动画素材切换为 `yuexianxing_anyue_pack_v2`（「悦先行 + 广州安粤」lockup、开机 4.2 s / 关机 3.9 s、薄荷绿高光 `#7CFFD6`） | 当前分支 `feat/brand-anim-v2` |
+| 8 | 开关机品牌动画素材切换为 `yuexianxing_anyue_pack_v2`（「悦先行 + 广州安粤」lockup、开机 4.2 s / 关机 3.9 s、薄荷绿高光 `#7CFFD6`）与冷启白屏/SPI DMA OOM 修复（`board_display.c` 20 行内部 DMA 单缓冲 + 零亮度 `DISPON`） | `8ed6b3f` / `0357180` / `572e975`（**实机冷启与开关机 PASS**） |
 
-`main` 上游基线为 `52f868b`；当前工作在分支 `feat/brand-anim-v2`（基于 `ec8ff45`）。
+当前重构基线从 `572e975` 切出安全分支 `refactor/xiaoxiaxia-product-v1` 执行。
 
 ---
 
-## 5. 未完成与后续规划
+## 5. 未完成与重构阶段规划（见 `FIRMWARE_REFACTOR_MIGRATION.md`）
 
-### 5.1 股票行情（Next 2 — `feat/market`）
-- 契约：`/v1/market/quote`、`/v1/market/lookup`（默认 `SSE:000001` 上证指数），直接复用 `json_util` 与 `espressif/cjson`。
-- 金额为 ×1000 定点整数，涨跌幅用基点，**不要用浮点**；`delayed=true` 必须在界面显式标注，不得将延迟数据称为实时行情。
-
-### 5.2 语音助手「小悦」（Next 3 — `feat/xiaoyue-voice`）
-- 契约：`POST /v1/assistant/turn`（`audio/wav` 裸音频）。
-- **缺口**：`api_client` 目前仅支持 JSON POST，需在不重写现有客户端的前提下扩展原始二进制 WAV 上传（禁止 Base64 JSON 膨胀）。
-- 动作白名单与二次确认逻辑见 `BACKEND_API.md` §2.4；待办/提醒/记事需使用 7 MB `storage` SPIFFS 分区持久化（勿用仅 24 KB 的 NVS）。
-
-### 5.3 收尾项
-- 宠物 `found` / `route` / `done` 三组动画已接入数据结构但**无触发场景**，留待语音助手与待办/提醒联动。
-- 如后续需要支持 GB2312 以外生僻字，可通过 `ui_fonts_mount_ext_binfont()` 从 SPIFFS `storage` 分区挂载 `lv_binfont_create()` 二进制字库，不引入 FreeType。
-- 实机调试时如遇 TLS 握手内部堆吃紧，可评估启用 `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y`。
+- **Stage 0（已完成）**：建立 `REFACTOR_BASELINE.md`、`FIRMWARE_REFACTOR_MIGRATION.md`，对齐全部产品与 API 文档。
+- **Stage 1（`ui_shell` 重构）**：移除 48px 顶栏与 52px 底 Tab 栏，落地统一 `ui_page` / `ui_gesture` / `ui_navigation` / `ui_theme` 全屏横向四页轮播与上/下滑 Settings 覆盖层。
+- **Stage 2–5**：依次完成 **笑虾虾吉祥物迁移** → **Weather & Calendar 单击双模式** → **极简三行 Market** → **笑虾虾语音（Voice-First + `POST /v1/assistant/turn` 裸 WAV + 打断）**。
+- **Stage 6–7**：Settings 全中文大砖块与电源回归、大字库 CJK 升级、系统压测与真机验收。
 
 ---
 

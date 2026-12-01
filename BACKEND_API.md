@@ -56,6 +56,8 @@ GET /v1/weather?city_id=guangzhou
   "condition": "多云",
   "icon": "04d",
   "temp_c": 26,
+  "temp_max_c": 26,
+  "temp_min_c": 19,
   "feels_like_c": 28,
   "humidity_pct": 72,
   "updated_at": 1796054400
@@ -65,7 +67,16 @@ GET /v1/weather?city_id=guangzhou
 要求：
 
 - 网关必须缓存，刷新间隔不短于 **30 分钟**，避免设备轮询击穿到供应商。
-- `updated_at` 是**数据本身的时间**，不是网关响应时间；设备据此显示「数据更新时间」与离线/过期标记。
+- `temp_max_c`、`temp_min_c` 为向后兼容增量字段，供新版 Weather 视图底部显示当日最高/最低温；若缺省则端侧不显示假数值。
+- `updated_at` 是**数据本身的时间**，不是网关响应时间；设备据此区分实时与 `缓存` 标记。
+
+### 2.1b 日历与权威黄历（拟新增，Stage 3）
+
+```
+GET /v1/calendar?date=2026-12-01&tz=Asia/Shanghai
+```
+
+- 用于下发经权威历书校验的当日极简 `yi`（`祭祀 · 出行`）与 `ji`（`动土 · 安葬`）文本；**严禁由 LLM 临时编造黄历内容**。若接口未配置或离线且本地无离线历书表，日历页面只显示公历、星期与确定性农历，并克制提示黄历不可用。
 - `icon` 使用 OpenWeatherMap 图标代码体系（`01d`…`50n`），设备侧只做映射。
 - 供应商许可：面向商业/宣传设备必须使用允许该用途的数据源，并在必要时履行署名义务。Open-Meteo 免费端点仅限非商业，不得直接用于量产出货。
 
@@ -132,7 +143,10 @@ X-Device-Id: <id>
 
 ```json
 {
-  "reply_text": "好的，已记录待办：明天下午三点开会。",
+  "display_title": "提醒已设置",
+  "display_summary": "明早 08:30 · 喝早茶",
+  "intent_status": "success",
+  "reply_text": "好的，已经帮你设好明天早上八点半喝早茶的提醒啦。",
   "actions": [
     {
       "type": "todo_create",
@@ -144,6 +158,8 @@ X-Device-Id: <id>
   "tts_expires_at": 1796058000
 }
 ```
+
+- `display_title`、`display_summary`、`intent_status`（`answer` / `success`）为新版 Voice-First 屏幕摘要字段：端侧只展示简短核心结论（2–3 行以内），必须与 `reply_text` 语音播报事实一致，绝不显示语音转录原文或聊天气泡。
 
 约束：
 
