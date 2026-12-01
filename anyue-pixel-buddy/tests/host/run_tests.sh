@@ -18,7 +18,8 @@ fi
 BIN_RTC="$(mktemp /tmp/anyue_test_rtc.XXXXXX)"
 BIN_WEATHER="$(mktemp /tmp/anyue_test_weather.XXXXXX)"
 BIN_GESTURE="$(mktemp /tmp/anyue_test_gesture.XXXXXX)"
-trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}"' EXIT
+BIN_MASCOT="$(mktemp /tmp/anyue_test_mascot.XXXXXX)"
+trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}" "${BIN_MASCOT}"' EXIT
 
 CFLAGS=(-Wall -Wextra -Werror -std=c11 "${OS_DEF}"
     "-I${PROJ_ROOT}/tests/host/stubs"
@@ -50,5 +51,15 @@ cc "${CFLAGS[@]}" \
     "${PROJ_ROOT}/main/ui/ui_gesture_logic.c" \
     -o "${BIN_GESTURE}"
 "${BIN_GESTURE}"
+
+echo "[host-tests] 编译并运行 test_mascot_pack_and_state..."
+cc "${CFLAGS[@]}" \
+    "-I${PROJ_ROOT}/main/ui/assets" \
+    "-DXIAOXIAXIA_PACK_PATH=\"${PROJ_ROOT}/main/ui/assets/xiaoxiaxia_pack.bin\"" \
+    "${PROJ_ROOT}/tests/host/test_mascot_pack_and_state.c" \
+    "${PROJ_ROOT}/main/services/mascot_logic.c" \
+    "${PROJ_ROOT}/main/ui/assets/xiaoxiaxia_anim_data.c" \
+    -lz -o "${BIN_MASCOT}"
+"${BIN_MASCOT}"
 
 echo "[host-tests] 全部主机侧单元测试通过。"

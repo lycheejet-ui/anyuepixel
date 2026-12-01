@@ -9,6 +9,7 @@ idf_component_register(
         "board/board_rtc.c"
         "services/api_client.c"
         "services/json_util.c"
+        "services/mascot_logic.c"
         "services/pet_state.c"
         "services/power_manager.c"
         "services/settings_store.c"
@@ -20,13 +21,14 @@ idf_component_register(
         "ui/assets/fonts/font_anyue_title_22.c"
         "ui/assets/img_brand_logo.c"
         "ui/assets/pet_anim_data.c"
+        "ui/assets/xiaoxiaxia_anim_data.c"
         "ui/ui_clock_weather.c"
         "ui/ui_fonts.c"
         "ui/ui_gesture.c"
         "ui/ui_gesture_logic.c"
         "ui/ui_hw_baseline.c"
+        "ui/ui_mascot.c"
         "ui/ui_navigation.c"
-        "ui/ui_pet.c"
         "ui/ui_settings.c"
         "ui/ui_shell.c"
         "ui/ui_splash.c"
@@ -41,6 +43,7 @@ idf_component_register(
         "ui/assets/fonts"
     EMBED_FILES
         "ui/assets/xiaoyue_sheet.bin"
+        "ui/assets/xiaoxiaxia_pack.bin"
 )
 
 # 复用 02_lvgl_demo_v9 的做法：规避 LVGL IRAM 属性宏在 GCC 15 下的 section 冲突告警

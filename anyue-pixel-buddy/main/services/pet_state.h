@@ -4,30 +4,34 @@
 #include <stdint.h>
 #include "esp_err.h"
 
+#include "mascot_logic.h"
 #include "pet_anim_data.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define PET_MOOD_MAX            100U
-#define PET_INTERACTIONS_PER_LEVEL 50U
-#define PET_LEVEL_MAX           20U
+#define PET_MOOD_MAX               MASCOT_MOOD_MAX
+#define PET_INTERACTIONS_PER_LEVEL MASCOT_INTERACTIONS_PER_LEVEL
+#define PET_LEVEL_MAX              MASCOT_LEVEL_MAX
 
 /**
- * @brief 宠物状态快照
+ * @brief 吉祥物状态快照
  */
 typedef struct {
-    pet_anim_id_t anim;      /*!< 当前应播放的动画 */
-    uint32_t seq;            /*!< 动画序号，变化即表示需要从头播放 */
-    uint8_t mood;            /*!< 心情 0~100 */
-    uint8_t level;           /*!< 等级 1~20，由累计互动次数推导 */
-    uint32_t interactions;   /*!< 累计互动次数 */
-    bool dirty;              /*!< 是否有尚未写入 NVS 的变更 */
+    pet_anim_id_t anim;          /*!< 兼容旧版小悦精灵表的动画 ID */
+    mascot_state_t mascot_state; /*!< 笑虾虾吉祥物情绪动画状态 */
+    uint32_t seq;                /*!< 动画序号，变化即表示需要从头播放 */
+    mascot_bubble_id_t bubble;   /*!< 当前短句对话气泡 ID */
+    uint32_t bubble_seq;         /*!< 气泡变更序号 */
+    uint8_t mood;                /*!< 心情 0~100 */
+    uint8_t level;               /*!< 等级 1~20，由累计互动次数推导 */
+    uint32_t interactions;       /*!< 累计互动次数 */
+    bool dirty;                  /*!< 是否有尚未写入 NVS 的变更 */
 } pet_snapshot_t;
 
 /**
- * @brief 初始化宠物状态并从 NVS 载入持久化数据
+ * @brief 初始化吉祥物状态并从 NVS 载入持久化数据
  */
 esp_err_t pet_state_init(void);
 
@@ -47,7 +51,7 @@ void pet_state_tick(int battery_pct, bool charging);
 void pet_state_on_tap(void);
 
 /**
- * @brief 滑动互动
+ * @brief 好奇/滑动互动
  */
 void pet_state_on_swipe(void);
 

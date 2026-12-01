@@ -12,8 +12,8 @@
 #include "esp_log.h"
 #include "ui_clock_weather.h"
 #include "ui_gesture.h"
+#include "ui_mascot.h"
 #include "ui_navigation.h"
-#include "ui_pet.h"
 #include "ui_settings.h"
 #include "ui_theme.h"
 
@@ -66,14 +66,14 @@ static void create_stage_placeholder(lv_obj_t *container,
 
 /* ---------------- 四个全屏模块页面生命周期适配器 ---------------- */
 
-static void mascot_create(lv_obj_t *c) { ui_pet_init(c); }
-static void mascot_enter(void)         { ui_pet_set_active(true); }
-static void mascot_leave(void)         { ui_pet_set_active(false); }
+static void mascot_create(lv_obj_t *c) { ui_mascot_init(c); }
+static void mascot_enter(void)         { ui_mascot_set_active(true); }
+static void mascot_leave(void)         { ui_mascot_set_active(false); }
 static bool mascot_tap(int32_t x, int32_t y)
 {
     (void)x;
     (void)y;
-    ui_pet_on_tap();
+    ui_mascot_on_tap();
     return true;
 }
 

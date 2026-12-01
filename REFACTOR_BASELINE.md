@@ -52,12 +52,11 @@ app_main.c
 
 | 模块 / 能力 | 完成度 | 验证状态 |
 |---|---|---|
-| 显示/触摸/PMU/RTC/IMU/Audio BSP 底座 | 完成 | Compile PASS；冷启与开关机动画 **Hardware PASS**（`0357180`/`572e975` 用户实机确认） |
-| 开关机品牌动画（`yuexianxing_anyue_pack_v2`） | 完成 | Compile PASS；**Hardware PASS** |
-| 基础网络、SNTP/RTC 校时、`cjson`、`weather_service` | 完成 | Compile PASS；**Unit Test PASS**（`test_m7_1_rtc` + `test_weather_and_rtc` 10 场景全过）；Hardware NOT RUN |
-| 旧版四应用 Shell / 小悦宠物 / 旧天气页 / 设置与 Wi-Fi | **Stage 1 全屏 Shell 已落地** | **Compile PASS**（0 project warnings，`3,247,904 B` / DIRAM `125,281 B`）；**Unit Test PASS**（`test_ui_gesture_and_nav` 全过）；Hardware NOT RUN |
-| 股票行情（Market） | 仅卡片占位 | 待 Stage 4 实施 |
-| 笑虾虾语音助手（Voice）与二进制 WAV 上传 | 仅卡片占位 | 待 Stage 5 实施 |
+| 硬件/开关机/网络底座及冷启修复 | 完成 | Hardware PASS（`0357180`/`572e975` 实机验证）；RTC/Weather **Unit Test PASS** |
+| Stage 1：四模块全屏 Shell 与手势仲裁 | 完成 (`4ecfe7c`) | Compile PASS（`3,247,904 B` / DIRAM `125,281 B`）；**Unit Test PASS** (`test_ui_gesture_and_nav`)；Hardware NOT RUN |
+| **Stage 2：笑虾虾吉祥物迁移** | **完成** | **Compile PASS**（0 project warnings，`anyue_pixel_buddy.bin` `4,062,112 B` 占 `factory` 48% / `52%` 空闲，DIRAM `124,657 / 341,760 B` 余 `217,103 B`，PSRAM 缓冲 `204,800 B` 比旧版净省 `20,992 B`）；**Unit Test PASS**（4 套全过含 `test_mascot_pack_and_state` 22 帧 `zlib` 解压与状态机全覆盖）；Hardware NOT RUN |
+| Stage 3：天气与日历双模式（`ui_weather_calendar`） | 待实施 | 待 Stage 3 移除 `ui_clock_weather` 后并回收旧 `xiaoyue_sheet.bin`（~504 KB） |
+| Stage 4–5：极简股票行情 / 笑虾虾语音（WAV 上传） | 占位壳已就位 | 待 Stage 4–5 实施 |
 
 ---
 

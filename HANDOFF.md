@@ -27,13 +27,14 @@ idf.py -B build_clean build       # 全新构建（见下方陷阱 7）
 
 - 目标芯片：ESP32-S3，16 MB Flash / 8 MB PSRAM
 - 分区：`factory` 8 MB、`storage` SPIFFS 7 MB、`nvs` **仅 24 KB**
-- 当前固件：`anyue_pixel_buddy.bin` **`3,244,704 B`（`0x3182a0`）**（`idf size` `Total image size: 3,244,585 B`），`factory` 分区占用 39%，**剩余 `5,143,904 B`（61% 空闲）**
-- 内部 SRAM（**DIRAM**）：**`125,265 / 341,760 B`（`36.65%`，静态剩余 `216,495 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
+- 当前固件（**Stage 2 完成后实测**）：`anyue_pixel_buddy.bin` **`4,062,112 B`（`0x3dfba0`）**（`idf size` `Total image size: 4,061,989 B`），`factory` 8 MB 分区占用 48%，**剩余 `4,326,496 B`（`0x420460`，52% 空闲）**
+- 内部 SRAM（**DIRAM**）：**`124,657 / 341,760 B`（`36.48%`，静态剩余 `217,103 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
+- 笑虾虾分帧资源包（Flash `.rodata`）：`xiaoxiaxia_pack.bin` **`794,624 B`（`776.0 KB`）**，含 22 帧 `320×320` `#0B1620` 预乘 `RGB565 + zlib9` 帧流（Stage 3 移除 `ui_clock_weather.c` 后还将回收旧 `xiaoyue_sheet.bin` ~504 KB）
 - 字体资源占用（全部位于 Flash `.rodata`，`0 B` DIRAM）：
   - `font_anyue_cjk_18.c.obj`（18px 完整 GB2312 + 标点 + ASCII）：**`878,844 B`**（压缩位图 `808,227 B`）
   - `font_anyue_title_22.c.obj`（22px 静态标题子集 + ASCII）：**`17,555 B`**（压缩位图 `15,851 B`）
   - `lv_font_montserrat_32` + `lv_font_montserrat_48`：`45,921 B` + `96,737 B`
-- PSRAM 运行期图形缓冲：宠物页 7× 帧缓冲 `225,792 B` + 时钟页小悦 2× 头像缓冲 `18,432 B`
+- PSRAM 运行期图形缓冲：笑虾虾单帧解压缓冲 `204,800 B`（比旧版 `ui_pet.c` `225,792 B` 净省 `20,992 B`）+ 时钟页旧小悦 2× 头像缓冲 `18,432 B`（Stage 3 移除）
 
 ---
 
@@ -93,8 +94,9 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 ## 5. 未完成与重构阶段规划（见 `FIRMWARE_REFACTOR_MIGRATION.md`）
 
 - **Stage 0（已完成 `1b3c1eb`）**：建立 `REFACTOR_BASELINE.md`、`FIRMWARE_REFACTOR_MIGRATION.md`，对齐全部产品与 API 文档。
-- **Stage 1（已完成）**：移除 48px 顶栏与 52px 底 Tab 栏，落地 `ui_page` / `ui_gesture_logic` / `ui_gesture` / `ui_navigation` / `ui_theme` / `ui_shell` 全屏横向四页轮播与上/下滑 Settings 覆盖层；**Unit Test PASS**（`test_ui_gesture_and_nav`）、**Compile PASS**（`idf.py -B build_refactor build` 0 error / 0 project warning，`anyue_pixel_buddy.bin` `3,247,904 B` 占 `factory` 8 MB 的 39%、`DIRAM` `125,281 / 341,760 B` 余 `216,479 B`）、**Hardware Test NOT RUN**。
-- **Stage 2–5**：依次完成 **笑虾虾吉祥物迁移** → **Weather & Calendar 单击双模式** → **极简三行 Market** → **笑虾虾语音（Voice-First + `POST /v1/assistant/turn` 裸 WAV + 打断）**。
+- **Stage 1（已完成 `4ecfe7c`）**：移除 48px 顶栏与 52px 底 Tab 栏，落地 `ui_page` / `ui_gesture_logic` / `ui_gesture` / `ui_navigation` / `ui_theme` / `ui_shell` 全屏横向四页轮播与上/下滑 Settings 覆盖层（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
+- **Stage 2（已完成）**：笑虾虾吉祥物全面迁移——新增 `tools/gen_xiaoxiaxia_assets.py`（将 22 张 `assets/mascot/xiaoxiaxia/` PNG 打包为 `794,624 B` 压缩资源包 `xiaoxiaxia_pack.bin` 与纯 C 解析/动画表 `xiaoxiaxia_anim_data.{h,c}`）、解耦纯 C 状态机 `mascot_logic.{h,c}`（保留 `pet_state.{h,c}` NVS 节流与关机落盘兼容）以及全屏 `ui_mascot.{h,c}`（居中 `320×320` zlib PSRAM 单帧解码、`Lv.N` 胶囊、粤语短句自动隐藏气泡与 10 Hz IMU 摇晃）；**Compile PASS**（0 error / 0 project warning，`anyue_pixel_buddy.bin` `4,062,112 B` / `52%` factory 空闲，`DIRAM` `124,657 / 341,760 B`）、**Unit Test PASS**（4 套主机单测全过，含 `test_mascot_pack_and_state`）、**Hardware Test NOT RUN**。
+- **Stage 3–5**：依次完成 **Weather & Calendar 单击双模式**（并回收 `xiaoyue_sheet.bin`）→ **极简三行 Market** → **笑虾虾语音（Voice-First + `POST /v1/assistant/turn` 裸 WAV + 打断）**。
 - **Stage 6–7**：Settings 全中文大砖块与电源回归、大字库 CJK 升级、系统压测与真机验收。
 
 ---
