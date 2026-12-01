@@ -54,8 +54,8 @@ app_main.c
 |---|---|---|
 | 硬件/开关机/网络底座及冷启修复 | 完成 | Hardware PASS（`0357180`/`572e975` 实机验证）；RTC/Weather **Unit Test PASS** |
 | Stage 1：四模块全屏 Shell 与手势仲裁 | 完成 (`4ecfe7c`) | Compile PASS（`3,247,904 B` / DIRAM `125,281 B`）；**Unit Test PASS** (`test_ui_gesture_and_nav`)；Hardware NOT RUN |
-| **Stage 2：笑虾虾吉祥物迁移** | **完成** | **Compile PASS**（0 project warnings，`anyue_pixel_buddy.bin` `4,062,112 B` 占 `factory` 48% / `52%` 空闲，DIRAM `124,657 / 341,760 B` 余 `217,103 B`，PSRAM 缓冲 `204,800 B` 比旧版净省 `20,992 B`）；**Unit Test PASS**（4 套全过含 `test_mascot_pack_and_state` 22 帧 `zlib` 解压与状态机全覆盖）；Hardware NOT RUN |
-| Stage 3：天气与日历双模式（`ui_weather_calendar`） | 待实施 | 待 Stage 3 移除 `ui_clock_weather` 后并回收旧 `xiaoyue_sheet.bin`（~504 KB） |
+| **Stage 2：笑虾虾吉祥物迁移** | 完成 (`fc8225c`) | Compile PASS（`4,062,112 B` / DIRAM `124,657 B`）；**Unit Test PASS** (`test_mascot_pack_and_state`)；Hardware NOT RUN |
+| **Stage 3：天气与日历双模式（`ui_weather_calendar`）** | **完成** | **Compile PASS**（0 project warnings；移除 `ui_clock_weather` 并回收 `xiaoyue_sheet.bin` 后 `anyue_pixel_buddy.bin` 降至 **`3,477,920 B`（`0x3511a0`）**，净省 **`584,192 B`**，8 MB `factory` **59% 空闲**；`DIRAM` `124,849 / 341,760 B` 余 `216,911 B`；PSRAM 再省 `18,432 B`）；**Unit Test PASS**（5 套全过含 `test_weather_calendar_stage3` 农历闰月边界与高低温解析）；**Static Analysis PASS**（1900–2100 共 73,384 天农历单调连续性校验全过）；Hardware NOT RUN |
 | Stage 4–5：极简股票行情 / 笑虾虾语音（WAV 上传） | 占位壳已就位 | 待 Stage 4–5 实施 |
 
 ---

@@ -19,7 +19,8 @@ BIN_RTC="$(mktemp /tmp/anyue_test_rtc.XXXXXX)"
 BIN_WEATHER="$(mktemp /tmp/anyue_test_weather.XXXXXX)"
 BIN_GESTURE="$(mktemp /tmp/anyue_test_gesture.XXXXXX)"
 BIN_MASCOT="$(mktemp /tmp/anyue_test_mascot.XXXXXX)"
-trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}" "${BIN_MASCOT}"' EXIT
+BIN_WC3="$(mktemp /tmp/anyue_test_wc3.XXXXXX)"
+trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}"' EXIT
 
 CFLAGS=(-Wall -Wextra -Werror -std=c11 "${OS_DEF}"
     "-I${PROJ_ROOT}/tests/host/stubs"
@@ -61,5 +62,15 @@ cc "${CFLAGS[@]}" \
     "${PROJ_ROOT}/main/ui/assets/xiaoxiaxia_anim_data.c" \
     -lz -o "${BIN_MASCOT}"
 "${BIN_MASCOT}"
+
+echo "[host-tests] 编译并运行 test_weather_calendar_stage3..."
+cc "${CFLAGS[@]}" \
+    "${PROJ_ROOT}/tests/host/test_weather_calendar_stage3.c" \
+    "${PROJ_ROOT}/main/services/calendar_logic.c" \
+    "${PROJ_ROOT}/main/services/weather_logic.c" \
+    "${PROJ_ROOT}/main/services/json_util.c" \
+    "${CJSON_C}" \
+    -o "${BIN_WC3}"
+"${BIN_WC3}"
 
 echo "[host-tests] 全部主机侧单元测试通过。"

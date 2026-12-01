@@ -16,6 +16,7 @@ extern "C" {
 #endif
 
 #define API_PATH_WEATHER          "/v1/weather"
+#define API_PATH_CALENDAR         "/v1/calendar"
 #define API_PATH_MARKET_QUOTE     "/v1/market/quote"
 #define API_PATH_MARKET_LOOKUP    "/v1/market/lookup"
 #define API_PATH_ASSISTANT_TURN   "/v1/assistant/turn"
@@ -25,6 +26,7 @@ extern "C" {
 #define API_NAME_MAX        40
 #define API_INSTRUMENT_MAX  16
 #define API_CONDITION_MAX   24
+#define API_ALMANAC_MAX     64
 
 /* 金额统一用「千分之一」定点整数传输与保存，避免设备端浮点格式化依赖 */
 typedef int32_t api_milli_t;
@@ -38,10 +40,22 @@ typedef struct {
     char condition[API_CONDITION_MAX]; /*!< 中文天气描述，如 多云 */
     char icon[8];                      /*!< 图标代码，如 04d */
     int16_t temp_c;                    /*!< 温度 ℃ */
+    int16_t temp_max_c;                /*!< 当日最高温 ℃（可选兼容字段） */
+    int16_t temp_min_c;                /*!< 当日最低温 ℃（可选兼容字段） */
+    bool has_range;                    /*!< 是否包含有效最高/最低温范围 */
     int16_t feels_like_c;              /*!< 体感温度 ℃ */
     uint8_t humidity_pct;              /*!< 相对湿度 % */
     int64_t updated_at;                /*!< 数据时间戳（UTC 秒） */
 } api_weather_t;
+
+/**
+ * @brief 日历与权威黄历快照（GET /v1/calendar?date=YYYY-MM-DD&tz=Asia/Shanghai）
+ */
+typedef struct {
+    char date[16];                     /*!< 公历日期 YYYY-MM-DD */
+    char yi[API_ALMANAC_MAX];          /*!< 权威黄历宜，如 祭祀 · 出行 */
+    char ji[API_ALMANAC_MAX];          /*!< 权威黄历忌，如 动土 · 安葬 */
+} api_almanac_t;
 
 /**
  * @brief 行情快照（GET /v1/market/quote?instrument=...）

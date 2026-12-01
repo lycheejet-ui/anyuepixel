@@ -55,6 +55,17 @@ typedef enum {
     WEATHER_FETCH_PARSE,
 } weather_fetch_outcome_t;
 
+typedef enum {
+    WEATHER_THEME_SUNNY = 0,
+    WEATHER_THEME_CLOUDY,
+    WEATHER_THEME_OVERCAST,
+    WEATHER_THEME_RAINY,
+    WEATHER_THEME_THUNDER,
+    WEATHER_THEME_SNOWY,
+    WEATHER_THEME_NIGHT,
+    WEATHER_THEME_COUNT
+} weather_theme_id_t;
+
 typedef struct {
     weather_status_t status;
     weather_err_t last_err;
@@ -111,6 +122,11 @@ weather_fetch_outcome_t weather_classify_http_result(int esp_err_val,
                                                      bool truncated,
                                                      bool tls_error,
                                                      bool parse_ok);
+
+/**
+ * @brief 根据 OpenWeatherMap icon 代码映射 7 态天气视觉主题
+ */
+weather_theme_id_t weather_theme_from_icon(const char *icon);
 
 #ifdef __cplusplus
 }

@@ -10,12 +10,12 @@
 
 #include <stddef.h>
 #include "esp_log.h"
-#include "ui_clock_weather.h"
 #include "ui_gesture.h"
 #include "ui_mascot.h"
 #include "ui_navigation.h"
 #include "ui_settings.h"
 #include "ui_theme.h"
+#include "ui_weather_calendar.h"
 
 static const char *TAG = "ui_shell";
 
@@ -77,9 +77,16 @@ static bool mascot_tap(int32_t x, int32_t y)
     return true;
 }
 
-static void cw_create(lv_obj_t *c) { ui_clock_weather_init(c); }
-static void cw_enter(void)         { ui_clock_weather_set_active(true); }
-static void cw_leave(void)         { ui_clock_weather_set_active(false); }
+static void wc_create(lv_obj_t *c) { ui_weather_calendar_init(c); }
+static void wc_enter(void)         { ui_weather_calendar_set_active(true); }
+static void wc_leave(void)         { ui_weather_calendar_set_active(false); }
+static bool wc_tap(int32_t x, int32_t y)
+{
+    (void)x;
+    (void)y;
+    ui_weather_calendar_on_tap();
+    return true;
+}
 
 static void market_create(lv_obj_t *c)
 {
@@ -106,13 +113,13 @@ static const ui_page_ops_t k_page_mascot = {
 static const ui_page_ops_t k_page_weather_calendar = {
     .id = UI_PAGE_WEATHER_CALENDAR,
     .name = "天气与日历",
-    .create = cw_create,
-    .enter = cw_enter,
-    .suspend = cw_leave,
-    .resume = cw_enter,
-    .leave = cw_leave,
+    .create = wc_create,
+    .enter = wc_enter,
+    .suspend = wc_leave,
+    .resume = wc_enter,
+    .leave = wc_leave,
     .destroy = NULL,
-    .on_tap = NULL,
+    .on_tap = wc_tap,
 };
 
 static const ui_page_ops_t k_page_market = {

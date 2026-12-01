@@ -62,6 +62,25 @@ bool weather_parse_json(const char *body, size_t body_len, api_weather_t *out)
               json_util_get_int64(root, "humidity_pct", 0, 100, &humidity) &&
               json_util_get_int64(root, "updated_at", WEATHER_VALID_EPOCH_MIN, WEATHER_VALID_EPOCH_MAX, &updated_at);
 
+    if (ok) {
+        const cJSON *max_item = cJSON_GetObjectItemCaseSensitive(root, "temp_max_c");
+        const cJSON *min_item = cJSON_GetObjectItemCaseSensitive(root, "temp_min_c");
+        if (max_item != NULL || min_item != NULL) {
+            int64_t t_max = 0;
+            int64_t t_min = 0;
+            if (max_item == NULL || min_item == NULL ||
+                !json_util_get_int64(root, "temp_max_c", WEATHER_TEMP_MIN_C, WEATHER_TEMP_MAX_C, &t_max) ||
+                !json_util_get_int64(root, "temp_min_c", WEATHER_TEMP_MIN_C, WEATHER_TEMP_MAX_C, &t_min) ||
+                t_max < t_min) {
+                ok = false;
+            } else {
+                parsed.temp_max_c = (int16_t)t_max;
+                parsed.temp_min_c = (int16_t)t_min;
+                parsed.has_range = true;
+            }
+        }
+    }
+
     cJSON_Delete(root);
 
     if (!ok) {
@@ -241,4 +260,36 @@ weather_fetch_outcome_t weather_classify_http_result(int esp_err_val,
         return WEATHER_FETCH_NETWORK;
     }
     return WEATHER_FETCH_PARSE;
+}
+
+weather_theme_id_t weather_theme_from_icon(const char *icon)
+{
+    if (icon == NULL || icon[0] == '\0') {
+        return WEATHER_THEME_CLOUDY;
+    }
+
+    size_t len = strlen(icon);
+    if (len >= 3U && icon[len - 1U] == 'n') {
+        return WEATHER_THEME_NIGHT;
+    }
+
+    if (strncmp(icon, "01", 2) == 0) {
+        return WEATHER_THEME_SUNNY;
+    }
+    if (strncmp(icon, "02", 2) == 0 || strncmp(icon, "03", 2) == 0) {
+        return WEATHER_THEME_CLOUDY;
+    }
+    if (strncmp(icon, "04", 2) == 0 || strncmp(icon, "50", 2) == 0) {
+        return WEATHER_THEME_OVERCAST;
+    }
+    if (strncmp(icon, "09", 2) == 0 || strncmp(icon, "10", 2) == 0) {
+        return WEATHER_THEME_RAINY;
+    }
+    if (strncmp(icon, "11", 2) == 0) {
+        return WEATHER_THEME_THUNDER;
+    }
+    if (strncmp(icon, "13", 2) == 0) {
+        return WEATHER_THEME_SNOWY;
+    }
+    return WEATHER_THEME_CLOUDY;
 }

@@ -8,6 +8,8 @@ idf_component_register(
         "board/board_pmu.cpp"
         "board/board_rtc.c"
         "services/api_client.c"
+        "services/calendar_logic.c"
+        "services/calendar_service.c"
         "services/json_util.c"
         "services/mascot_logic.c"
         "services/pet_state.c"
@@ -22,7 +24,6 @@ idf_component_register(
         "ui/assets/img_brand_logo.c"
         "ui/assets/pet_anim_data.c"
         "ui/assets/xiaoxiaxia_anim_data.c"
-        "ui/ui_clock_weather.c"
         "ui/ui_fonts.c"
         "ui/ui_gesture.c"
         "ui/ui_gesture_logic.c"
@@ -33,6 +34,7 @@ idf_component_register(
         "ui/ui_shell.c"
         "ui/ui_splash.c"
         "ui/ui_theme.c"
+        "ui/ui_weather_calendar.c"
         "ui/ui_wifi.c"
     INCLUDE_DIRS
         "."
@@ -42,7 +44,6 @@ idf_component_register(
         "ui/assets"
         "ui/assets/fonts"
     EMBED_FILES
-        "ui/assets/xiaoyue_sheet.bin"
         "ui/assets/xiaoxiaxia_pack.bin"
 )
 

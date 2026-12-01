@@ -13,6 +13,7 @@
 #include "board_keys.h"
 #include "board_pmu.h"
 #include "board_rtc.h"
+#include "calendar_service.h"
 #include "pet_state.h"
 #include "power_manager.h"
 #include "settings_store.h"
@@ -79,6 +80,9 @@ void app_main(void)
     }
     if (weather_service_init() != ESP_OK) {
         ESP_LOGW(TAG, "天气服务初始化失败");
+    }
+    if (calendar_service_init() != ESP_OK) {
+        ESP_LOGW(TAG, "日历服务初始化失败");
     }
 
     // 7. 在 LVGL 互斥锁保护下构建主界面与开机品牌动画
