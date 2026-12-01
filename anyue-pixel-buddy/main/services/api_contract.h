@@ -37,15 +37,20 @@ typedef int32_t api_milli_t;
 typedef struct {
     char city[API_CITY_MAX];           /*!< 城市标识，如 guangzhou */
     char city_name[API_CITY_NAME_MAX]; /*!< 城市中文显示名，如 广州 */
-    char condition[API_CONDITION_MAX]; /*!< 中文天气描述，如 多云 */
-    char icon[8];                      /*!< 图标代码，如 04d */
-    int16_t temp_c;                    /*!< 温度 ℃ */
-    int16_t temp_max_c;                /*!< 当日最高温 ℃（可选兼容字段） */
-    int16_t temp_min_c;                /*!< 当日最低温 ℃（可选兼容字段） */
+    char condition[API_CONDITION_MAX]; /*!< 中文天气描述（condition_text_zh / condition），如 多云 */
+    char icon[8];                      /*!< 图标代码（condition_code / icon），如 04d */
+    int16_t temp_c;                    /*!< 当前温度 ℃（temperature_c / temp_c） */
+    int16_t temp_max_c;                /*!< 当日最高温 ℃ */
+    int16_t temp_min_c;                /*!< 当日最低温 ℃ */
     bool has_range;                    /*!< 是否包含有效最高/最低温范围 */
     int16_t feels_like_c;              /*!< 体感温度 ℃ */
     uint8_t humidity_pct;              /*!< 相对湿度 % */
-    int64_t updated_at;                /*!< 数据时间戳（UTC 秒） */
+    int64_t observed_at;               /*!< 实况观测时间（UTC 秒） */
+    int64_t updated_at;                /*!< 网关缓存数据更新时间（UTC 秒） */
+    char forecast_date[16];            /*!< 预报对应本地日期 YYYY-MM-DD */
+    char source[24];                   /*!< 数据来源与归因，如 QWeather */
+    bool is_stale;                     /*!< 后端明确标记为陈旧缓存 */
+    char data_status[16];              /*!< ok / stale */
 } api_weather_t;
 
 /**

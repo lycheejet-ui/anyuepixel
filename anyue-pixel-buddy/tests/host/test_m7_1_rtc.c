@@ -65,6 +65,24 @@ int main(void)
     /* 5. NULL -> 拒绝 */
     assert(time_sync_validate_rtc_tm(NULL, true, &epoch) == false);
 
+    /* 6. RTC 写入节流与偏差判定（避免每秒高频写 I2C） */
+    int64_t now_ep = (int64_t)epoch;
+    assert(time_sync_should_write_rtc(false, now_ep, now_ep, now_ep) == true);  /* OS=1 必须写入 */
+    assert(time_sync_should_write_rtc(true, now_ep, now_ep, 0) == true);        /* 首次写必须写入 */
+    assert(time_sync_should_write_rtc(true, now_ep, now_ep + 1, now_ep) == false); /* <2s 跳过 */
+    assert(time_sync_should_write_rtc(true, now_ep, now_ep + 2, now_ep) == true);  /* >=2s 回写 */
+    assert(time_sync_should_write_rtc(true, now_ep + TIME_SYNC_RTC_PERIODIC_SEC,
+                                      now_ep + TIME_SYNC_RTC_PERIODIC_SEC,
+                                      now_ep) == true); /* 达 6h 周期回写 */
+
+    /* 7. SNTP 失败退避曲线验证 */
+    assert(time_sync_backoff_sec(1) == 30U);
+    assert(time_sync_backoff_sec(2) == 60U);
+    assert(time_sync_backoff_sec(3) == 120U);
+    assert(time_sync_backoff_sec(4) == 300U);
+    assert(time_sync_backoff_sec(5) == 600U);
+    assert(time_sync_backoff_sec(10) == 600U);
+
     printf("test_m7_1_rtc: ALL PASSED\n");
     return 0;
 }

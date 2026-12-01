@@ -27,6 +27,12 @@
 
 static const char *TAG = "app_main";
 
+static void on_time_synced_notify(int64_t synced_unix)
+{
+    (void)synced_unix;
+    (void)calendar_service_request_refresh();
+}
+
 void app_main(void)
 {
     // 1. 初始化 NVS 存储并加载持久化系统设置
@@ -68,12 +74,19 @@ void app_main(void)
     if (wifi_manager_init() != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi 服务初始化失败，设备将以离线模式运行");
     }
-    if (time_sync_init(CONFIG_ANYUE_NTP_SERVER, "CST-8") != ESP_OK) {
+    const char *ntp_servers[4] = {
+        CONFIG_ANYUE_NTP_SERVER,
+        CONFIG_ANYUE_NTP_SERVER_2,
+        CONFIG_ANYUE_NTP_SERVER_3,
+        CONFIG_ANYUE_NTP_SERVER_4,
+    };
+    if (time_sync_init_servers(ntp_servers, 4U, "CST-8") != ESP_OK) {
         ESP_LOGW(TAG, "SNTP 初始化失败，时间将仅依赖硬件 RTC");
     }
 
     api_client_config_t api_cfg = {0};
     snprintf(api_cfg.base_url, sizeof(api_cfg.base_url), "%s", CONFIG_ANYUE_API_BASE_URL);
+    snprintf(api_cfg.device_token, sizeof(api_cfg.device_token), "%s", CONFIG_ANYUE_API_DEVICE_TOKEN);
     api_cfg.timeout_ms = 8000;
     api_cfg.max_attempts = 3;
     api_cfg.retry_delay_ms = 500;
@@ -86,6 +99,7 @@ void app_main(void)
     if (calendar_service_init() != ESP_OK) {
         ESP_LOGW(TAG, "日历服务初始化失败");
     }
+    time_sync_set_notify_cb(on_time_synced_notify);
     if (market_service_init() != ESP_OK) {
         ESP_LOGW(TAG, "行情服务初始化失败");
     }

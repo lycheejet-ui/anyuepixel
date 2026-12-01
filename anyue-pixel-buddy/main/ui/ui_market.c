@@ -207,7 +207,7 @@ static void refresh_market_view(void)
     if (s_first_paint || strcmp(s_last_price, price_buf) != 0) {
         snprintf(s_last_price, sizeof(s_last_price), "%s", price_buf);
         const lv_font_t *pfont = (strlen(price_buf) >= 8U)
-                                     ? ui_font_clock_48()
+                                     ? ui_theme_font_num_56()
                                      : ui_theme_font_num_lg();
         lv_obj_set_style_text_font(s_price_lbl, pfont, LV_PART_MAIN);
         lv_label_set_text(s_price_lbl, price_buf);
@@ -338,62 +338,62 @@ static void build_keypad_modal(void)
 {
     s_keypad_modal = lv_obj_create(s_view);
     lv_obj_set_scrollable(s_keypad_modal, false);
-    lv_obj_set_size(s_keypad_modal, 444, 444);
+    lv_obj_set_size(s_keypad_modal, 456, 456);
     lv_obj_center(s_keypad_modal);
     lv_obj_set_style_bg_color(s_keypad_modal, lv_color_hex(0x111B1D), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_keypad_modal, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_keypad_modal, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(s_keypad_modal, lv_color_hex(0x2E3F3C), LV_PART_MAIN);
     lv_obj_set_style_radius(s_keypad_modal, 36, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(s_keypad_modal, 20, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(s_keypad_modal, 16, LV_PART_MAIN);
     lv_obj_set_hidden(s_keypad_modal, true);
 
     /* 输入显示区 */
     s_code_lbl = lv_label_create(s_keypad_modal);
     lv_label_set_text(s_code_lbl, "输入代码");
-    lv_obj_set_style_text_font(s_code_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_code_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_code_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_MUTED), LV_PART_MAIN);
-    lv_obj_align(s_code_lbl, LV_ALIGN_TOP_LEFT, 4, 2);
+    lv_obj_align(s_code_lbl, LV_ALIGN_TOP_LEFT, 4, 0);
 
     s_lookup_msg_lbl = lv_label_create(s_keypad_modal);
     lv_label_set_text(s_lookup_msg_lbl, "支持 6 位 A 股或快捷切换");
-    lv_obj_set_style_text_font(s_lookup_msg_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_lookup_msg_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_lookup_msg_lbl, lv_color_hex(0x8C9896), LV_PART_MAIN);
-    lv_obj_align(s_lookup_msg_lbl, LV_ALIGN_TOP_LEFT, 4, 34);
-    lv_obj_set_width(s_lookup_msg_lbl, 392);
+    lv_obj_align(s_lookup_msg_lbl, LV_ALIGN_TOP_LEFT, 4, 42);
+    lv_obj_set_width(s_lookup_msg_lbl, 412);
     lv_label_set_long_mode(s_lookup_msg_lbl, LV_LABEL_LONG_DOT);
 
     /* 快捷切换行：上证 / 腾讯 / 高通 */
     lv_obj_t *preset_row = lv_obj_create(s_keypad_modal);
     lv_obj_remove_style_all(preset_row);
     lv_obj_set_scrollable(preset_row, false);
-    lv_obj_set_size(preset_row, 404, 44);
-    lv_obj_align(preset_row, LV_ALIGN_TOP_MID, 0, 64);
+    lv_obj_set_size(preset_row, 424, 48);
+    lv_obj_align(preset_row, LV_ALIGN_TOP_MID, 0, 74);
     lv_obj_set_flex_flow(preset_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(preset_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     for (int i = 0; i < 3; i++) {
-        make_modal_btn(preset_row, 126, 42, 0x1A2827, 0x314542,
-                       k_presets[i].label, ui_theme_font_body(),
+        make_modal_btn(preset_row, 134, 48, 0x1A2827, 0x314542,
+                       k_presets[i].label, ui_theme_font_sub(),
                        preset_btn_cb, (void *)(intptr_t)i);
     }
 
-    /* 4×3 数字键盘 */
+    /* 4×3 大触控数字键盘 */
     static const char *const k_digits[9] = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
     lv_obj_t *grid = lv_obj_create(s_keypad_modal);
     lv_obj_remove_style_all(grid);
     lv_obj_set_scrollable(grid, false);
-    lv_obj_set_size(grid, 404, 224);
-    lv_obj_align(grid, LV_ALIGN_TOP_MID, 0, 118);
+    lv_obj_set_size(grid, 424, 234);
+    lv_obj_align(grid, LV_ALIGN_TOP_MID, 0, 128);
 
-    const int32_t bw = 128;
-    const int32_t bh = 50;
-    const int32_t gx = 138;
-    const int32_t gy = 57;
+    const int32_t bw = 136;
+    const int32_t bh = 54;
+    const int32_t gx = 144;
+    const int32_t gy = 59;
 
     for (int i = 0; i < 9; i++) {
         lv_obj_t *b = make_modal_btn(grid, bw, bh, 0x1D2829, 0x2F3E3E,
-                                     k_digits[i], ui_theme_font_title(),
+                                     k_digits[i], ui_theme_font_label(),
                                      digit_btn_cb, (void *)k_digits[i]);
         lv_obj_set_pos(b, (i % 3) * gx, (i / 3) * gy);
     }
@@ -404,32 +404,32 @@ static void build_keypad_modal(void)
 
     static const char k_zero[] = "0";
     lv_obj_t *zero = make_modal_btn(grid, bw, bh, 0x1D2829, 0x2F3E3E,
-                                    k_zero, ui_theme_font_title(), digit_btn_cb, (void *)k_zero);
+                                    k_zero, ui_theme_font_label(), digit_btn_cb, (void *)k_zero);
     lv_obj_set_pos(zero, gx, 3 * gy);
 
     lv_obj_t *bsp = make_modal_btn(grid, bw, bh, 0x192324, 0x2F3E3E,
                                    "退格", ui_theme_font_body(), backspace_btn_cb, NULL);
     lv_obj_set_pos(bsp, 2 * gx, 3 * gy);
 
-    /* 底部动作行：取消 / 查询 */
+    /* 底部动作行：取消 / 查询（56px 高） */
     lv_obj_t *act_row = lv_obj_create(s_keypad_modal);
     lv_obj_remove_style_all(act_row);
     lv_obj_set_scrollable(act_row, false);
-    lv_obj_set_size(act_row, 404, 48);
+    lv_obj_set_size(act_row, 424, 58);
     lv_obj_align(act_row, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_flex_flow(act_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(act_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    make_modal_btn(act_row, 194, 46, 0x1E2628, 0x354244,
-                   "取消", ui_theme_font_body(), cancel_btn_cb, NULL);
-    make_modal_btn(act_row, 194, 46, 0x234A42, 0x4DC496,
-                   "查询", ui_theme_font_body(), submit_btn_cb, NULL);
+    make_modal_btn(act_row, 206, 56, 0x1E2628, 0x354244,
+                   "取消", ui_theme_font_label(), cancel_btn_cb, NULL);
+    make_modal_btn(act_row, 206, 56, 0x234A42, 0x4DC496,
+                   "查询", ui_theme_font_label(), submit_btn_cb, NULL);
 
     /* 歧义候选确认面板（默认隐藏） */
     s_cand_box = lv_obj_create(s_keypad_modal);
     lv_obj_set_scrollable(s_cand_box, false);
-    lv_obj_set_size(s_cand_box, 404, 278);
-    lv_obj_align(s_cand_box, LV_ALIGN_TOP_MID, 0, 64);
+    lv_obj_set_size(s_cand_box, 424, 286);
+    lv_obj_align(s_cand_box, LV_ALIGN_TOP_MID, 0, 74);
     lv_obj_set_style_bg_color(s_cand_box, lv_color_hex(0x111B1D), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_cand_box, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_cand_box, 0, LV_PART_MAIN);
@@ -439,7 +439,7 @@ static void build_keypad_modal(void)
     lv_obj_set_hidden(s_cand_box, true);
 
     for (uint8_t i = 0; i < MARKET_LOOKUP_MAX_CANDIDATES; i++) {
-        lv_obj_t *cb = make_modal_btn(s_cand_box, 396, 56, 0x1A2827, 0x3A534E,
+        lv_obj_t *cb = make_modal_btn(s_cand_box, 412, 64, 0x1A2827, 0x3A534E,
                                       "", ui_theme_font_body(),
                                       cand_btn_cb, (void *)(uintptr_t)i);
         s_cand_btns[i] = cb;
@@ -480,14 +480,14 @@ void ui_market_init(lv_obj_t *parent)
     lv_obj_set_style_border_width(s_card, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(s_card, lv_color_hex(0x2B3B38), LV_PART_MAIN);
     lv_obj_set_style_radius(s_card, 44, LV_PART_MAIN);
-    lv_obj_set_style_pad_hor(s_card, 34, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(s_card, 36, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(s_card, 30, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(s_card, 30, LV_PART_MAIN);
 
-    /* 第一行：左（名称 + 代码）+ 右（状态点 + 状态词） */
+    /* 第一行：左（36px 名称 + 24px 代码）+ 右（状态点 + 24px 状态词） */
     lv_obj_t *row1_left = lv_obj_create(s_card);
     lv_obj_remove_style_all(row1_left);
     make_static_nonclickable(row1_left);
-    lv_obj_set_size(row1_left, 290, LV_SIZE_CONTENT);
+    lv_obj_set_size(row1_left, 300, LV_SIZE_CONTENT);
     lv_obj_align(row1_left, LV_ALIGN_TOP_LEFT, 0, 2);
     lv_obj_set_flex_flow(row1_left, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row1_left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
@@ -495,39 +495,39 @@ void ui_market_init(lv_obj_t *parent)
 
     s_name_lbl = lv_label_create(row1_left);
     lv_label_set_text(s_name_lbl, "上证指数");
-    lv_obj_set_style_text_font(s_name_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_name_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_name_lbl, lv_color_hex(0xF5F3EC), LV_PART_MAIN);
     make_static_nonclickable(s_name_lbl);
 
     s_sym_lbl = lv_label_create(row1_left);
     lv_label_set_text(s_sym_lbl, "000001");
-    lv_obj_set_style_text_font(s_sym_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_sym_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_sym_lbl, lv_color_hex(0x8C9896), LV_PART_MAIN);
-    lv_obj_set_style_pad_bottom(s_sym_lbl, 1, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(s_sym_lbl, 2, LV_PART_MAIN);
     make_static_nonclickable(s_sym_lbl);
 
     lv_obj_t *row1_right = lv_obj_create(s_card);
     lv_obj_remove_style_all(row1_right);
     make_static_nonclickable(row1_right);
     lv_obj_set_size(row1_right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(row1_right, LV_ALIGN_TOP_RIGHT, 0, 6);
+    lv_obj_align(row1_right, LV_ALIGN_TOP_RIGHT, 0, 8);
     lv_obj_set_flex_flow(row1_right, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row1_right, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row1_right, 6, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(row1_right, 8, LV_PART_MAIN);
 
     s_badge_dot = lv_obj_create(row1_right);
     lv_obj_remove_style_all(s_badge_dot);
     make_static_nonclickable(s_badge_dot);
-    lv_obj_set_size(s_badge_dot, 8, 8);
-    lv_obj_set_style_radius(s_badge_dot, 4, LV_PART_MAIN);
+    lv_obj_set_size(s_badge_dot, 10, 10);
+    lv_obj_set_style_radius(s_badge_dot, 5, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_badge_dot, LV_OPA_COVER, LV_PART_MAIN);
 
     s_badge_lbl = lv_label_create(row1_right);
     lv_label_set_text(s_badge_lbl, "同步中");
-    lv_obj_set_style_text_font(s_badge_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_badge_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     make_static_nonclickable(s_badge_lbl);
 
-    /* 第二行：大号主价格 */
+    /* 第二行：96px SemiBold 主价格 */
     s_price_lbl = lv_label_create(s_card);
     lv_label_set_text(s_price_lbl, "--.--");
     lv_obj_set_style_text_font(s_price_lbl, ui_theme_font_num_lg(), LV_PART_MAIN);
@@ -535,12 +535,12 @@ void ui_market_init(lv_obj_t *parent)
     lv_obj_align(s_price_lbl, LV_ALIGN_LEFT_MID, 0, -6);
     make_static_nonclickable(s_price_lbl);
 
-    /* 第三行：涨跌额与涨跌幅 */
+    /* 第三行：36px SemiBold 涨跌额与涨跌幅 */
     s_delta_lbl = lv_label_create(s_card);
     lv_label_set_text(s_delta_lbl, "--.-- (--.--)");
     lv_obj_set_style_text_font(s_delta_lbl, ui_theme_font_num_md(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_delta_lbl, lv_color_hex(MARKET_COLOR_FLAT), LV_PART_MAIN);
-    lv_obj_align(s_delta_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -48);
+    lv_obj_align(s_delta_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -34);
     make_static_nonclickable(s_delta_lbl);
 
     build_keypad_modal();

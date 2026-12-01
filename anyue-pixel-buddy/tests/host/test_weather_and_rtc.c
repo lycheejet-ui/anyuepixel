@@ -261,13 +261,58 @@ static void test_10_rtc_reboot_recovery(void)
     assert(time_sync_validate_rtc_tm(&bad_tm, true, &epoch) == false);
 }
 
+static void test_11_v11_weather_schema_and_backoff(void)
+{
+    const char *v11_json =
+        "{"
+        "  \"city\": \"guangzhou\","
+        "  \"city_name\": \"广州\","
+        "  \"temperature_c\": 25,"
+        "  \"condition_code\": \"02d\","
+        "  \"condition_text_zh\": \"少云\","
+        "  \"temp_max_c\": 28,"
+        "  \"temp_min_c\": 19,"
+        "  \"observed_at\": 1796106300,"
+        "  \"forecast_date\": \"2026-12-01\","
+        "  \"updated_at\": 1796106600,"
+        "  \"source\": \"QWeather\","
+        "  \"is_stale\": true,"
+        "  \"data_status\": \"stale\""
+        "}";
+    api_weather_t w = {0};
+    assert(weather_parse_json(v11_json, strlen(v11_json), &w) == true);
+    assert(w.temp_c == 25);
+    assert(w.has_range && w.temp_max_c == 28 && w.temp_min_c == 19);
+    assert(strcmp(w.condition, "少云") == 0);
+    assert(strcmp(w.icon, "02d") == 0);
+    assert(strcmp(w.source, "QWeather") == 0);
+    assert(strcmp(w.forecast_date, "2026-12-01") == 0);
+    assert(w.observed_at == 1796106300LL);
+    assert(w.is_stale == true);
+
+    weather_snapshot_t snap;
+    weather_snapshot_init(&snap, "guangzhou", true);
+    weather_snapshot_apply_fetch(&snap, WEATHER_FETCH_OK, 200, &w, 1796106605LL, 1000LL);
+    assert(snap.status == WEATHER_CACHED && snap.stale == true);
+
+    assert(weather_theme_from_icon("100") == WEATHER_THEME_SUNNY);
+    assert(weather_theme_from_icon("150") == WEATHER_THEME_NIGHT);
+    assert(weather_theme_from_icon("302") == WEATHER_THEME_THUNDER);
+    assert(weather_theme_from_icon("401") == WEATHER_THEME_SNOWY);
+
+    assert(weather_backoff_delay_sec(1) == 30U);
+    assert(weather_backoff_delay_sec(3) == 120U);
+    assert(weather_backoff_delay_sec(5) == 600U);
+}
+
 int main(void)
 {
     test_1_normal_weather_json();
     test_2_missing_null_type_overflow_utf8_oversize();
     test_3_to_9_state_machine_and_errors();
     test_10_rtc_reboot_recovery();
+    test_11_v11_weather_schema_and_backoff();
 
-    printf("test_weather_and_rtc: ALL 10 SCENARIOS PASSED\n");
+    printf("test_weather_and_rtc: ALL 11 SCENARIOS PASSED\n");
     return 0;
 }

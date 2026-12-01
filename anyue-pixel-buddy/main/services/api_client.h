@@ -10,16 +10,18 @@ extern "C" {
 #endif
 
 #define API_CLIENT_URL_MAX      128
+#define API_CLIENT_TOKEN_MAX    128
 #define API_CLIENT_MAX_JSON_BODY (8U * 1024U)
 
 /**
  * @brief 客户端配置
  */
 typedef struct {
-    char base_url[API_CLIENT_URL_MAX]; /*!< 必须是 https:// 开头 */
-    uint32_t timeout_ms;               /*!< 单次请求超时 */
-    uint8_t max_attempts;              /*!< 总尝试次数（含首次），1 表示不重试 */
-    uint32_t retry_delay_ms;           /*!< 首次重试前的等待，之后线性退避 */
+    char base_url[API_CLIENT_URL_MAX];     /*!< 必须是 https:// 开头 */
+    char device_token[API_CLIENT_TOKEN_MAX]; /*!< 可选设备鉴权 Bearer Token，绝不打印日志 */
+    uint32_t timeout_ms;                   /*!< 单次请求超时 */
+    uint8_t max_attempts;                  /*!< 总尝试次数（含首次），1 表示不重试 */
+    uint32_t retry_delay_ms;               /*!< 首次重试前的等待，之后线性退避 */
 } api_client_config_t;
 
 /**

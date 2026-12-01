@@ -184,27 +184,21 @@ static void apply_ptt_style(voice_state_t state)
     }
 
     lv_obj_set_hidden(s_ptt_btn, false);
+    lv_obj_set_size(s_ptt_btn, 272, 80);
+    lv_obj_set_style_radius(s_ptt_btn, 40, LV_PART_MAIN);
     if (state == VOICE_STATE_LISTENING) {
-        lv_obj_set_size(s_ptt_btn, 224, 58);
-        lv_obj_set_style_radius(s_ptt_btn, 29, LV_PART_MAIN);
         lv_obj_set_style_bg_color(s_ptt_btn, lv_color_hex(0xD92B34), LV_PART_MAIN);
         lv_obj_set_style_border_color(s_ptt_btn, lv_color_hex(0xFF7B82), LV_PART_MAIN);
         lv_label_set_text(s_ptt_lbl, "松开提交");
     } else if (state == VOICE_STATE_SPEAKING || state == VOICE_STATE_SUCCESS) {
-        lv_obj_set_size(s_ptt_btn, 224, 54);
-        lv_obj_set_style_radius(s_ptt_btn, 27, LV_PART_MAIN);
         lv_obj_set_style_bg_color(s_ptt_btn, lv_color_hex(0x1D2A38), LV_PART_MAIN);
         lv_obj_set_style_border_color(s_ptt_btn, lv_color_hex(0x6ED3C5), LV_PART_MAIN);
         lv_label_set_text(s_ptt_lbl, "按住打断");
     } else if (state == VOICE_STATE_ERROR) {
-        lv_obj_set_size(s_ptt_btn, 210, 56);
-        lv_obj_set_style_radius(s_ptt_btn, 28, LV_PART_MAIN);
         lv_obj_set_style_bg_color(s_ptt_btn, lv_color_hex(UI_THEME_COLOR_BRAND_RED), LV_PART_MAIN);
         lv_obj_set_style_border_color(s_ptt_btn, lv_color_hex(0xFF6B70), LV_PART_MAIN);
         lv_label_set_text(s_ptt_lbl, "按住重试");
     } else {
-        lv_obj_set_size(s_ptt_btn, 224, 60);
-        lv_obj_set_style_radius(s_ptt_btn, 30, LV_PART_MAIN);
         lv_obj_set_style_bg_color(s_ptt_btn, lv_color_hex(UI_THEME_COLOR_BRAND_RED), LV_PART_MAIN);
         lv_obj_set_style_border_color(s_ptt_btn, lv_color_hex(0xFF5A60), LV_PART_MAIN);
         lv_label_set_text(s_ptt_lbl, "按住说话");
@@ -302,18 +296,18 @@ static lv_obj_t *make_small_pill_btn(lv_obj_t *parent,
                                      lv_event_cb_t cb)
 {
     lv_obj_t *btn = lv_button_create(parent);
-    lv_obj_set_size(btn, w, 40);
+    lv_obj_set_size(btn, w, 64);
     lv_obj_set_style_bg_color(btn, lv_color_hex(bg_hex), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(btn, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(btn, lv_color_hex(border_hex), LV_PART_MAIN);
-    lv_obj_set_style_radius(btn, 20, LV_PART_MAIN);
+    lv_obj_set_style_radius(btn, 22, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t *lbl = lv_label_create(btn);
     lv_label_set_text(lbl, txt);
-    lv_obj_set_style_text_font(lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(lbl, ui_theme_font_label(), LV_PART_MAIN);
     lv_obj_set_style_text_color(lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
     lv_obj_center(lbl);
     return btn;
@@ -361,25 +355,25 @@ void ui_voice_init(lv_obj_t *parent)
     lv_obj_set_style_border_width(s_card, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(s_card, lv_color_hex(UI_THEME_COLOR_BORDER), LV_PART_MAIN);
     lv_obj_set_style_radius(s_card, 44, LV_PART_MAIN);
-    lv_obj_set_style_pad_hor(s_card, 28, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(s_card, 24, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(s_card, 22, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(s_card, 18, LV_PART_MAIN);
 
     /* 顶部笑虾虾化身与两侧声波条 */
     lv_obj_t *hero_row = lv_obj_create(s_card);
     lv_obj_remove_style_all(hero_row);
     make_static_nonclickable(hero_row);
-    lv_obj_set_size(hero_row, 320, 170);
-    lv_obj_align(hero_row, LV_ALIGN_TOP_MID, 0, 2);
+    lv_obj_set_size(hero_row, 320, 162);
+    lv_obj_align(hero_row, LV_ALIGN_TOP_MID, 0, 0);
 
     lv_obj_t *avatar_frame = lv_obj_create(hero_row);
     make_static_nonclickable(avatar_frame);
-    lv_obj_set_size(avatar_frame, 168, 168);
+    lv_obj_set_size(avatar_frame, 162, 162);
     lv_obj_center(avatar_frame);
     lv_obj_set_style_bg_color(avatar_frame, lv_color_hex(UI_THEME_COLOR_BG_OLED), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(avatar_frame, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(avatar_frame, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(avatar_frame, lv_color_hex(0x223648), LV_PART_MAIN);
-    lv_obj_set_style_radius(avatar_frame, 84, LV_PART_MAIN);
+    lv_obj_set_style_radius(avatar_frame, 81, LV_PART_MAIN);
     lv_obj_set_style_pad_all(avatar_frame, 0, LV_PART_MAIN);
     lv_obj_set_style_clip_corner(avatar_frame, true, LV_PART_MAIN);
 
@@ -404,64 +398,64 @@ void ui_voice_init(lv_obj_t *parent)
         lv_obj_set_hidden(s_wave_bars[i], true);
     }
 
-    /* 中部状态标题与 2–3 行结构化摘要 */
+    /* 中部状态标题（36px SemiBold）与 30px Medium 结构化摘要 */
     s_title_lbl = lv_label_create(s_card);
     lv_label_set_text(s_title_lbl, "笑虾虾");
-    lv_obj_set_style_text_font(s_title_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_title_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_title_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
-    lv_obj_set_width(s_title_lbl, 396);
+    lv_obj_set_width(s_title_lbl, 416);
     lv_obj_set_style_text_align(s_title_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(s_title_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_align(s_title_lbl, LV_ALIGN_TOP_MID, 0, 178);
+    lv_obj_align(s_title_lbl, LV_ALIGN_TOP_MID, 0, 166);
     make_static_nonclickable(s_title_lbl);
 
     s_summary_lbl = lv_label_create(s_card);
     lv_label_set_text(s_summary_lbl, "按住说话");
     lv_obj_set_style_text_font(s_summary_lbl, ui_theme_font_body(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_summary_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_SUB), LV_PART_MAIN);
-    lv_obj_set_width(s_summary_lbl, 384);
-    lv_obj_set_style_max_height(s_summary_lbl, 84, LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_summary_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
+    lv_obj_set_width(s_summary_lbl, 412);
+    lv_obj_set_style_max_height(s_summary_lbl, 112, LV_PART_MAIN);
     lv_obj_set_style_text_align(s_summary_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(s_summary_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_align(s_summary_lbl, LV_ALIGN_TOP_MID, 0, 218);
+    lv_obj_align(s_summary_lbl, LV_ALIGN_TOP_MID, 0, 210);
     make_static_nonclickable(s_summary_lbl);
 
     s_tts_warn_lbl = lv_label_create(s_card);
     lv_label_set_text(s_tts_warn_lbl, "语音播报不可用");
-    lv_obj_set_style_text_font(s_tts_warn_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_tts_warn_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_tts_warn_lbl, lv_color_hex(UI_THEME_COLOR_AMBER), LV_PART_MAIN);
-    lv_obj_align(s_tts_warn_lbl, LV_ALIGN_TOP_MID, 0, 304);
+    lv_obj_align(s_tts_warn_lbl, LV_ALIGN_TOP_MID, 0, 322);
     lv_obj_set_hidden(s_tts_warn_lbl, true);
     make_static_nonclickable(s_tts_warn_lbl);
 
-    /* 待确认白名单动作操作行 */
+    /* 待确认白名单动作操作行（64px 高大按钮） */
     s_confirm_row = lv_obj_create(s_card);
     lv_obj_remove_style_all(s_confirm_row);
     lv_obj_set_scrollable(s_confirm_row, false);
-    lv_obj_set_size(s_confirm_row, 260, 44);
-    lv_obj_align(s_confirm_row, LV_ALIGN_TOP_MID, 0, 294);
+    lv_obj_set_size(s_confirm_row, 312, 64);
+    lv_obj_align(s_confirm_row, LV_ALIGN_TOP_MID, 0, 282);
     lv_obj_set_flex_flow(s_confirm_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_confirm_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    make_small_pill_btn(s_confirm_row, 120, 0x1E3A34, 0x4DC496, "确认", confirm_accept_cb);
-    make_small_pill_btn(s_confirm_row, 120, 0x1E262E, 0x3A4754, "取消", confirm_reject_cb);
+    make_small_pill_btn(s_confirm_row, 148, 0x1E3A34, 0x4DC496, "确认", confirm_accept_cb);
+    make_small_pill_btn(s_confirm_row, 148, 0x1E262E, 0x3A4754, "取消", confirm_reject_cb);
     lv_obj_set_hidden(s_confirm_row, true);
 
-    /* 底部大号按住说话 / 打断热区 */
+    /* 底部超大按住说话 / 打断热区（272×80 px） */
     s_ptt_btn = lv_button_create(s_card);
-    lv_obj_set_size(s_ptt_btn, 224, 60);
-    lv_obj_align(s_ptt_btn, LV_ALIGN_BOTTOM_MID, 0, -24);
+    lv_obj_set_size(s_ptt_btn, 272, 80);
+    lv_obj_align(s_ptt_btn, LV_ALIGN_BOTTOM_MID, 0, -14);
     lv_obj_set_style_bg_color(s_ptt_btn, lv_color_hex(UI_THEME_COLOR_BRAND_RED), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_ptt_btn, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_ptt_btn, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(s_ptt_btn, lv_color_hex(0xFF5A60), LV_PART_MAIN);
-    lv_obj_set_style_radius(s_ptt_btn, 30, LV_PART_MAIN);
+    lv_obj_set_style_radius(s_ptt_btn, 40, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(s_ptt_btn, 0, LV_PART_MAIN);
     lv_obj_add_event_cb(s_ptt_btn, ptt_event_cb, LV_EVENT_ALL, NULL);
 
     s_ptt_lbl = lv_label_create(s_ptt_btn);
     lv_label_set_text(s_ptt_lbl, "按住说话");
-    lv_obj_set_style_text_font(s_ptt_lbl, ui_theme_font_title(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_ptt_lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_ptt_lbl, ui_theme_font_label(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_ptt_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
     lv_obj_center(s_ptt_lbl);
 
     sync_voice_ui(true);

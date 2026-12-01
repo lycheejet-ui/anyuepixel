@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 可编辑特效图层：CURIOUS 一大一小问号（形成大小视觉节奏） -->
+  <g id="question_big" transform="translate(815, 200) rotate(12)">
+    <path d="M-26,-42 C-26,-78 36,-82 38,-40 C40,-10 4,-6 4,20"
+          fill="none" stroke="#570706" stroke-width="26" stroke-linecap="round"/>
+    <path d="M-26,-42 C-26,-78 36,-82 38,-40 C40,-10 4,-6 4,20"
+          fill="none" stroke="#FFB74D" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="4" cy="48" r="13" fill="#FFB74D" stroke="#570706" stroke-width="6"/>
+  </g>
+  <g id="question_small" transform="translate(895, 295) rotate(22) scale(0.62)">
+    <path d="M-26,-42 C-26,-78 36,-82 38,-40 C40,-10 4,-6 4,20"
+          fill="none" stroke="#570706" stroke-width="28" stroke-linecap="round"/>
+    <path d="M-26,-42 C-26,-78 36,-82 38,-40 C40,-10 4,-6 4,20"
+          fill="none" stroke="#FF8A65" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="4" cy="48" r="14" fill="#FF8A65" stroke="#570706" stroke-width="6.5"/>
+  </g>
+</svg>

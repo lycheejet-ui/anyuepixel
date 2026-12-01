@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1080" viewBox="0 0 1600 1080">
+  <defs>
+    <marker id="arrowWhite" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#F8FAFC"/>
+    </marker>
+    <marker id="arrowWhiteStart" markerWidth="12" markerHeight="12" refX="2" refY="6" orient="auto">
+      <path d="M10,2 L2,6 L10,10 Z" fill="#F8FAFC"/>
+    </marker>
+    <marker id="arrowRed" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#FF4D57"/>
+    </marker>
+    <marker id="arrowMint" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#7CFFD6"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1080" fill="#0B1620"/>
+
+  <!-- Header -->
+  <text x="64" y="68" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="34" font-weight="700">ANYUE Pixel Buddy · 全屏手势与模块交互流程图</text>
+  <text x="64" y="106" fill="#94A3B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="500">4 个全屏主模块（无 Tab 栏，线性分页不循环） + 任意主页面上滑独立设置层 + 页面内手势优先级锁定</text>
+
+  <!-- Section Badge 1 -->
+  <rect x="64" y="142" width="640" height="38" rx="19" fill="#16283D" stroke="#2D4A6B" stroke-width="1.5"/>
+  <text x="84" y="168" fill="#7CFFD6" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20" font-weight="600">横向线性分页：Δx ≥ 50 px · 方向锁 |Δx| ≥ 1.5|Δy| · 180–240 ms</text>
+
+  <!-- 4 Main Modules -->
+  <!-- Card 1: Mascot -->
+  <rect x="64" y="206" width="300" height="250" rx="26" fill="#122336" stroke="#ED0006" stroke-width="2.5"/>
+  <rect x="86" y="226" width="96" height="32" rx="16" fill="#ED0006"/>
+  <text x="134" y="248" text-anchor="middle" fill="#FFFFFF" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="700">开机默认页</text>
+  <text x="214" y="294" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="30" font-weight="700">1. 笑虾虾</text>
+  <text x="214" y="330" text-anchor="middle" fill="#CBD5E1" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">6 种情绪动画 · Lv 等级</text>
+  <rect x="90" y="356" width="248" height="76" rx="14" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="214" y="387" text-anchor="middle" fill="#FDE68A" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19" font-weight="600">轻触 (&lt;15px)：气泡互动</text>
+  <text x="214" y="416" text-anchor="middle" fill="#94A3B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">摇晃 (IMU)：触发惊喜/交互</text>
+
+  <!-- Arrow 1 <-> 2 -->
+  <line x1="376" y1="330" x2="438" y2="330" stroke="#F8FAFC" stroke-width="3" marker-start="url(#arrowWhiteStart)" marker-end="url(#arrowWhite)"/>
+  <text x="407" y="308" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">左/右</text>
+
+  <!-- Card 2: Weather & Calendar -->
+  <rect x="450" y="206" width="300" height="250" rx="26" fill="#122336" stroke="#365374" stroke-width="2"/>
+  <text x="600" y="274" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="30" font-weight="700">2. 天气与日历</text>
+  <text x="600" y="312" text-anchor="middle" fill="#CBD5E1" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">Weather 动态渐变 · 默认广州</text>
+  <text x="600" y="342" text-anchor="middle" fill="#E2C68D" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">Calendar 公历 · 农历 · 黄历宜忌</text>
+  <rect x="462" y="368" width="276" height="64" rx="14" fill="#0B1620" stroke="#7CFFD6" stroke-width="1.5"/>
+  <text x="600" y="396" text-anchor="middle" fill="#7CFFD6" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">单击屏幕：天气 ↔ 日历切换</text>
+  <text x="600" y="421" text-anchor="middle" fill="#94A3B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="16">180 ms 轻量过渡 · 无 Tab 按钮</text>
+
+  <!-- Arrow 2 <-> 3 -->
+  <line x1="762" y1="330" x2="824" y2="330" stroke="#F8FAFC" stroke-width="3" marker-start="url(#arrowWhiteStart)" marker-end="url(#arrowWhite)"/>
+  <text x="793" y="308" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">左/右</text>
+
+  <!-- Card 3: Market -->
+  <rect x="836" y="206" width="300" height="250" rx="26" fill="#122336" stroke="#365374" stroke-width="2"/>
+  <text x="986" y="274" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="30" font-weight="700">3. 股票行情</text>
+  <text x="986" y="312" text-anchor="middle" fill="#CBD5E1" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">三行极简 · 默认 000001</text>
+  <text x="986" y="342" text-anchor="middle" fill="#FF4D57" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">A/港红涨绿跌 · 美股绿涨红跌</text>
+  <rect x="848" y="368" width="276" height="64" rx="14" fill="#0B1620" stroke="#ED0006" stroke-width="1.5"/>
+  <text x="986" y="396" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">点击首行代码 → 代码输入键盘</text>
+  <text x="986" y="421" text-anchor="middle" fill="#FF8A8E" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="16">输入时锁定横向滑屏</text>
+
+  <!-- Arrow 3 <-> 4 -->
+  <line x1="1148" y1="330" x2="1210" y2="330" stroke="#F8FAFC" stroke-width="3" marker-start="url(#arrowWhiteStart)" marker-end="url(#arrowWhite)"/>
+  <text x="1179" y="308" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">左/右</text>
+
+  <!-- Card 4: Voice (笑虾虾) -->
+  <rect x="1222" y="206" width="314" height="250" rx="26" fill="#122336" stroke="#365374" stroke-width="2"/>
+  <text x="1379" y="274" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="30" font-weight="700">4. 笑虾虾（语音）</text>
+  <text x="1379" y="312" text-anchor="middle" fill="#CBD5E1" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">笑虾虾化身 · 语音优先无转录</text>
+  <text x="1379" y="342" text-anchor="middle" fill="#7CFFD6" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">待机 → 我在听 → 想一想 → 播报</text>
+  <rect x="1238" y="368" width="282" height="64" rx="14" fill="#0B1620" stroke="#ED0006" stroke-width="1.5"/>
+  <text x="1379" y="396" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">按住说话 / 播报中按住打断</text>
+  <text x="1379" y="421" text-anchor="middle" fill="#FF8A8E" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="16">按住期间完全优先于切页手势</text>
+
+  <!-- Vertical Converging Swipe-Up Arrows into Settings -->
+  <line x1="214" y1="464" x2="214" y2="520" stroke="#FF4D57" stroke-width="3"/>
+  <line x1="600" y1="464" x2="600" y2="520" stroke="#FF4D57" stroke-width="3"/>
+  <line x1="986" y1="464" x2="986" y2="520" stroke="#FF4D57" stroke-width="3"/>
+  <line x1="1379" y1="464" x2="1379" y2="520" stroke="#FF4D57" stroke-width="3"/>
+  <line x1="214" y1="520" x2="1379" y2="520" stroke="#FF4D57" stroke-width="3"/>
+  <line x1="740" y1="520" x2="740" y2="578" stroke="#FF4D57" stroke-width="3.5" marker-end="url(#arrowRed)"/>
+
+  <rect x="466" y="500" width="548" height="40" rx="20" fill="#2A1219" stroke="#FF4D57" stroke-width="1.5"/>
+  <text x="740" y="527" text-anchor="middle" fill="#FFB4B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20" font-weight="600">任意主模块向上滑动 (Δy ≥ 60 px) · 180–240 ms 上滑呼出</text>
+
+  <!-- Return Arrow -->
+  <line x1="890" y1="582" x2="890" y2="546" stroke="#7CFFD6" stroke-width="3" marker-end="url(#arrowMint)"/>
+  <text x="1068" y="572" fill="#7CFFD6" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20" font-weight="600">顶部下滑 (Δy ≥ 60 px) 或点击返回 → 原模块</text>
+
+  <!-- Settings Overlay Box -->
+  <rect x="140" y="590" width="1320" height="220" rx="28" fill="#13263A" stroke="#7CFFD6" stroke-width="2.5"/>
+  <text x="200" y="640" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="30" font-weight="700">独立设置覆盖层（Settings Overlay）</text>
+  <text x="740" y="640" fill="#7CFFD6" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20" font-weight="600">保留原主模块索引与运行状态 · 不销毁不重建</text>
+
+  <!-- 6 Settings Tiles -->
+  <rect x="180" y="668" width="190" height="82" rx="16" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="275" y="704" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="700">屏幕亮度</text>
+  <text x="275" y="732" text-anchor="middle" fill="#94A3B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">粗滑条拖动</text>
+
+  <rect x="390" y="668" width="190" height="82" rx="16" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="485" y="704" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="700">音量 / 静音</text>
+  <text x="485" y="732" text-anchor="middle" fill="#94A3B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">滑条 + 一键静音</text>
+
+  <rect x="600" y="668" width="190" height="82" rx="16" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="695" y="704" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="700">Wi-Fi 网络</text>
+  <text x="695" y="732" text-anchor="middle" fill="#2EE59D" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">状态 / 配网入口</text>
+
+  <rect x="810" y="668" width="190" height="82" rx="16" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="905" y="704" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="700">息屏时间</text>
+  <text x="905" y="732" text-anchor="middle" fill="#94A3B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">大块点击切换</text>
+
+  <rect x="1020" y="668" width="190" height="82" rx="16" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="1115" y="704" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="700">电量与续航</text>
+  <text x="1115" y="732" text-anchor="middle" fill="#2EE59D" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">百分比 · 充电态</text>
+
+  <rect x="1230" y="668" width="190" height="82" rx="16" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="1325" y="704" text-anchor="middle" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="700">系统信息</text>
+  <text x="1325" y="732" text-anchor="middle" fill="#94A3B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">返回图标 ≥56px</text>
+
+  <text x="800" y="788" text-anchor="middle" fill="#CBD5E1" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">滚动防冲突约束：仅当 scroll_top == 0 时下滑触发关闭；拖动亮度/音量滑条时自动锁定纵横滑动</text>
+
+  <!-- Gesture Priority Strip -->
+  <rect x="64" y="846" width="1472" height="190" rx="22" fill="#101E2E" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="96" y="886" fill="#F8FAFC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="24" font-weight="700">触摸仲裁优先级矩阵（LVGL 9 Gesture Arbiter）</text>
+
+  <text x="96" y="924" fill="#7CFFD6" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20" font-weight="600">P0 子控件独占锁</text>
+  <text x="310" y="924" fill="#CBD5E1" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">Voice 按住说话（PRESSED→RELEASED） / Market 6位数字键盘遮罩 / Settings 滑条拖动 → 锁死页面横向/纵向切换</text>
+
+  <text x="96" y="962" fill="#FF4D57" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20" font-weight="600">P1 方向锁定滑动</text>
+  <text x="310" y="962" fill="#CBD5E1" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">|Δx| ≥ 50 px 且 |Δx| ≥ 1.5|Δy| → 横向切 1 页；|Δy| ≥ 60 px 且 |Δy| ≥ 1.5|Δx| → 呼出/收起 Settings</text>
+
+  <text x="96" y="1000" fill="#FDE68A" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20" font-weight="600">P2 轻触与物理交互</text>
+  <text x="310" y="1000" fill="#CBD5E1" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">总位移 &lt; 15 px 释放 → 笑虾虾气泡 / 天气↔日历单击切换 / 换股按钮；IMU 摇晃仅在笑虾虾页响应</text>
+</svg>

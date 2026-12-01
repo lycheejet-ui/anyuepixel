@@ -29,6 +29,11 @@ void ui_settings_close(void);
 bool ui_settings_is_open(void);
 
 /**
+ * @brief 查询设置子页面当前是否打开（打开时锁定全局下滑手势）
+ */
+bool ui_settings_has_subpage_open(void);
+
+/**
  * @brief 查询设置列表是否位于顶部（仅顶部允许下滑手势关闭，避免与滚动冲突）
  */
 bool ui_settings_is_at_top(void);

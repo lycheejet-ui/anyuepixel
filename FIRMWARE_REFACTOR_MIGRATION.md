@@ -30,7 +30,7 @@
 | **Stage 4** | 实现 `market_service` + `ui_market`（三行排版、A/港/美涨跌色、实时/延迟/缓存/休市区分、`SSE:000001` 默认、代码输入键盘手势锁） | 主机行情解析单测 PASS + 编译 PASS | `feat: simplify market quote page` |
 | **Stage 5** | 扩展 `api_client` 裸 `audio/wav` 上传；实现 `audio_service` / `voice_service` / `ui_voice` 笑虾虾全状态机、2–3 行摘要、TTS 播报打断与允许动作白名单确认 | 语音状态机单测 PASS + 编译 PASS | `feat: redesign voice assistant interface` |
 | **Stage 6** | 完成全中文大砖块 `ui_settings` 重构与电源/Wi-Fi/音量/亮度/息屏/续航/诊断深度整合，回归 AXP2101 与 PWR Key 逻辑 | 编译 PASS + 电源边界自检 | `refactor: integrate settings and power manager` |
-| **Stage 7** | 大字号 CJK 字库全量升级、四模块联合压力与内存泄漏检查、真机核对清单整理 | 编译 PASS + 全量主机单测 PASS + 真机验收清单 | `test: complete firmware integration baseline` |
+| **Stage 7** | 大字号 CJK 字库全量升级、ESP-NETIF 多路 SNTP + PCF85063 双向同步 + 天气 V1.1 契约/参考网关 + 日历独立状态解耦、真机核对清单 | 编译 PASS + 全量主机与网关单测 PASS + 真机验收清单 | `test: integrate sntp rtc weather gateway and calendar` |
 
 ---
 

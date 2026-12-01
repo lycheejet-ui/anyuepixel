@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 可编辑特效图层：HAPPY 爱心与星星（支持帧间向外扩散） -->
+  <defs>
+    <g id="heart_pink">
+      <path d="M0,12 C-18,-6 -34,8 -20,28 L0,46 L20,28 C34,8 18,-6 0,12 Z"
+            fill="#FF7B89" stroke="#570706" stroke-width="5" stroke-linejoin="round"/>
+      <ellipse cx="-9" cy="12" rx="4" ry="2.5" transform="rotate(-25 -9 12)" fill="#FFF8F0" opacity="0.85"/>
+    </g>
+    <g id="heart_coral">
+      <path d="M0,10 C-15,-5 -28,6 -16,23 L0,38 L16,23 C28,6 15,-5 0,10 Z"
+            fill="#FB9476" stroke="#570706" stroke-width="4.5" stroke-linejoin="round"/>
+    </g>
+    <g id="star_gold">
+      <path d="M0,-26 L7,-8 L26,-8 L11,4 L16,23 L0,12 L-16,23 L-11,4 L-26,-8 L-7,-8 Z"
+            fill="#FFD166" stroke="#570706" stroke-width="4.5" stroke-linejoin="round"/>
+    </g>
+    <g id="sparkle_gold">
+      <path d="M0,-20 Q3,-3 20,0 Q3,3 0,20 Q-3,3 -20,0 Q-3,-3 0,-20 Z"
+            fill="#FFF0A5" stroke="#570706" stroke-width="3.5" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <use href="#heart_pink" transform="translate(155, 225) rotate(-14) scale(1.05)"/>
+  <use href="#star_gold" transform="translate(215, 130) rotate(12) scale(0.95)"/>
+  <use href="#sparkle_gold" transform="translate(115, 365) scale(0.9)"/>
+  <use href="#heart_coral" transform="translate(160, 610) rotate(-18) scale(0.95)"/>
+  <use href="#star_gold" transform="translate(865, 365) rotate(-12) scale(1.0)"/>
+  <use href="#heart_pink" transform="translate(875, 585) rotate(16) scale(0.95)"/>
+  <use href="#sparkle_gold" transform="translate(795, 710) scale(0.85)"/>
+</svg>

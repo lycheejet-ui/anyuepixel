@@ -27,8 +27,9 @@ idf.py -B build_clean build       # 全新构建（见下方陷阱 7）
 
 - 目标芯片：ESP32-S3，16 MB Flash / 8 MB PSRAM
 - 分区：`factory` 8 MB、`storage` SPIFFS 7 MB、`nvs` **仅 24 KB**
-- 当前固件（**Stage 7 全部重构收官实测**）：`anyue_pixel_buddy.bin` **`3,764,240 B`（`0x397010`）**（`idf size` `Total image size: 3,764,121 B`），`factory` 8 MB 分区占用 45%，**剩余 `4,624,368 B`（`0x468ff0`，55% 空闲）**
-- 内部 SRAM（**DIRAM**）：**`126,177 / 341,760 B`（`36.92%`，静态剩余 `215,583 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
+- 当前固件（**Weather API + 自动校时 + 日历联通实测**）：`anyue_pixel_buddy.bin` **`4,469,696 B`（`0x4433c0`）**（`idf size` `Total image size: 4,469,577 B`），`factory` 8 MB 分区占用 53%，**剩余 `3,918,912 B`（`0x3bcc40`，47% 空闲）**
+- 内部 SRAM（**DIRAM**）：**`127,345 / 341,760 B`（`37.26%`，静态剩余 `214,415 B`）** —— 已关闭 `LV_ATTRIBUTE_FAST_MEM_USE_IRAM` 与 `ESP_WIFI_IRAM_OPT` 并启用 `SPIRAM_TRY_ALLOCATE_WIFI_LWIP` / `MBEDTLS_EXTERNAL_MEM_ALLOC`，为 BSP QSPI AMOLED 的 48 KB 连续 DMA 弹跳缓冲留出充裕空间
+- `sdkconfig.h` 关键配置已核验：`CONFIG_LWIP_SNTP_MAX_SERVERS=4`、`CONFIG_ANYUE_NTP_SERVER="ntp.tencent.com"`、`CONFIG_ANYUE_API_BASE_URL=""`、`CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT=1`、`CONFIG_LV_FONT_FMT_TXT_LARGE=1`、`CONFIG_LV_USE_FONT_COMPRESSED=1`
 - 笑虾虾分帧资源包（Flash `.rodata`）：`xiaoxiaxia_pack.bin` **`794,624 B`（`776.0 KB`）**，同时驱动吉祥物首页（320×320）与语音助手化身（160×160 下采样）
 - 字体资源占用（全部位于 Flash `.rodata`，`0 B` DIRAM；高分 24/30/34/88 px 优先，18 px 完整 GB2312 兜底防缺字）：
   - `font_anyue_cjk_18.c`（18px 完整 6,763 字 GB2312 + 标点 + ASCII 兜底）：**`808,227 B` 位图**（7,639 码点）
@@ -49,9 +50,9 @@ anyue-pixel-buddy/main/
 ├── services/
 │   ├── power_manager.c     电源状态机、息屏、关机前 pet_state_flush() 与失败回滚、续航估算
 │   ├── settings_store.c    NVS：亮度 / 音量 / 静音 / 息屏超时 / 天气城市
-│   ├── wifi_manager.c      STA 状态机、扫描状态保护、连接、退避重连、取 IP 后联动 SNTP
-│   ├── time_sync.c         开机从有效 RTC 恢复系统时间 + SNTP 校时 + 回写 PCF85063 RTC
-│   ├── api_client.c        HTTPS 客户端（强制 https、CA 校验、超限/证书错停重试）
+│   ├── wifi_manager.c      STA 状态机、扫描/启停开关、连接、退避重连、GOT_IP 后联动 SNTP/天气/日历
+│   ├── time_sync.c         开机读 PCF85063 恢复系统时间 + ESP-NETIF SNTP 4 路国内优先校时 + 阈值防抖回写 RTC + 通知日历刷新
+│   ├── api_client.c        HTTPS 客户端（强制 https、CA 校验、X-Device-Id、可选 Bearer 鉴权）
 │   ├── api_contract.h      后端接口路径与设备侧数据结构（含 city_name）
 │   ├── json_util.{h,c}     统一 JSON 安全解析规范（espressif/cjson、UTF-8、边界校验）
 │   ├── weather_logic.{h,c} 天气纯 C 逻辑（解析、缓存过期、HTTP 分类、状态机）
@@ -101,8 +102,7 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 - **Stage 4（已完成 `026ad33`）**：极简三行股票行情模块迁移（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
 - **Stage 5（已完成 `0819977`）**：笑虾虾语音助手迁移（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
 - **Stage 6（已完成 `1663525`）**：全中文大砖块 Settings 与电源深度整合（**Compile PASS**、**Unit Test PASS**、**Hardware Test NOT RUN**）。
-- **Stage 7（已完成）**：高分字体升级、静态审计与收官验收——扩展 `tools/gen_cjk_fonts.py` 生成 24px/30px/34px/88px 四档高分 4bpp 压缩字库（同步保留 18px 6,763 字 GB2312 全量兜底），经 `ui_fonts.{h,c}` 与 `ui_theme.c` 全局生效并微调大字号页面排布（含 Market 8+ 位长价 48px 自适应防裁切）；静态审计确认 0 `opa_layered`、0 `lv_image_set_scale`、100% 静态中文覆盖；产出 [HARDWARE_VERIFICATION_CHECKLIST.md](file:///Users/JethroLai/agy-test/anyuepixel/HARDWARE_VERIFICATION_CHECKLIST.md)；**Compile PASS**（0 error / 0 project warning，`anyue_pixel_buddy.bin` `3,764,240 B` / `55%` factory 空闲，`DIRAM` `126,177 B`）、**Unit Test PASS**（全部 8 套全过）、**Static Analysis PASS**、**Hardware Test NOT RUN**。
-- **Stage 6–7**：Settings 全中文大砖块与电源回归、大字库 CJK 升级、系统压测与真机验收。
+- **Stage 7（已完成）**：2.16 寸高对比度大字体排版（Noto Sans SC 500/600 22–96px，`test_font_pipeline_guard` + `--check-nocompress` 0 像素差异）、全中文大触控交互升级、ESP-NETIF 多路 SNTP + PCF85063 双向同步 + Weather V1.1 适配器与参考后端网关 (`backend/weather-gateway/`) 集成；**Compile PASS**、`Host & Gateway Unit Test PASS`、**Hardware Test NOT RUN**（待注入网关地址/凭据与真机验证）。
 
 ---
 

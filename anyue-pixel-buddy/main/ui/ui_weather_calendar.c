@@ -15,6 +15,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "api_client.h"
 #include "calendar_logic.h"
 #include "calendar_service.h"
 #include "esp_log.h"
@@ -43,12 +44,12 @@ typedef struct {
 } wc_weather_palette_t;
 
 static const wc_weather_palette_t k_weather_palettes[WEATHER_THEME_COUNT] = {
-    [WEATHER_THEME_SUNNY]    = { 0x1E74CFU, 0xE7A854U, 0xFAF7F0U, 0xFFF3DCU },
-    [WEATHER_THEME_CLOUDY]   = { 0x33587AU, 0x8BA6BFU, 0xFAF7F0U, 0xE6EEF5U },
-    [WEATHER_THEME_OVERCAST] = { 0x2B3D4BU, 0x5E7886U, 0xFAF7F0U, 0xD5E0E6U },
+    [WEATHER_THEME_SUNNY]    = { 0x1E74CFU, 0x7A4914U, 0xFAF7F0U, 0xFFF3DCU },
+    [WEATHER_THEME_CLOUDY]   = { 0x33587AU, 0x3D5870U, 0xFAF7F0U, 0xE6EEF5U },
+    [WEATHER_THEME_OVERCAST] = { 0x2B3D4BU, 0x2F4350U, 0xFAF7F0U, 0xD5E0E6U },
     [WEATHER_THEME_RAINY]    = { 0x0F2B46U, 0x2C6F7FU, 0xFAF7F0U, 0xCBE2ECU },
     [WEATHER_THEME_THUNDER]  = { 0x1B1E42U, 0x4B5680U, 0xFAF7F0U, 0xDDDFF0U },
-    [WEATHER_THEME_SNOWY]    = { 0x274D6EU, 0x74A4C4U, 0xFAF7F0U, 0xE8F3FAU },
+    [WEATHER_THEME_SNOWY]    = { 0x274D6EU, 0x2D5574U, 0xFAF7F0U, 0xE8F3FAU },
     [WEATHER_THEME_NIGHT]    = { 0x0D1538U, 0x3B2D66U, 0xFAF7F0U, 0xCFD4F0U },
 };
 
@@ -221,23 +222,23 @@ static void refresh_weather(void)
         lv_label_set_text_fmt(s_w_temp_lbl, "%d", (int)snap.data.temp_c);
         lv_label_set_text(s_w_cond_lbl, snap.data.condition);
         if (snap.data.has_range) {
-            lv_label_set_text_fmt(s_w_range_lbl, "最高 %d°   最低 %d°",
+            lv_label_set_text_fmt(s_w_range_lbl, "最高 %d°  最低 %d°",
                                   (int)snap.data.temp_max_c, (int)snap.data.temp_min_c);
         } else {
-            lv_label_set_text(s_w_range_lbl, "最高 --°   最低 --°");
+            lv_label_set_text(s_w_range_lbl, "最高 --°  最低 --°");
         }
     } else {
         lv_label_set_text(s_w_temp_lbl, "--");
         if (snap.status == WEATHER_STATUS_UNCONFIGURED) {
-            lv_label_set_text(s_w_cond_lbl, "待接入");
+            lv_label_set_text(s_w_cond_lbl, "待配置");
         } else if (snap.status == WEATHER_STATUS_OFFLINE) {
             lv_label_set_text(s_w_cond_lbl, "未联网");
         } else if (snap.status == WEATHER_STATUS_ERROR) {
-            lv_label_set_text(s_w_cond_lbl, "待重试");
+            lv_label_set_text(s_w_cond_lbl, "获取失败");
         } else {
             lv_label_set_text(s_w_cond_lbl, "同步中");
         }
-        lv_label_set_text(s_w_range_lbl, "最高 --°   最低 --°");
+        lv_label_set_text(s_w_range_lbl, "最高 --°  最低 --°");
     }
 
     const char *badge = NULL;
@@ -247,6 +248,8 @@ static void refresh_weather(void)
         badge = "离线";
     } else if (snap.status == WEATHER_STATUS_UNCONFIGURED) {
         badge = "未配置";
+    } else if (snap.status == WEATHER_STATUS_ERROR) {
+        badge = "异常";
     }
 
     if (badge == NULL) {
@@ -298,12 +301,25 @@ static void refresh_calendar(void)
             lv_label_set_text(s_c_day_lbl, "");
             lv_obj_set_hidden(s_c_date_suffix_m, true);
             lv_obj_set_hidden(s_c_date_suffix_d, true);
-            lv_label_set_text(s_c_week_lbl, "等待校时");
-            lv_label_set_text(s_c_lunar_lbl, "联网后自动同步时间");
         }
 
         if (rollover) {
             (void)calendar_service_request_refresh();
+        }
+    }
+
+    if (!time_valid) {
+        time_sync_status_t ts = {0};
+        time_sync_get_status(&ts);
+        if (ts.state == TIME_SYNCING) {
+            lv_label_set_text(s_c_week_lbl, "正在校时");
+            lv_label_set_text(s_c_lunar_lbl, "正在同步网络时间");
+        } else if (ts.state == TIME_SYNC_FAILED) {
+            lv_label_set_text(s_c_week_lbl, "校时重试中");
+            lv_label_set_text(s_c_lunar_lbl, "联网后自动同步");
+        } else {
+            lv_label_set_text(s_c_week_lbl, "等待校时");
+            lv_label_set_text(s_c_lunar_lbl, "联网后自动同步");
         }
     }
 
@@ -319,6 +335,11 @@ static void refresh_calendar(void)
         lv_label_set_text(s_c_ji_lbl, cal.data.ji);
         lv_obj_set_hidden(s_c_yi_row, false);
         lv_obj_set_hidden(s_c_ji_row, false);
+        lv_obj_set_hidden(s_c_fallback_lbl, true);
+    } else if (!time_valid || !api_client_is_configured()) {
+        /* 无授权黄历源或时间未同步时，仅展示公历 + 星期 + 农历，不展示干扰性错误信息 */
+        lv_obj_set_hidden(s_c_yi_row, true);
+        lv_obj_set_hidden(s_c_ji_row, true);
         lv_obj_set_hidden(s_c_fallback_lbl, true);
     } else {
         lv_obj_set_hidden(s_c_yi_row, true);
@@ -376,37 +397,37 @@ static void build_weather_card(void)
     lv_obj_set_style_bg_grad_dir(s_weather_card, LV_GRAD_DIR_VER, LV_PART_MAIN);
     lv_obj_set_style_radius(s_weather_card, 44, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_weather_card, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_hor(s_weather_card, 34, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(s_weather_card, 32, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(s_weather_card, 30, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(s_weather_card, 26, LV_PART_MAIN);
 
-    /* 第一层：左上城市名 + 右上轻量状态胶囊 */
+    /* 第一层：左上 36px SemiBold 城市名 + 右上 24px 轻量状态胶囊 */
     s_w_city_lbl = lv_label_create(s_weather_card);
     lv_label_set_text(s_w_city_lbl, "广州");
-    lv_obj_set_style_text_font(s_w_city_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_w_city_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_align(s_w_city_lbl, LV_ALIGN_TOP_LEFT, 0, 2);
-    lv_obj_set_width(s_w_city_lbl, 290);
+    lv_obj_set_width(s_w_city_lbl, 275);
     lv_label_set_long_mode(s_w_city_lbl, LV_LABEL_LONG_DOT);
     make_static_nonclickable(s_w_city_lbl);
 
     s_w_status_pill = lv_obj_create(s_weather_card);
     make_static_nonclickable(s_w_status_pill);
     lv_obj_set_size(s_w_status_pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(s_w_status_pill, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_align(s_w_status_pill, LV_ALIGN_TOP_RIGHT, 0, 2);
     lv_obj_set_style_bg_color(s_w_status_pill, lv_color_hex(0x1D2838), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_w_status_pill, LV_OPA_80, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_w_status_pill, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(s_w_status_pill, lv_color_hex(UI_THEME_COLOR_AMBER), LV_PART_MAIN);
     lv_obj_set_style_radius(s_w_status_pill, 14, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(s_w_status_pill, 4, LV_PART_MAIN);
-    lv_obj_set_style_pad_hor(s_w_status_pill, 10, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(s_w_status_pill, 5, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(s_w_status_pill, 12, LV_PART_MAIN);
 
     s_w_status_lbl = lv_label_create(s_w_status_pill);
     lv_label_set_text(s_w_status_lbl, "缓存");
-    lv_obj_set_style_text_font(s_w_status_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_w_status_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_w_status_lbl, lv_color_hex(UI_THEME_COLOR_AMBER), LV_PART_MAIN);
     make_static_nonclickable(s_w_status_lbl);
 
-    /* 第二层：主焦点温度（数字 + 独立字体度数符号防缺字） */
+    /* 第二层：主焦点温度（96px SemiBold） */
     lv_obj_t *temp_row = lv_obj_create(s_weather_card);
     lv_obj_remove_style_all(temp_row);
     make_static_nonclickable(temp_row);
@@ -424,17 +445,17 @@ static void build_weather_card(void)
 
     s_w_deg_lbl = lv_label_create(temp_row);
     lv_label_set_text(s_w_deg_lbl, "°");
-    lv_obj_set_style_text_font(s_w_deg_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_w_deg_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_w_deg_lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
-    lv_obj_set_style_pad_top(s_w_deg_lbl, 4, LV_PART_MAIN);
+    lv_obj_set_style_pad_top(s_w_deg_lbl, 6, LV_PART_MAIN);
     make_static_nonclickable(s_w_deg_lbl);
 
-    /* 第三层：几何柔和天气图标 + 简短天气描述 */
+    /* 第三层：几何天气图标 + 36px 简短天气描述 */
     lv_obj_t *cond_row = lv_obj_create(s_weather_card);
     lv_obj_remove_style_all(cond_row);
     make_static_nonclickable(cond_row);
     lv_obj_set_size(cond_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(cond_row, LV_ALIGN_BOTTOM_LEFT, 0, -68);
+    lv_obj_align(cond_row, LV_ALIGN_BOTTOM_LEFT, 0, -108);
     lv_obj_set_flex_flow(cond_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(cond_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(cond_row, 14, LV_PART_MAIN);
@@ -442,7 +463,7 @@ static void build_weather_card(void)
     lv_obj_t *icon_box = lv_obj_create(cond_row);
     lv_obj_remove_style_all(icon_box);
     make_static_nonclickable(icon_box);
-    lv_obj_set_size(icon_box, 56, 56);
+    lv_obj_set_size(icon_box, 58, 58);
 
     s_ico_sun = lv_obj_create(icon_box);
     lv_obj_remove_style_all(s_ico_sun);
@@ -492,14 +513,14 @@ static void build_weather_card(void)
 
     s_w_cond_lbl = lv_label_create(cond_row);
     lv_label_set_text(s_w_cond_lbl, "同步中");
-    lv_obj_set_style_text_font(s_w_cond_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_w_cond_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     make_static_nonclickable(s_w_cond_lbl);
 
-    /* 第四层：底部当日最高 / 最低温 */
+    /* 第四层：底部当日最高 / 最低温（30px Medium） */
     s_w_range_lbl = lv_label_create(s_weather_card);
-    lv_label_set_text(s_w_range_lbl, "最高 --°   最低 --°");
+    lv_label_set_text(s_w_range_lbl, "最高 --°  最低 --°");
     lv_obj_set_style_text_font(s_w_range_lbl, ui_theme_font_body(), LV_PART_MAIN);
-    lv_obj_align(s_w_range_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -24);
+    lv_obj_align(s_w_range_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -34);
     make_static_nonclickable(s_w_range_lbl);
 }
 
@@ -516,11 +537,11 @@ static void build_almanac_row(lv_obj_t *parent_card,
     lv_obj_t *row = lv_obj_create(parent_card);
     lv_obj_remove_style_all(row);
     make_static_nonclickable(row);
-    lv_obj_set_size(row, 392, LV_SIZE_CONTENT);
+    lv_obj_set_size(row, 404, LV_SIZE_CONTENT);
     lv_obj_align(row, LV_ALIGN_BOTTOM_LEFT, 0, align_y);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 14, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(row, 12, LV_PART_MAIN);
 
     lv_obj_t *pill = lv_obj_create(row);
     make_static_nonclickable(pill);
@@ -529,13 +550,13 @@ static void build_almanac_row(lv_obj_t *parent_card,
     lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(pill, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(pill, lv_color_hex(pill_border), LV_PART_MAIN);
-    lv_obj_set_style_radius(pill, 10, LV_PART_MAIN);
+    lv_obj_set_style_radius(pill, 12, LV_PART_MAIN);
     lv_obj_set_style_pad_ver(pill, 4, LV_PART_MAIN);
     lv_obj_set_style_pad_hor(pill, 10, LV_PART_MAIN);
 
     lv_obj_t *pill_lbl = lv_label_create(pill);
     lv_label_set_text(pill_lbl, tag_txt);
-    lv_obj_set_style_text_font(pill_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(pill_lbl, ui_theme_font_label(), LV_PART_MAIN);
     lv_obj_set_style_text_color(pill_lbl, lv_color_hex(pill_fg), LV_PART_MAIN);
     make_static_nonclickable(pill_lbl);
 
@@ -543,7 +564,7 @@ static void build_almanac_row(lv_obj_t *parent_card,
     lv_label_set_text(txt, "");
     lv_obj_set_style_text_font(txt, ui_theme_font_body(), LV_PART_MAIN);
     lv_obj_set_style_text_color(txt, lv_color_hex(body_fg), LV_PART_MAIN);
-    lv_obj_set_width(txt, 326);
+    lv_obj_set_width(txt, 336);
     lv_label_set_long_mode(txt, LV_LABEL_LONG_DOT);
     make_static_nonclickable(txt);
 
@@ -564,26 +585,26 @@ static void build_calendar_card(void)
     lv_obj_set_style_border_width(s_cal_card, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(s_cal_card, lv_color_hex(0x4E4532), LV_PART_MAIN);
     lv_obj_set_style_radius(s_cal_card, 44, LV_PART_MAIN);
-    lv_obj_set_style_pad_hor(s_cal_card, 34, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(s_cal_card, 32, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(s_cal_card, 30, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(s_cal_card, 24, LV_PART_MAIN);
     lv_obj_set_hidden(s_cal_card, true);
 
     s_c_year_lbl = lv_label_create(s_cal_card);
     lv_label_set_text(s_c_year_lbl, "今日日历");
     lv_obj_set_style_text_font(s_c_year_lbl, ui_theme_font_body(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_year_lbl, lv_color_hex(0x9FB3BC), LV_PART_MAIN);
-    lv_obj_align(s_c_year_lbl, LV_ALIGN_TOP_LEFT, 0, 4);
+    lv_obj_align(s_c_year_lbl, LV_ALIGN_TOP_LEFT, 0, 0);
     make_static_nonclickable(s_c_year_lbl);
 
-    /* 公历主日期（数字与中文月/日分用匹配字体，避免缺字方块） */
+    /* 公历主日期（96px SemiBold 数字 + 36px SemiBold 月日） */
     lv_obj_t *date_row = lv_obj_create(s_cal_card);
     lv_obj_remove_style_all(date_row);
     make_static_nonclickable(date_row);
     lv_obj_set_size(date_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(date_row, LV_ALIGN_TOP_LEFT, 0, 44);
+    lv_obj_align(date_row, LV_ALIGN_TOP_LEFT, 0, 38);
     lv_obj_set_flex_flow(date_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(date_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    lv_obj_set_style_pad_column(date_row, 5, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(date_row, 4, LV_PART_MAIN);
 
     s_c_month_lbl = lv_label_create(date_row);
     lv_label_set_text(s_c_month_lbl, "--");
@@ -593,7 +614,7 @@ static void build_calendar_card(void)
 
     s_c_date_suffix_m = lv_label_create(date_row);
     lv_label_set_text(s_c_date_suffix_m, "月");
-    lv_obj_set_style_text_font(s_c_date_suffix_m, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_c_date_suffix_m, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_date_suffix_m, lv_color_hex(0xFAF6EE), LV_PART_MAIN);
     lv_obj_set_style_pad_bottom(s_c_date_suffix_m, 10, LV_PART_MAIN);
     make_static_nonclickable(s_c_date_suffix_m);
@@ -606,39 +627,41 @@ static void build_calendar_card(void)
 
     s_c_date_suffix_d = lv_label_create(date_row);
     lv_label_set_text(s_c_date_suffix_d, "日");
-    lv_obj_set_style_text_font(s_c_date_suffix_d, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_c_date_suffix_d, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_date_suffix_d, lv_color_hex(0xFAF6EE), LV_PART_MAIN);
     lv_obj_set_style_pad_bottom(s_c_date_suffix_d, 10, LV_PART_MAIN);
     make_static_nonclickable(s_c_date_suffix_d);
 
-    /* 星期（香槟金） */
+    /* 星期（36px SemiBold 香槟金） */
     s_c_week_lbl = lv_label_create(s_cal_card);
     lv_label_set_text(s_c_week_lbl, "等待校时");
-    lv_obj_set_style_text_font(s_c_week_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_font(s_c_week_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_week_lbl, lv_color_hex(0xE2C68D), LV_PART_MAIN);
-    lv_obj_align(s_c_week_lbl, LV_ALIGN_TOP_LEFT, 0, 156);
+    lv_obj_align(s_c_week_lbl, LV_ALIGN_TOP_LEFT, 0, 152);
     make_static_nonclickable(s_c_week_lbl);
 
-    /* 农历日期（温润象牙灰） */
+    /* 农历日期（30px Medium 象牙灰） */
     s_c_lunar_lbl = lv_label_create(s_cal_card);
-    lv_label_set_text(s_c_lunar_lbl, "联网后自动同步时间");
-    lv_obj_set_style_text_font(s_c_lunar_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_label_set_text(s_c_lunar_lbl, "联网后自动同步");
+    lv_obj_set_style_text_font(s_c_lunar_lbl, ui_theme_font_body(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_lunar_lbl, lv_color_hex(0xD8D2C5), LV_PART_MAIN);
-    lv_obj_align(s_c_lunar_lbl, LV_ALIGN_TOP_LEFT, 0, 200);
+    lv_obj_set_width(s_c_lunar_lbl, 404);
+    lv_label_set_long_mode(s_c_lunar_lbl, LV_LABEL_LONG_DOT);
+    lv_obj_align(s_c_lunar_lbl, LV_ALIGN_TOP_LEFT, 0, 202);
     make_static_nonclickable(s_c_lunar_lbl);
 
     /* 细分隔线 */
     lv_obj_t *divider = lv_obj_create(s_cal_card);
     lv_obj_remove_style_all(divider);
     make_static_nonclickable(divider);
-    lv_obj_set_size(divider, 396, 1);
-    lv_obj_align(divider, LV_ALIGN_BOTTOM_LEFT, 0, -118);
+    lv_obj_set_size(divider, 404, 1);
+    lv_obj_align(divider, LV_ALIGN_BOTTOM_LEFT, 0, -134);
     lv_obj_set_style_bg_color(divider, lv_color_hex(0x273E47), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(divider, LV_OPA_COVER, LV_PART_MAIN);
 
-    build_almanac_row(s_cal_card, -68, "宜", 0x18352E, 0x3A6E5C, 0x8AD4B5, 0xE7EFEA,
+    build_almanac_row(s_cal_card, -74, "宜", 0x18352E, 0x3A6E5C, 0x8AD4B5, 0xE7EFEA,
                       &s_c_yi_row, &s_c_yi_lbl);
-    build_almanac_row(s_cal_card, -26, "忌", 0x3A2122, 0x763C39, 0xE0877B, 0xEFE5E3,
+    build_almanac_row(s_cal_card, -16, "忌", 0x3A2122, 0x763C39, 0xE0877B, 0xEFE5E3,
                       &s_c_ji_row, &s_c_ji_lbl);
 
     s_c_fallback_lbl = lv_label_create(s_cal_card);
@@ -687,6 +710,7 @@ void ui_weather_calendar_set_active(bool active)
     }
 
     if (active) {
+        weather_service_request_refresh_if_stale();
         refresh_all();
         lv_timer_resume(s_timer);
     } else {

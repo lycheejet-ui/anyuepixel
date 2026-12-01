@@ -24,6 +24,7 @@ typedef enum {
     WIFI_MGR_STATE_CONNECTING,   /*!< 正在关联或等待 DHCP */
     WIFI_MGR_STATE_CONNECTED,    /*!< 已连接并取得 IP */
     WIFI_MGR_STATE_RECONNECTING, /*!< 异常断开后的自动重连等待 */
+    WIFI_MGR_STATE_DISABLED,     /*!< 已关闭无线网络 */
 } wifi_mgr_state_t;
 
 /**
@@ -31,6 +32,7 @@ typedef enum {
  */
 typedef struct {
     wifi_mgr_state_t state;
+    bool enabled;                /*!< Wi-Fi 射频是否已开启 */
     bool connected;              /*!< 是否已取得 IP */
     bool has_saved_config;       /*!< NVS 中是否存有凭据 */
     char ssid[WIFI_MGR_SSID_MAX];
@@ -97,6 +99,11 @@ esp_err_t wifi_manager_disconnect(void);
  * @brief 断开并清除 NVS 中保存的全部 Wi-Fi 凭据
  */
 esp_err_t wifi_manager_forget(void);
+
+/**
+ * @brief 开启或关闭 Wi-Fi（后台异步执行 esp_wifi_start / esp_wifi_stop）
+ */
+esp_err_t wifi_manager_set_enabled(bool enabled);
 
 #ifdef __cplusplus
 }

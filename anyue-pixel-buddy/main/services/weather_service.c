@@ -37,6 +37,8 @@ static const char *TAG = "weather_svc";
 
 typedef enum {
     CMD_REFRESH = 0,
+    CMD_REFRESH_IF_STALE,
+    CMD_WIFI_CONNECTED,
     CMD_SET_CITY,
 } weather_cmd_type_t;
 
@@ -50,6 +52,7 @@ static QueueHandle_t s_queue;
 static bool s_ready;
 static weather_snapshot_t s_snap;
 static int64_t s_last_attempt_mono_us;
+static uint8_t s_consecutive_failures;
 
 static void lock(void)
 {
@@ -128,6 +131,7 @@ static void perform_fetch(void)
 
     s_last_attempt_mono_us = esp_timer_get_time();
 
+    ESP_LOGI(TAG, "发起天气请求：GET %s", path);
     api_client_result_t res = {0};
     esp_err_t err = api_client_get(path, body, buf_size, &res);
 
@@ -154,13 +158,35 @@ static void perform_fetch(void)
     unlock();
 
     if (outcome == WEATHER_FETCH_OK) {
-        ESP_LOGI(TAG, "天气已更新：%s %s %d°C（体感 %d°C，湿度 %u%%）",
-                 parsed.city_name, parsed.condition,
-                 (int)parsed.temp_c, (int)parsed.feels_like_c, (unsigned)parsed.humidity_pct);
+        s_consecutive_failures = 0U;
+        ESP_LOGI(TAG, "天气已更新：http=%d, %s %s %d°C（高%d/低%d，source=%s, updated_at=%lld）",
+                 res.http_status, parsed.city_name, parsed.condition,
+                 (int)parsed.temp_c, (int)parsed.temp_max_c, (int)parsed.temp_min_c,
+                 parsed.source[0] ? parsed.source : "gateway", (long long)parsed.updated_at);
     } else {
-        ESP_LOGW(TAG, "天气拉取失败：city=%s, outcome=%d, http=%d",
-                 city, (int)outcome, res.http_status);
+        if (s_consecutive_failures < UINT8_MAX) {
+            s_consecutive_failures++;
+        }
+        uint32_t next_s = weather_backoff_delay_sec(s_consecutive_failures);
+        ESP_LOGW(TAG, "天气拉取失败：city=%s, http=%d, parse=%s, outcome=%d, %u 秒后退避重试",
+                 city, res.http_status,
+                 (res.http_status >= 200 && res.http_status < 300) ? (parse_ok ? "OK" : "FAIL") : "SKIP",
+                 (int)outcome, (unsigned)next_s);
     }
+}
+
+static bool cache_needs_refresh(int64_t now_mono_us)
+{
+    lock();
+    bool has_data = s_snap.has_data;
+    bool stale = s_snap.stale;
+    int64_t fetched_mono = s_snap.fetched_at_mono_us;
+    unlock();
+
+    if (!has_data || stale) {
+        return true;
+    }
+    return (now_mono_us - fetched_mono) >= WEATHER_REFRESH_US;
 }
 
 static bool should_auto_fetch(bool was_connected, bool now_connected, int64_t now_mono_us)
@@ -172,24 +198,20 @@ static bool should_auto_fetch(bool was_connected, bool now_connected, int64_t no
     lock();
     bool has_data = s_snap.has_data;
     bool stale = s_snap.stale;
-    weather_err_t last_err = s_snap.last_err;
     int64_t fetched_mono = s_snap.fetched_at_mono_us;
     unlock();
 
-    if (!was_connected && (!has_data || stale)) {
+    if (!was_connected && (!has_data || stale || (now_mono_us - fetched_mono) >= WEATHER_REFRESH_US)) {
         return true;
     }
 
+    int64_t backoff_us = (int64_t)weather_backoff_delay_sec(s_consecutive_failures) * 1000000LL;
     if (!has_data) {
-        return (s_last_attempt_mono_us == 0) ||
-               ((now_mono_us - s_last_attempt_mono_us) >= WEATHER_ERROR_RETRY_US);
+        return (s_last_attempt_mono_us == 0) || ((now_mono_us - s_last_attempt_mono_us) >= backoff_us);
     }
 
     if ((now_mono_us - fetched_mono) >= WEATHER_REFRESH_US) {
-        if (last_err == WEATHER_ERR_NONE ||
-            (now_mono_us - s_last_attempt_mono_us) >= WEATHER_ERROR_RETRY_US) {
-            return true;
-        }
+        return (s_consecutive_failures == 0U) || ((now_mono_us - s_last_attempt_mono_us) >= backoff_us);
     }
     return false;
 }
@@ -212,8 +234,21 @@ static void weather_worker(void *arg)
                 weather_snapshot_init(&s_snap, cmd.city_id, api_client_is_configured());
                 unlock();
                 s_last_attempt_mono_us = 0;
+                s_consecutive_failures = 0U;
+                perform_fetch();
+            } else if (cmd.type == CMD_WIFI_CONNECTED || cmd.type == CMD_REFRESH_IF_STALE) {
+                if (cmd.type == CMD_WIFI_CONNECTED) {
+                    s_consecutive_failures = 0U;
+                }
+                if (cache_needs_refresh(now_mono)) {
+                    perform_fetch();
+                } else {
+                    ESP_LOGD(TAG, "天气缓存命中（未过期），跳过重复请求");
+                }
+            } else {
+                s_consecutive_failures = 0U;
+                perform_fetch();
             }
-            perform_fetch();
         } else if (should_auto_fetch(was_connected, wifi.connected, now_mono)) {
             perform_fetch();
         }
@@ -279,6 +314,28 @@ esp_err_t weather_service_request_refresh(void)
         .type = CMD_REFRESH,
     };
     return (xQueueSend(s_queue, &cmd, 0) == pdTRUE) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+void weather_service_request_refresh_if_stale(void)
+{
+    if (!s_ready || s_queue == NULL) {
+        return;
+    }
+    weather_cmd_t cmd = {
+        .type = CMD_REFRESH_IF_STALE,
+    };
+    (void)xQueueSend(s_queue, &cmd, 0);
+}
+
+void weather_service_on_wifi_connected(void)
+{
+    if (!s_ready || s_queue == NULL) {
+        return;
+    }
+    weather_cmd_t cmd = {
+        .type = CMD_WIFI_CONNECTED,
+    };
+    (void)xQueueSend(s_queue, &cmd, 0);
 }
 
 esp_err_t weather_service_set_city(const char *city_id)

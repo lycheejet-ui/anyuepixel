@@ -101,4 +101,7 @@ cc "${CFLAGS[@]}" \
     -o "${BIN_PWR6}"
 "${BIN_PWR6}"
 
+echo "[host-tests] 运行 test_font_pipeline_guard..."
+python3 "${PROJ_ROOT}/tests/host/test_font_pipeline_guard.py"
+
 echo "[host-tests] 全部主机侧单元测试通过。"

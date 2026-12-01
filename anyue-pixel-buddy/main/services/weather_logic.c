@@ -36,6 +36,46 @@ bool weather_city_id_is_valid(const char *city_id)
     return true;
 }
 
+static bool parse_opt_int64(const cJSON *obj, const char *key,
+                            int64_t min_val, int64_t max_val,
+                            int64_t default_val, int64_t *out)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, key);
+    if (item == NULL) {
+        *out = default_val;
+        return true;
+    }
+    return json_util_get_int64(obj, key, min_val, max_val, out);
+}
+
+static bool parse_alias_int64(const cJSON *obj, const char *k1, const char *k2,
+                              int64_t min_val, int64_t max_val, int64_t *out)
+{
+    if (cJSON_GetObjectItemCaseSensitive(obj, k1) != NULL) {
+        return json_util_get_int64(obj, k1, min_val, max_val, out);
+    }
+    return json_util_get_int64(obj, k2, min_val, max_val, out);
+}
+
+static bool parse_alias_string(const cJSON *obj, const char *k1, const char *k2,
+                               char *out, size_t out_size)
+{
+    if (cJSON_GetObjectItemCaseSensitive(obj, k1) != NULL) {
+        return json_util_get_string(obj, k1, out, out_size, false);
+    }
+    return json_util_get_string(obj, k2, out, out_size, false);
+}
+
+static bool parse_opt_string(const cJSON *obj, const char *key,
+                             char *out, size_t out_size, bool allow_empty)
+{
+    if (cJSON_GetObjectItemCaseSensitive(obj, key) == NULL) {
+        out[0] = '\0';
+        return true;
+    }
+    return json_util_get_string(obj, key, out, out_size, allow_empty);
+}
+
 bool weather_parse_json(const char *body, size_t body_len, api_weather_t *out)
 {
     if (out == NULL) {
@@ -52,15 +92,24 @@ bool weather_parse_json(const char *body, size_t body_len, api_weather_t *out)
     int64_t feels_c = 0;
     int64_t humidity = 0;
     int64_t updated_at = 0;
+    int64_t observed_at = 0;
 
     bool ok = json_util_get_string(root, "city", parsed.city, sizeof(parsed.city), false) &&
               json_util_get_string(root, "city_name", parsed.city_name, sizeof(parsed.city_name), false) &&
-              json_util_get_string(root, "condition", parsed.condition, sizeof(parsed.condition), false) &&
-              json_util_get_string(root, "icon", parsed.icon, sizeof(parsed.icon), false) &&
-              json_util_get_int64(root, "temp_c", WEATHER_TEMP_MIN_C, WEATHER_TEMP_MAX_C, &temp_c) &&
-              json_util_get_int64(root, "feels_like_c", WEATHER_FEELS_MIN_C, WEATHER_FEELS_MAX_C, &feels_c) &&
-              json_util_get_int64(root, "humidity_pct", 0, 100, &humidity) &&
-              json_util_get_int64(root, "updated_at", WEATHER_VALID_EPOCH_MIN, WEATHER_VALID_EPOCH_MAX, &updated_at);
+              parse_alias_string(root, "condition_text_zh", "condition", parsed.condition, sizeof(parsed.condition)) &&
+              parse_alias_string(root, "condition_code", "icon", parsed.icon, sizeof(parsed.icon)) &&
+              parse_alias_int64(root, "temperature_c", "temp_c", WEATHER_TEMP_MIN_C, WEATHER_TEMP_MAX_C, &temp_c) &&
+              json_util_get_int64(root, "updated_at", WEATHER_VALID_EPOCH_MIN, WEATHER_VALID_EPOCH_MAX, &updated_at) &&
+              parse_opt_int64(root, "feels_like_c", WEATHER_FEELS_MIN_C, WEATHER_FEELS_MAX_C, temp_c, &feels_c) &&
+              parse_opt_int64(root, "humidity_pct", 0, 100, 0, &humidity) &&
+              parse_opt_int64(root, "observed_at", WEATHER_VALID_EPOCH_MIN, WEATHER_VALID_EPOCH_MAX, updated_at, &observed_at) &&
+              parse_opt_string(root, "forecast_date", parsed.forecast_date, sizeof(parsed.forecast_date), false) &&
+              parse_opt_string(root, "source", parsed.source, sizeof(parsed.source), false) &&
+              parse_opt_string(root, "data_status", parsed.data_status, sizeof(parsed.data_status), false);
+
+    if (ok && cJSON_GetObjectItemCaseSensitive(root, "is_stale") != NULL) {
+        ok = json_util_get_bool(root, "is_stale", &parsed.is_stale);
+    }
 
     if (ok) {
         const cJSON *max_item = cJSON_GetObjectItemCaseSensitive(root, "temp_max_c");
@@ -91,6 +140,10 @@ bool weather_parse_json(const char *body, size_t body_len, api_weather_t *out)
     parsed.feels_like_c = (int16_t)feels_c;
     parsed.humidity_pct = (uint8_t)humidity;
     parsed.updated_at = updated_at;
+    parsed.observed_at = observed_at;
+    if (strcmp(parsed.data_status, "stale") == 0) {
+        parsed.is_stale = true;
+    }
 
     *out = parsed;
     return true;
@@ -158,7 +211,8 @@ void weather_snapshot_apply_fetch(weather_snapshot_t *snap,
         snap->fetched_at_mono_us = now_mono_us;
         snap->last_err = WEATHER_ERR_NONE;
         snap->offline = false;
-        snap->stale = weather_cache_is_stale(parsed_data->updated_at, now_unix, WEATHER_STALE_AGE_SEC);
+        snap->stale = parsed_data->is_stale ||
+                      weather_cache_is_stale(parsed_data->updated_at, now_unix, WEATHER_STALE_AGE_SEC);
         snap->status = snap->stale ? WEATHER_STATUS_STALE : WEATHER_STATUS_OK;
         return;
     }
@@ -262,6 +316,16 @@ weather_fetch_outcome_t weather_classify_http_result(int esp_err_val,
     return WEATHER_FETCH_PARSE;
 }
 
+uint32_t weather_backoff_delay_sec(uint8_t consecutive_failures)
+{
+    static const uint32_t k_schedule[] = { 30U, 60U, 120U, 300U, 600U };
+    size_t idx = (consecutive_failures == 0U) ? 0U : (size_t)(consecutive_failures - 1U);
+    if (idx >= (sizeof(k_schedule) / sizeof(k_schedule[0]))) {
+        idx = (sizeof(k_schedule) / sizeof(k_schedule[0])) - 1U;
+    }
+    return k_schedule[idx];
+}
+
 weather_theme_id_t weather_theme_from_icon(const char *icon)
 {
     if (icon == NULL || icon[0] == '\0') {
@@ -273,22 +337,30 @@ weather_theme_id_t weather_theme_from_icon(const char *icon)
         return WEATHER_THEME_NIGHT;
     }
 
-    if (strncmp(icon, "01", 2) == 0) {
+    if (strncmp(icon, "01", 2) == 0 || strcmp(icon, "100") == 0) {
         return WEATHER_THEME_SUNNY;
     }
-    if (strncmp(icon, "02", 2) == 0 || strncmp(icon, "03", 2) == 0) {
+    if (strcmp(icon, "150") == 0 || strcmp(icon, "151") == 0 ||
+        strcmp(icon, "152") == 0 || strcmp(icon, "153") == 0) {
+        return WEATHER_THEME_NIGHT;
+    }
+    if (strncmp(icon, "02", 2) == 0 || strncmp(icon, "03", 2) == 0 ||
+        strcmp(icon, "101") == 0 || strcmp(icon, "102") == 0 || strcmp(icon, "103") == 0) {
         return WEATHER_THEME_CLOUDY;
     }
-    if (strncmp(icon, "04", 2) == 0 || strncmp(icon, "50", 2) == 0) {
+    if (strncmp(icon, "04", 2) == 0 || strncmp(icon, "50", 2) == 0 ||
+        strcmp(icon, "104") == 0 || (icon[0] == '5' && len == 3U)) {
         return WEATHER_THEME_OVERCAST;
     }
-    if (strncmp(icon, "09", 2) == 0 || strncmp(icon, "10", 2) == 0) {
-        return WEATHER_THEME_RAINY;
-    }
-    if (strncmp(icon, "11", 2) == 0) {
+    if (strncmp(icon, "11", 2) == 0 ||
+        strcmp(icon, "302") == 0 || strcmp(icon, "303") == 0 || strcmp(icon, "304") == 0) {
         return WEATHER_THEME_THUNDER;
     }
-    if (strncmp(icon, "13", 2) == 0) {
+    if (strncmp(icon, "09", 2) == 0 || strncmp(icon, "10", 2) == 0 ||
+        (icon[0] == '3' && len == 3U)) {
+        return WEATHER_THEME_RAINY;
+    }
+    if (strncmp(icon, "13", 2) == 0 || (icon[0] == '4' && len == 3U)) {
         return WEATHER_THEME_SNOWY;
     }
     return WEATHER_THEME_CLOUDY;

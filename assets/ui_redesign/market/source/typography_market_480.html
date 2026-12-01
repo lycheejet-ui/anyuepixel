@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>typography_market_480</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F5F3EC;
+    font-family: 'PingFang SC', 'SF Pro Display', 'Noto Sans SC', 'Hiragino Sans GB', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .widget-card {
+    position: absolute;
+    inset: 8px;
+    border-radius: 46px;
+    overflow: hidden;
+    background: linear-gradient(155deg, #192624 0%, #141E1E 54%, #101718 100%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 30;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 30;
+  }
+
+
+        .wrap {
+          height: 480px;
+          padding: 14px 22px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+        .hdr {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding-bottom: 6px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        .hdr-t { font-size: 22px; font-weight: 700; color: #7CFFD6; }
+        .hdr-b { font-size: 20px; font-weight: 600; color: #E2C68D; }
+        .row { display: flex; align-items: baseline; gap: 12px; }
+        .sz { min-width: 58px; font-size: 20px; font-weight: 600; color: #8C9896; }
+        .p96 { font-size: 96px; font-weight: 300; line-height: 0.92; color: #F5F3EC; }
+        .p88 { font-size: 88px; font-weight: 300; line-height: 0.94; color: #F5F3EC; }
+        .d34r { font-size: 34px; font-weight: 500; color: #E86B6F; }
+        .d34g { font-size: 34px; font-weight: 500; color: #4DC496; }
+        .n30 { font-size: 30px; font-weight: 600; color: #F5F3EC; }
+        .c24 { font-size: 24px; font-weight: 500; color: #8C9896; }
+        .s20 { font-size: 20px; font-weight: 500; color: #9CA6B0; }
+        
+</style>
+</head>
+<body>
+
+        <div class="wrap">
+          <div class="hdr">
+            <span class="hdr-t">Market 1:1 字体与位数规范</span>
+            <span class="hdr-b">≥20px</span>
+          </div>
+          <div class="row"><span class="sz">96px</span><span class="p96">170.73</span></div>
+          <div class="row"><span class="sz">88px</span><span class="p88">3348.26</span></div>
+          <div class="row"><span class="sz">34px</span><span class="d34r">+28.45 (+0.86%)</span></div>
+          <div class="row"><span class="sz">34px</span><span class="d34g">−35.86 (−1.07%)</span></div>
+          <div class="row"><span class="sz">30/24</span><span class="n30">上证指数</span><span class="c24">000001 · QCOM</span></div>
+          <div class="row"><span class="sz">20px</span><span class="s20">● 实时  ● 延迟  休市  ● 缓存</span></div>
+        </div>
+        
+</body>
+</html>

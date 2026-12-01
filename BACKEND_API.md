@@ -43,7 +43,7 @@ X-Device-Id: <32 位十六进制设备标识>
 
 ## 2. 接口
 
-### 2.1 天气
+### 2.1 天气（V1.1 标准化契约，兼容 V1.0 字段）
 
 ```
 GET /v1/weather?city_id=guangzhou
@@ -53,22 +53,32 @@ GET /v1/weather?city_id=guangzhou
 {
   "city": "guangzhou",
   "city_name": "广州",
-  "condition": "多云",
-  "icon": "04d",
+  "temperature_c": 26,
   "temp_c": 26,
-  "temp_max_c": 26,
+  "condition_code": "04d",
+  "icon": "04d",
+  "condition_text_zh": "多云",
+  "condition": "多云",
+  "temp_max_c": 28,
   "temp_min_c": 19,
   "feels_like_c": 28,
   "humidity_pct": 72,
-  "updated_at": 1796054400
+  "observed_at": 1796054100,
+  "forecast_date": "2026-12-01",
+  "updated_at": 1796054400,
+  "source": "QWeather",
+  "attribution": "QWeather",
+  "is_stale": false,
+  "data_status": "ok"
 }
 ```
 
-要求：
+要求与供应商架构（参考实现位于 [backend/weather-gateway/](file:///Users/JethroLai/agy-test/anyuepixel/backend/weather-gateway/README.md)）：
 
-- 网关必须缓存，刷新间隔不短于 **30 分钟**，避免设备轮询击穿到供应商。
-- `temp_max_c`、`temp_min_c` 为向后兼容增量字段，供新版 Weather 视图底部显示当日最高/最低温；若缺省则端侧不显示假数值。
-- `updated_at` 是**数据本身的时间**，不是网关响应时间；设备据此区分实时与 `缓存` 标记。
+- **主供应商**：和风天气 QWeather（`QWeatherProvider`，`/v7/weather/now` + `/v7/weather/3d`，广州固定站 `101280101`）；网关负责 Gzip 解压、`X-QW-Api-Key` 或 **Ed25519 JWT** 鉴权与标准化映射，并保留 `refer` 来源归因。注意：免费额度为每月前 50,000 次请求 0 元，商业使用须遵守《和风天气开发者许可协议》并履行设备归因义务。
+- **备选商业源**：WeatherAPI.com（`WeatherApiProvider`，免费档含每月 100,000 次且官网明确允许商业用途，须标明 `Powered by WeatherAPI.com`）。通过 `WeatherProvider` 适配器抽象隔离，可零固件改动切换。
+- **双层城市缓存**：网关按 `city_id` 共享缓存，实况 TTL **30 分钟**、当日最高/最低预报 TTL **6 小时**；上游故障时允许降级返回缓存并标记 `is_stale=true` / `data_status="stale"`。
+- **设备侧安全**：`api_client` 支持可选 `CONFIG_ANYUE_API_DEVICE_TOKEN` Bearer 鉴权与 `X-Device-Id`，但不得写入第三方天气凭据。`CONFIG_ANYUE_API_BASE_URL` 留空时设备安全进入 `WEATHER_NOT_CONFIGURED`，绝不阻断本地时间与日历显示。
 
 ### 2.1b 日历与权威黄历（拟新增，Stage 3）
 

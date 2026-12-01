@@ -4,6 +4,7 @@
 #include "esp_log.h"
 #include "power_manager.h"
 #include "ui_hw_baseline.h"
+#include "ui_settings.h"
 #include "ui_wifi.h"
 
 static const char *TAG = "ui_gesture";
@@ -30,7 +31,9 @@ static lv_indev_t *find_pointer_indev(void)
 
 static bool modal_blocks_global_gesture(void)
 {
-    return ui_wifi_is_open() || ui_hw_baseline_is_diagnostics_open();
+    return ui_wifi_is_open() ||
+           ui_hw_baseline_is_diagnostics_open() ||
+           ui_settings_has_subpage_open();
 }
 
 static void poll_timer_cb(lv_timer_t *timer)

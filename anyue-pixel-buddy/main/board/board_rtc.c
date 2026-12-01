@@ -16,6 +16,21 @@ static const char *TAG = "board_rtc";
 static i2c_master_dev_handle_t s_rtc_dev = NULL;
 static bool s_rtc_ready = false;
 
+static bool bcd_to_dec_checked(uint8_t bcd, uint8_t min_val, uint8_t max_val, uint8_t *out)
+{
+    uint8_t hi = (uint8_t)(bcd >> 4);
+    uint8_t lo = (uint8_t)(bcd & 0x0FU);
+    if (hi > 9U || lo > 9U) {
+        return false;
+    }
+    uint8_t val = (uint8_t)(hi * 10U + lo);
+    if (val < min_val || val > max_val) {
+        return false;
+    }
+    *out = val;
+    return true;
+}
+
 static uint8_t bcd_to_dec(uint8_t bcd)
 {
     return (uint8_t)(((bcd >> 4) * 10U) + (bcd & 0x0FU));
@@ -103,20 +118,27 @@ esp_err_t board_rtc_get_time(struct tm *out_tm, bool *out_integrity_ok)
         return ret;
     }
 
-    bool integrity_ok = ((raw[0] & 0x80U) == 0U);
+    uint8_t sec = 0, min = 0, hour = 0, mday = 0, mon = 0, year = 0;
+    bool bcd_ok = bcd_to_dec_checked(raw[0] & 0x7FU, 0U, 59U, &sec) &&
+                  bcd_to_dec_checked(raw[1] & 0x7FU, 0U, 59U, &min) &&
+                  bcd_to_dec_checked(raw[2] & 0x3FU, 0U, 23U, &hour) &&
+                  bcd_to_dec_checked(raw[3] & 0x3FU, 1U, 31U, &mday) &&
+                  bcd_to_dec_checked(raw[5] & 0x1FU, 1U, 12U, &mon) &&
+                  bcd_to_dec_checked(raw[6], 0U, 99U, &year);
+
+    bool integrity_ok = ((raw[0] & 0x80U) == 0U) && bcd_ok;
     if (out_integrity_ok != NULL) {
         *out_integrity_ok = integrity_ok;
     }
 
     memset(out_tm, 0, sizeof(*out_tm));
-    out_tm->tm_sec = bcd_to_dec(raw[0] & 0x7FU);
-    out_tm->tm_min = bcd_to_dec(raw[1] & 0x7FU);
-    out_tm->tm_hour = bcd_to_dec(raw[2] & 0x3FU);
-    out_tm->tm_mday = bcd_to_dec(raw[3] & 0x3FU);
+    out_tm->tm_sec = (int)sec;
+    out_tm->tm_min = (int)min;
+    out_tm->tm_hour = (int)hour;
+    out_tm->tm_mday = (int)mday;
     out_tm->tm_wday = bcd_to_dec(raw[4] & 0x07U);
-    int mon = bcd_to_dec(raw[5] & 0x1FU);
-    out_tm->tm_mon = (mon > 0) ? (mon - 1) : 0;
-    out_tm->tm_year = (int)bcd_to_dec(raw[6]) + 100; // 2000 + YY - 1900
+    out_tm->tm_mon = (mon > 0U) ? (int)(mon - 1U) : 0;
+    out_tm->tm_year = (int)year + 100; // 2000 + YY - 1900
 
     return ESP_OK;
 }

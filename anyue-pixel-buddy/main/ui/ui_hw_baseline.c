@@ -10,8 +10,10 @@
 #include "board_imu.h"
 #include "board_rtc.h"
 #include "power_manager.h"
+#include "ui_fonts.h"
 #include "ui_settings.h"
 #include "ui_shell.h"
+#include "ui_theme.h"
 
 static const char *TAG = "ui_hw_baseline";
 
@@ -19,6 +21,7 @@ static const char *TAG = "ui_hw_baseline";
 #define BASELINE_REFRESH_MS     500U
 
 static lv_obj_t *s_diag = NULL;
+static lv_obj_t *s_font_diag = NULL;
 static lv_obj_t *s_pmu_line1_lbl = NULL;
 static lv_obj_t *s_pmu_line2_lbl = NULL;
 static lv_obj_t *s_rtc_lbl = NULL;
@@ -215,6 +218,31 @@ static void on_diag_back_clicked(lv_event_t *e)
     }
 }
 
+static void on_font_diag_open_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && s_font_diag != NULL) {
+        lv_obj_set_hidden(s_font_diag, false);
+        lv_obj_move_foreground(s_font_diag);
+    }
+}
+
+static void on_font_diag_back_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && s_font_diag != NULL) {
+        lv_obj_set_hidden(s_font_diag, true);
+    }
+}
+
+static void add_font_diag_label(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
+                                const char *text, const lv_font_t *font, uint32_t hex_color)
+{
+    lv_obj_t *lbl = lv_label_create(parent);
+    lv_label_set_text(lbl, text);
+    lv_obj_set_style_text_font(lbl, font, LV_PART_MAIN);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(hex_color), LV_PART_MAIN);
+    lv_obj_set_pos(lbl, x, y);
+}
+
 void ui_hw_baseline_create(void)
 {
     lv_obj_t *scr = lv_screen_active();
@@ -263,6 +291,22 @@ void ui_hw_baseline_create(void)
     lv_obj_t *diag_title = lv_label_create(diag_header);
     lv_label_set_text(diag_title, "HARDWARE DIAGNOSTICS");
     lv_obj_set_style_text_font(diag_title, &lv_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_align(diag_title, LV_ALIGN_CENTER, 0, 0);
+
+    lv_obj_t *font_btn = lv_button_create(diag_header);
+    lv_obj_set_size(font_btn, 92, 42);
+    lv_obj_set_ext_click_area(font_btn, 11);
+    lv_obj_align(font_btn, LV_ALIGN_RIGHT_MID, -10, 0);
+    lv_obj_set_style_bg_color(font_btn, lv_color_hex(0x0E7490), LV_PART_MAIN);
+    lv_obj_set_style_radius(font_btn, 10, LV_PART_MAIN);
+    lv_obj_set_style_shadow_width(font_btn, 0, LV_PART_MAIN);
+    lv_obj_add_event_cb(font_btn, on_font_diag_open_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *font_btn_lbl = lv_label_create(font_btn);
+    lv_label_set_text(font_btn_lbl, "Font");
+    lv_obj_set_style_text_font(font_btn_lbl, &lv_font_montserrat_22, LV_PART_MAIN);
+    lv_obj_set_style_text_color(font_btn_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
+    lv_obj_center(font_btn_lbl);
     lv_obj_set_style_text_color(diag_title, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
     lv_obj_align(diag_title, LV_ALIGN_CENTER, 24, 0);
 
@@ -344,6 +388,62 @@ void ui_hw_baseline_create(void)
     create_action_btn(io_card, "TAP +1", lv_color_hex(0xD92B2B),
                       290, 58, 132, 64, on_tap_clicked);
 
+    // 字体渲染专项诊断浮层（纯黑背景，覆盖 Test A-D）
+    s_font_diag = lv_obj_create(scr);
+    lv_obj_set_scrollable(s_font_diag, false);
+    lv_obj_set_size(s_font_diag, 480, 480);
+    lv_obj_set_pos(s_font_diag, 0, 0);
+    lv_obj_set_style_bg_color(s_font_diag, lv_color_hex(0x000000), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_font_diag, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_font_diag, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(s_font_diag, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(s_font_diag, 0, LV_PART_MAIN);
+    lv_obj_set_hidden(s_font_diag, true);
+
+    /* Test D (顶部) */
+    add_font_diag_label(s_font_diag, 16, 14, "笑虾虾 广州天气", ui_theme_font_body(), 0xFFFFFF);
+
+    lv_obj_t *f_back_btn = lv_button_create(s_font_diag);
+    lv_obj_set_size(f_back_btn, 96, 44);
+    lv_obj_set_ext_click_area(f_back_btn, 10);
+    lv_obj_align(f_back_btn, LV_ALIGN_TOP_RIGHT, -12, 8);
+    lv_obj_set_style_bg_color(f_back_btn, lv_color_hex(0x1E3A5F), LV_PART_MAIN);
+    lv_obj_set_style_radius(f_back_btn, 12, LV_PART_MAIN);
+    lv_obj_set_style_shadow_width(f_back_btn, 0, LV_PART_MAIN);
+    lv_obj_add_event_cb(f_back_btn, on_font_diag_back_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *f_back_lbl = lv_label_create(f_back_btn);
+    lv_label_set_text(f_back_lbl, "返回");
+    lv_obj_set_style_text_font(f_back_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(f_back_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
+    lv_obj_center(f_back_lbl);
+
+    /* Test A (内置无压缩字体) */
+    add_font_diag_label(s_font_diag, 16, 60, "ASCII: ABCxyz 012345 !?.,",
+                        &lv_font_montserrat_22, 0x93C5FD);
+
+    /* Test B (指定中文诊断串 - 36px/32px/30px) */
+    add_font_diag_label(s_font_diag, 16, 94, "中华人民共和国", ui_theme_font_page_title(), 0xFFFFFF);
+    add_font_diag_label(s_font_diag, 16, 142, "笑虾虾  广州天气晴朗", ui_theme_font_label(), 0xFDE047);
+    add_font_diag_label(s_font_diag, 16, 188, "字体渲染测试 1234567890",
+                        ui_theme_font_body(), 0xE2E8F0);
+
+    /* Test D (中部) */
+    add_font_diag_label(s_font_diag, 16, 238, "笑虾虾 广州天气晴朗", ui_theme_font_body(), 0x86EFAC);
+
+    /* Test C (宽间距孤立字形) */
+    add_font_diag_label(s_font_diag, 16, 286, "今   日   月   等   联   宜",
+                        ui_theme_font_label(), 0xFFFFFF);
+    add_font_diag_label(s_font_diag, 16, 332, "暂   未   同   步   校   时",
+                        ui_theme_font_body(), 0xCBD5E1);
+
+    /* 22px 兜底字库检查 */
+    add_font_diag_label(s_font_diag, 16, 378, "22px: 中华人民共和国 笑虾虾 广州天气",
+                        ui_font_cjk_22(), 0x94A3B8);
+
+    /* Test D (底部) */
+    add_font_diag_label(s_font_diag, 16, 424, "笑虾虾 广州天气晴朗", ui_theme_font_body(), 0xFCA5A5);
+
     // 初始化全屏系统设置面板（默认隐藏，位于最顶层）
     ui_settings_init(scr);
 
@@ -363,6 +463,9 @@ void ui_hw_baseline_show_diagnostics(void)
 
 void ui_hw_baseline_hide_diagnostics(void)
 {
+    if (s_font_diag != NULL) {
+        lv_obj_set_hidden(s_font_diag, true);
+    }
     if (s_diag == NULL) {
         return;
     }

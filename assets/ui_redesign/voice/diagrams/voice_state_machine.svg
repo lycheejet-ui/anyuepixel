@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040">
+  <defs>
+    <marker id="arrWhite" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#FAF7F0"/>
+    </marker>
+    <marker id="arrTeal" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#6ED3C5"/>
+    </marker>
+    <marker id="arrRed" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#FF4D57"/>
+    </marker>
+    <marker id="arrAmber" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#E6A94A"/>
+    </marker>
+    <marker id="arrJade" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#8AD4B5"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1040" fill="#0B1620"/>
+
+  <!-- Header -->
+  <text x="64" y="66" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="34" font-weight="700">笑虾虾语音助手 · Voice-First 完整状态转换与打断流程</text>
+  <text x="64" y="104" fill="#9BB0BC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="500">无语音转录文字 · 无聊天气泡 · 按住说话 → 松开思考 → 播报答案（支持播报中随时按住打断重录）</text>
+
+  <!-- 1. IDLE Box -->
+  <rect x="64" y="190" width="280" height="220" rx="26" fill="#131E29" stroke="#ED0006" stroke-width="2.5"/>
+  <text x="204" y="242" text-anchor="middle" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="30" font-weight="700">IDLE · 待机</text>
+  <text x="204" y="282" text-anchor="middle" fill="#D4DFE5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">笑虾虾正面友好待机</text>
+  <text x="204" y="314" text-anchor="middle" fill="#9BB0BC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">大号红麦克风 · 按住说话</text>
+  <rect x="86" y="340" width="236" height="48" rx="14" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="204" y="371" text-anchor="middle" fill="#FF8A8E" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">按下即锁定左右切页</text>
+
+  <!-- Arrow IDLE -> LISTENING -->
+  <line x1="348" y1="264" x2="466" y2="264" stroke="#FF4D57" stroke-width="3" marker-end="url(#arrRed)"/>
+  <text x="407" y="246" text-anchor="middle" fill="#FFB4B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">按住麦克风</text>
+
+  <!-- Arrow LISTENING -> IDLE (Cancel / Too Short) -->
+  <line x1="470" y1="336" x2="352" y2="336" stroke="#9BB0BC" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#arrWhite)"/>
+  <text x="411" y="364" text-anchor="middle" fill="#9BB0BC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="17">上滑取消 / 过短</text>
+
+  <!-- 2. LISTENING Box -->
+  <rect x="476" y="190" width="286" height="220" rx="26" fill="#131E29" stroke="#6ED3C5" stroke-width="2.5"/>
+  <text x="619" y="242" text-anchor="middle" fill="#6ED3C5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="30" font-weight="700">LISTENING · 聆听</text>
+  <text x="619" y="282" text-anchor="middle" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">笑虾虾倾听 · 动态声波</text>
+  <text x="619" y="314" text-anchor="middle" fill="#D4DFE5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">状态「我在听」· 松开结束</text>
+  <rect x="498" y="340" width="242" height="48" rx="14" fill="#0B1620" stroke="#6ED3C5" stroke-width="1.5"/>
+  <text x="619" y="371" text-anchor="middle" fill="#6ED3C5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">零语音转文字实时字幕</text>
+
+  <!-- Arrow LISTENING -> THINKING -->
+  <line x1="766" y1="300" x2="884" y2="300" stroke="#6ED3C5" stroke-width="3" marker-end="url(#arrTeal)"/>
+  <text x="825" y="282" text-anchor="middle" fill="#6ED3C5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">松开提交</text>
+
+  <!-- 3. THINKING Box -->
+  <rect x="894" y="190" width="280" height="220" rx="26" fill="#131E29" stroke="#365374" stroke-width="2.5"/>
+  <text x="1034" y="242" text-anchor="middle" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="30" font-weight="700">THINKING · 思考</text>
+  <text x="1034" y="282" text-anchor="middle" fill="#D4DFE5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">切换为 curious 表情</text>
+  <text x="1034" y="314" text-anchor="middle" fill="#9BB0BC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">三点轻动效 ·「想一想…」</text>
+  <rect x="916" y="340" width="236" height="48" rx="14" fill="#0B1620" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="1034" y="371" text-anchor="middle" fill="#9BB0BC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">不展示模型/API 工程术语</text>
+
+  <!-- Arrow THINKING -> SPEAKING -->
+  <line x1="1178" y1="270" x2="1282" y2="270" stroke="#FAF7F0" stroke-width="3" marker-end="url(#arrWhite)"/>
+  <text x="1230" y="252" text-anchor="middle" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">收到回答</text>
+
+  <!-- 4. SPEAKING Box -->
+  <rect x="1290" y="180" width="256" height="250" rx="26" fill="#131E29" stroke="#FAF7F0" stroke-width="2.5"/>
+  <text x="1418" y="232" text-anchor="middle" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="28" font-weight="700">SPEAKING · 回答</text>
+  <text x="1418" y="272" text-anchor="middle" fill="#6ED3C5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19" font-weight="600">笑虾虾说话 + 律动声波</text>
+  <text x="1418" y="304" text-anchor="middle" fill="#D4DFE5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">36/28px 核心答案 2–3 行</text>
+  <text x="1418" y="336" text-anchor="middle" fill="#9BB0BC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">语音播报完整详细内容</text>
+  <rect x="1310" y="358" width="216" height="50" rx="14" fill="#2A1219" stroke="#ED0006" stroke-width="1.5"/>
+  <text x="1418" y="390" text-anchor="middle" fill="#FFB4B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">按住打断 → 立即重录</text>
+
+  <!-- BARGE-IN LOOP: SPEAKING top -> LISTENING top -->
+  <path d="M 1418 176 L 1418 134 L 619 134 L 619 182" fill="none" stroke="#FF4D57" stroke-width="3" marker-end="url(#arrRed)"/>
+  <rect x="750" y="114" width="540" height="38" rx="19" fill="#2A1219" stroke="#FF4D57" stroke-width="1.5"/>
+  <text x="1020" y="140" text-anchor="middle" fill="#FFB4B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19" font-weight="600">播报中按住打断：停止 TTS 并直接进入新一轮录音</text>
+
+  <!-- END OF SPEECH & SUCCESS RETURN BUS -> IDLE -->
+  <path d="M 1360 434 L 1360 478 L 204 478 L 204 418" fill="none" stroke="#9BB0BC" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrWhite)"/>
+  <path d="M 940 554 L 940 478" fill="none" stroke="#8AD4B5" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <rect x="575" y="459" width="350" height="36" rx="18" fill="#131E29" stroke="#365374" stroke-width="1.5"/>
+  <text x="750" y="483" text-anchor="middle" fill="#D4DFE5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">播报/完成静默超时 → 返回待机态</text>
+
+  <!-- THINKING -> SUCCESS -->
+  <path d="M 1045 414 L 1045 550" fill="none" stroke="#8AD4B5" stroke-width="3" marker-end="url(#arrJade)"/>
+  <text x="1152" y="520" fill="#8AD4B5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">提醒 / 待办创建成功</text>
+
+  <!-- 5. SUCCESS Box -->
+  <rect x="880" y="558" width="330" height="190" rx="24" fill="#131E29" stroke="#8AD4B5" stroke-width="2.5"/>
+  <text x="1045" y="608" text-anchor="middle" fill="#8AD4B5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="28" font-weight="700">SUCCESS · 任务完成</text>
+  <text x="1045" y="646" text-anchor="middle" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">笑虾虾恢复开心表情</text>
+  <text x="1045" y="678" text-anchor="middle" fill="#D4DFE5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">「提醒已设置」「记好啦！」</text>
+  <text x="1045" y="714" text-anchor="middle" fill="#9BB0BC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">显示简短任务与时间 · 结束回待机</text>
+
+  <!-- ERROR Box (widened for comfortable margin) -->
+  <rect x="230" y="558" width="590" height="220" rx="24" fill="#131E29" stroke="#E6A94A" stroke-width="2.5"/>
+  <text x="525" y="606" text-anchor="middle" fill="#E6A94A" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="28" font-weight="700">ERROR · 友好异常状态（零错误码）</text>
+  <text x="262" y="648" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">• 麦不可用：麦克风不可用    • 断网：网络开小差了</text>
+  <text x="262" y="680" fill="#FAF7F0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">• 未听清：没听清，再说一次  • 失败：再试一次吧</text>
+  <text x="262" y="714" fill="#6ED3C5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="19">• TTS 失败：保留屏幕回答文本 + 简短「语音播报不可用」</text>
+  <text x="525" y="754" text-anchor="middle" fill="#FFB4B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">任意异常支持「按住重试」直接发起新录音</text>
+
+  <!-- LISTENING/THINKING/SPEAKING -> ERROR arrows -->
+  <path d="M 619 414 L 619 550" fill="none" stroke="#E6A94A" stroke-width="2.5" marker-end="url(#arrAmber)"/>
+  <text x="634" y="528" text-anchor="start" fill="#E6A94A" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" font-weight="600">麦不可用 / 没听清 / 断网</text>
+
+  <path d="M 1480 434 L 1480 806 L 525 806 L 525 784" fill="none" stroke="#E6A94A" stroke-width="2.5" marker-end="url(#arrAmber)"/>
+  <rect x="850" y="788" width="320" height="34" rx="17" fill="#131E29" stroke="#E6A94A" stroke-width="1.5"/>
+  <text x="1010" y="811" text-anchor="middle" fill="#E6A94A" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18">TTS 播报失败 → 保留屏幕答案</text>
+
+  <!-- ERROR -> LISTENING retry -->
+  <path d="M 230 630 L 180 630 L 180 510 L 555 510 L 555 418" fill="none" stroke="#FF4D57" stroke-width="2.5" marker-end="url(#arrRed)"/>
+  <rect x="122" y="556" width="116" height="34" rx="17" fill="#2A1219" stroke="#FF4D57" stroke-width="1.5"/>
+  <text x="180" y="579" text-anchor="middle" fill="#FFB4B8" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="17" font-weight="600">按住重试</text>
+
+  <!-- Footer: Compression & Invariants -->
+  <rect x="64" y="858" width="1482" height="140" rx="22" fill="#101A26" stroke="#2B425C" stroke-width="1.5"/>
+  <text x="96" y="898" fill="#6ED3C5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" font-weight="700">屏幕摘要展示与信息一致性原则（Voice First, Visual Feedback Second）</text>
+  <text x="96" y="936" fill="#D4DFE5" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">• 天气单行摘要  |  行情关键价/涨跌  |  复杂问题 2–3 行核心结论（28–36px，不滚屏不缩字）  |  待办提醒结果</text>
+  <text x="96" y="970" fill="#9BB0BC" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="20">• 屏幕摘要必须与语音播报内容完全一致，绝不改变事实；严格隔离：左/右滑切四模块、上滑进设置、按住麦克风绝对不误切页</text>
+</svg>

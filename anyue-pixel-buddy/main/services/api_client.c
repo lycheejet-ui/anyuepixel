@@ -14,6 +14,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_tls_errors.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -28,6 +29,30 @@ static const char *TAG = "api_client";
 
 static api_client_config_t s_cfg;
 static bool s_configured;
+static char s_device_id[36];
+static char s_auth_header[API_CLIENT_TOKEN_MAX + 12];
+
+static void init_device_identity(void)
+{
+    uint8_t mac[6] = {0};
+    if (esp_efuse_mac_get_default(mac) == ESP_OK) {
+        snprintf(s_device_id, sizeof(s_device_id),
+                 "00000000000000000000%02x%02x%02x%02x%02x%02x",
+                 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    } else {
+        snprintf(s_device_id, sizeof(s_device_id), "00000000000000000000000000000000");
+    }
+}
+
+static void attach_gateway_headers(esp_http_client_handle_t client)
+{
+    if (s_device_id[0] != '\0') {
+        esp_http_client_set_header(client, "X-Device-Id", s_device_id);
+    }
+    if (s_auth_header[0] != '\0') {
+        esp_http_client_set_header(client, "Authorization", s_auth_header);
+    }
+}
 
 typedef struct {
     char *buf;
@@ -135,6 +160,7 @@ static esp_err_t do_request(esp_http_client_method_t method, const char *path,
         return ESP_FAIL;
     }
 
+    attach_gateway_headers(client);
     if (method == HTTP_METHOD_POST) {
         esp_http_client_set_header(client, "Content-Type", "application/json");
         if (json_body != NULL) {
@@ -242,9 +268,13 @@ static esp_err_t request_with_retry(esp_http_client_method_t method, const char 
 
 esp_err_t api_client_init(const api_client_config_t *cfg)
 {
+    init_device_identity();
+
     if (cfg == NULL || cfg->base_url[0] == '\0') {
         s_configured = false;
         s_cfg.base_url[0] = '\0';
+        s_cfg.device_token[0] = '\0';
+        s_auth_header[0] = '\0';
         ESP_LOGW(TAG, "后端地址为空，网络功能保持禁用");
         return ESP_OK;
     }
@@ -256,6 +286,11 @@ esp_err_t api_client_init(const api_client_config_t *cfg)
     }
 
     s_cfg = *cfg;
+    if (s_cfg.device_token[0] != '\0') {
+        snprintf(s_auth_header, sizeof(s_auth_header), "Bearer %s", s_cfg.device_token);
+    } else {
+        s_auth_header[0] = '\0';
+    }
     if (s_cfg.timeout_ms == 0U) {
         s_cfg.timeout_ms = API_CLIENT_DEFAULT_TIMEOUT_MS;
     }
@@ -267,8 +302,9 @@ esp_err_t api_client_init(const api_client_config_t *cfg)
     }
     s_configured = true;
 
-    ESP_LOGI(TAG, "API 客户端就绪：%s（超时 %u ms，最多 %u 次）",
-             s_cfg.base_url, (unsigned)s_cfg.timeout_ms, (unsigned)s_cfg.max_attempts);
+    ESP_LOGI(TAG, "API 客户端就绪：%s（超时 %u ms，最多 %u 次，鉴权=%s）",
+             s_cfg.base_url, (unsigned)s_cfg.timeout_ms, (unsigned)s_cfg.max_attempts,
+             (s_auth_header[0] != '\0') ? "Bearer" : "无");
     return ESP_OK;
 }
 
@@ -338,6 +374,7 @@ esp_err_t api_client_post_binary(const char *path, const char *content_type,
         return ESP_FAIL;
     }
 
+    attach_gateway_headers(client);
     esp_http_client_set_header(client, "Content-Type", content_type);
     if (body != NULL && body_len > 0U) {
         esp_http_client_set_post_field(client, (const char *)body, (int)body_len);

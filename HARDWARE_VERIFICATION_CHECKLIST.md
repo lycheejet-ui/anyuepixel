@@ -1,7 +1,7 @@
 # ANYUE Pixel Buddy — Xiaoxiaxia Edition 真机烧录与验收清单
 
-> **固件构建状态**：`Compile PASS`（ESP-IDF `v6.0.2`，0 error / 0 项目警告）、`Unit Test PASS`（8 套主机侧纯 C 单元测试全过）、`Static Analysis PASS`  
-> **硬件实测状态**：**NOT RUN**（根据执行原则，重构阶段未自动烧录设备或擦除 Flash）
+> **固件构建状态**：`Compile PASS`（ESP-IDF `v6.0.2`，0 error / 0 项目警告）、`Host & Gateway Unit Test PASS`（9 套主机侧检验 + 后端网关单测全过）、`Live API Integration NOT CONFIGURED`、`Static Analysis PASS`  
+> **硬件实测状态**：**NOT RUN**（根据执行原则，未自动烧录设备或擦除 Flash）
 
 ---
 
@@ -10,7 +10,7 @@
 ```bash
 source ~/.espressif/tools/activate_idf_v6.0.2.sh
 cd anyue-pixel-buddy
-idf.py -B build_refactor -p <你的设备串口，例如 /dev/cu.usbmodemXXXX> flash monitor
+idf.py -B build_clean -p /dev/cu.usbmodem101 flash monitor
 ```
 
 > 安全提醒：**无需运行 `erase-flash`**；若需额外测试关机失败回滚，再单独执行：
@@ -36,10 +36,18 @@ idf.py -B build_refactor -p <你的设备串口，例如 /dev/cu.usbmodemXXXX> f
 - [ ] **摇晃与小憩/唤醒**：轻晃设备触发 `surprised`（`哇！`）；静置 90 s 进入 `sleepy`，再触或晃动播放 `wake-up`（`醒来啦`）。
 - [ ] **低电与后台暂停**：电量 `<15%` 且未充电进入 `low-battery`（`该休息啦`）；切出 Page 0 或息屏时帧动画与 10 Hz IMU 采样停止。
 
-### D. 模块 2 — 天气与日历（Weather & Calendar）
-- [ ] **默认 Weather 视图**：四层左对齐极简构图，`88 px` 大数字温度 + `°` 符号清晰无缺字，几何天气图标随 `icon` 切换 7 态背景渐变，底部展示 `最高 X°  最低 Y°`（断网或过期仅右上角轻标 `缓存`/`离线`）。
-- [ ] **同屏单击切换 Calendar**：释放轻触 `180 ms` 切换深墨青 + 香槟金日历页；左/右滑或上滑**不误触发**日历切换。
-- [ ] **离线农历与黄历降级**：公历/星期/1900–2100 农历精确吻合当日；无网络或网关未配时显示 `宜忌暂未同步` 而不虚构宜忌；越过 `00:00:00` 自动翻日。
+### D. 模块 2 — 时间同步、PCF85063 RTC 与天气日历 10 项硬件验收
+- [ ] **D1 开机 RTC 立即恢复**：先保证 RTC 已有效走时后断电/复位，开机未连网前进入 Calendar 页面即刻显示正确公历、星期与农历，日志打印 `RTC 读取成功并恢复系统时间`。
+- [ ] **D2 联网自动触发 SNTP**：连接 Wi-Fi 获取 IP 后串口日志打印 `Wi-Fi GOT_IP` → `SNTP 请求开始 (attempt=1, primary=ntp.tencent.com)` → `SNTP 同步成功`，不重复初始化 SNTP。
+- [ ] **D3 SNTP 与 PCF85063 一致性**：校时成功后系统 `CST-8` 时间与 `RTC 写入成功` 日志一致；偏差 `<2s` 时不反复每秒写 I²C。
+- [ ] **D4 自动获取广州天气**：部署后端网关并配置 `CONFIG_ANYUE_API_BASE_URL="https://..."` 后，联网自动请求 `GET /v1/weather?city_id=guangzhou`（`http=200`）并渲染广州天气、渐变背景与图标。
+- [ ] **D5 当前温与高低温范围**：屏幕主数字温度及底部 `最高 X°  最低 Y°` 与网关返回的 QWeather/WeatherAPI 数据吻合。
+- [ ] **D6 缓存命中与降级**：反复进入 Weather 页面在 30 分钟内复用缓存（不重复发请求）；超时/故障时显示上次有效缓存与 `缓存` 胶囊。
+- [ ] **D7 断网持续显示日期**：关闭路由器或开关断开 Wi-Fi，Calendar 页面继续正常走时与显示公历/星期/农历，Weather 保留缓存并显示 `离线`。
+- [ ] **D8 断网重连自动重校时与刷新**：恢复 Wi-Fi 后日志显示重新调用 `time_sync_request()` 与按过期情况决定刷新天气。
+- [ ] **D9 跨午夜翻日**：实测或模拟系统时间越过 `23:59:59 -> 00:00:00 CST` 后，公历、星期与农历自动切换至次日。
+- [ ] **D10 重启恢复时间**：断电 10 秒后上电（未自动连网），RTC OS 保持为 0 且立即恢复正确日期时间。
+- [ ] **未配置后端隔离检查**：在 `CONFIG_ANYUE_API_BASE_URL=""` 下，Weather 页显示 `待配置 / 未配置`，而 Calendar 页**仍正常显示公历+星期+农历**且无虚假黄历宜忌。
 
 ### E. 模块 3 — 极简三行股票行情（Market）
 - [ ] **三行排版与色彩**：默认 `上证指数 000001`、右融状态词、中间 `88 px` 等宽大价格、下方 `34 px` 涨跌；验证切换 `腾讯 HKEX:00700`（红涨绿跌）与 `高通 NASDAQ:QCOM`（绿涨红跌）。

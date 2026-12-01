@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 可编辑特效图层：WAKE-UP 温暖日出光线（背景层）+ 头顶早茶热气蒸汽（前景层） -->
+  <defs>
+    <radialGradient id="sunriseCore" cx="50%" cy="54%" r="48%">
+      <stop offset="0%" stop-color="#FFE08A" stop-opacity="0.65"/>
+      <stop offset="55%" stop-color="#FFB76B" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFB76B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="steamGrad" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#FFEED6" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+  <!-- 柔和晨曦日出光环与放射光束（置于角色后方） -->
+  <g id="sunrise_bg">
+    <circle cx="512" cy="520" r="460" fill="url(#sunriseCore)"/>
+    <g fill="#FFD17A" opacity="0.24">
+      <polygon points="512,500 455,60 569,60"/>
+      <polygon points="512,500 175,115 270,65"/>
+      <polygon points="512,500 754,65 849,115"/>
+      <polygon points="512,500 60,340 95,240"/>
+      <polygon points="512,500 929,240 964,340"/>
+    </g>
+  </g>
+  <!-- 广式早茶出笼热气蒸汽（虾饺头顶上方飘起，不遮挡五官） -->
+  <g id="dimsum_steam" stroke="#570706" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="url(#steamGrad)">
+    <path d="M405,148 C375,126 382,92 414,88 C422,58 468,58 476,88 C504,92 508,128 480,148 C462,158 424,158 405,148 Z" opacity="0.88"/>
+    <path d="M555,134 C532,116 538,88 564,84 C572,60 610,60 616,84 C638,88 642,118 618,134 C602,142 572,142 555,134 Z" opacity="0.85"/>
+    <path d="M492,62 C474,48 480,26 502,24 C508,8 536,8 542,24 C560,26 564,50 544,62 Z" opacity="0.72"/>
+  </g>
+</svg>

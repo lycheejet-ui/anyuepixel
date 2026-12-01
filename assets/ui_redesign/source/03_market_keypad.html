@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>03_market_keypad</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'Noto Sans SC', 'Hiragino Sans GB', 'Helvetica Neue', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 20;
+  }
+
+
+            .wrap {
+              height: 480px;
+              padding: 18px 20px 18px 20px;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+            }
+            .top {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              height: 48px;
+            }
+            .title {
+              font-size: 28px;
+              font-weight: 700;
+              color: #F8FAFC;
+            }
+            .cancel {
+              min-width: 84px;
+              height: 48px;
+              padding: 0 18px;
+              border-radius: 24px;
+              background: rgba(255, 255, 255, 0.09);
+              border: 1.5px solid rgba(255, 255, 255, 0.16);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 22px;
+              font-weight: 600;
+              color: #CBD5E1;
+            }
+            .digits {
+              display: grid;
+              grid-template-columns: repeat(6, 1fr);
+              gap: 8px;
+              height: 66px;
+            }
+            .slot {
+              border-radius: 14px;
+              background: rgba(255, 255, 255, 0.07);
+              border: 1.5px solid rgba(255, 255, 255, 0.16);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 36px;
+              font-weight: 700;
+              color: #F8FAFC;
+            }
+            .slot.focus {
+              border: 2px solid #ED0006;
+              background: rgba(237, 0, 6, 0.12);
+            }
+            .keypad {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 10px;
+            }
+            .key {
+              height: 68px;
+              border-radius: 16px;
+              background: rgba(255, 255, 255, 0.09);
+              border: 1px solid rgba(255, 255, 255, 0.12);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 30px;
+              font-weight: 700;
+              color: #F8FAFC;
+            }
+            .key.fn {
+              background: rgba(255, 255, 255, 0.05);
+              font-size: 26px;
+              color: #CBD5E1;
+            }
+            .key.ok {
+              background: #ED0006;
+              border-color: #FF3B42;
+              font-size: 26px;
+              color: #FFFFFF;
+            }
+            
+</style>
+</head>
+<body>
+
+            <div class="wrap">
+              <div class="top">
+                <div class="title">输入代码</div>
+                <div class="cancel">取消</div>
+              </div>
+              <div class="digits">
+                <div class="slot">6</div>
+                <div class="slot">0</div>
+                <div class="slot">0</div>
+                <div class="slot">5</div>
+                <div class="slot">1</div>
+                <div class="slot focus">9</div>
+              </div>
+              <div class="keypad">
+                <div class="key">1</div>
+                <div class="key">2</div>
+                <div class="key">3</div>
+                <div class="key">4</div>
+                <div class="key">5</div>
+                <div class="key">6</div>
+                <div class="key">7</div>
+                <div class="key">8</div>
+                <div class="key">9</div>
+                <div class="key fn">退格</div>
+                <div class="key">0</div>
+                <div class="key ok">确定</div>
+              </div>
+            </div>
+            
+</body>
+</html>

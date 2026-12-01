@@ -2,10 +2,6 @@
 
 /*
  * 统一视觉主题与字体管理入口（Theme / Typography Manager）
- *
- * - 集中提供 480×480 AMOLED 规范色彩与字体回退链，避免各页面各自管理字体。
- * - Stage 1 复用既有构建期 Noto Sans SC C 字库；Stages 2–5 升级 26/32/64/96 px 字体时
- *   直接在本模块替换挂载，上层页面零接口改动。
  */
 
 #include "lvgl.h"
@@ -28,15 +24,17 @@ extern "C" {
 #define UI_THEME_COLOR_MARKET_GREEN 0x4DC496
 #define UI_THEME_COLOR_AMBER        0xE6A94A
 
-/**
- * @brief 初始化主题与统一字体回退链
- */
 void ui_theme_init(void);
 
-const lv_font_t *ui_theme_font_title(void);
-const lv_font_t *ui_theme_font_body(void);
-const lv_font_t *ui_theme_font_num_lg(void);
-const lv_font_t *ui_theme_font_num_md(void);
+const lv_font_t *ui_theme_font_page_title(void); /* 36px SemiBold */
+const lv_font_t *ui_theme_font_title(void);      /* 36px SemiBold */
+const lv_font_t *ui_theme_font_label(void);      /* 32px SemiBold */
+const lv_font_t *ui_theme_font_body(void);       /* 30px Medium */
+const lv_font_t *ui_theme_font_sub(void);        /* 24px Medium */
+const lv_font_t *ui_theme_font_meta(void);       /* 22px Medium */
+const lv_font_t *ui_theme_font_num_lg(void);     /* 96px SemiBold */
+const lv_font_t *ui_theme_font_num_56(void);     /* 56px SemiBold */
+const lv_font_t *ui_theme_font_num_md(void);     /* 36px SemiBold */
 
 #ifdef __cplusplus
 }

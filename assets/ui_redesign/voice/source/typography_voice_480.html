@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>typography_voice_480</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #FAF7F0;
+    font-family: 'PingFang SC', 'SF Pro Display', 'Noto Sans SC', 'Hiragino Sans GB', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .widget-card {
+    position: absolute;
+    inset: 8px;
+    border-radius: 46px;
+    overflow: hidden;
+    background: linear-gradient(155deg, #131E29 0%, #0E1721 56%, #0B121A 100%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 30;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    z-index: 30;
+  }
+
+
+            .wrap {
+              height: 480px;
+              padding: 16px 22px;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+            }
+            .hdr {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              padding-bottom: 6px;
+              border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+            }
+            .hdr-t { font-size: 22px; font-weight: 700; color: #6ED3C5; }
+            .hdr-b { font-size: 20px; font-weight: 600; color: #E2C68D; }
+            .row { display: flex; align-items: baseline; gap: 12px; }
+            .sz { min-width: 60px; font-size: 20px; font-weight: 600; color: #9BB0BC; }
+            .t36 { font-size: 36px; font-weight: 700; line-height: 1.15; color: #FAF7F0; }
+            .t30 { font-size: 30px; font-weight: 700; line-height: 1.18; color: #6ED3C5; }
+            .t28 { font-size: 28px; font-weight: 500; line-height: 1.25; color: #D4DFE5; }
+            .t26 { font-size: 26px; font-weight: 600; line-height: 1.2; color: #FAF7F0; }
+            .t24 { font-size: 24px; font-weight: 500; line-height: 1.2; color: #9BB0BC; }
+            .t22 { font-size: 22px; font-weight: 600; line-height: 1.2; color: #E6A94A; }
+            
+</style>
+</head>
+<body>
+
+            <div class="wrap">
+              <div class="hdr">
+                <span class="hdr-t">笑虾虾语音 1:1 字体验收</span>
+                <span class="hdr-b">≥22px</span>
+              </div>
+              <div class="row"><span class="sz">36px</span><span class="t36">广州今天多云（核心答案）</span></div>
+              <div class="row"><span class="sz">30px</span><span class="t30">我在听 · 想一想…（状态）</span></div>
+              <div class="row"><span class="sz">28px</span><span class="t28">20° ~ 26°，体感舒适（正文）</span></div>
+              <div class="row"><span class="sz">26px</span><span class="t26">按住说话 · 再试一次吧</span></div>
+              <div class="row"><span class="sz">24px</span><span class="t24">松开结束 · 按住打断（操作）</span></div>
+              <div class="row"><span class="sz">22px</span><span class="t22">语音播报不可用 · 网络开小差了</span></div>
+            </div>
+            
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>calendar_today</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'SF Pro Display', 'Noto Sans SC', 'Hiragino Sans GB', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .widget-card {
+    position: absolute;
+    inset: 8px;
+    border-radius: 46px;
+    overflow: hidden;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 30;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.30);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    z-index: 30;
+  }
+
+
+        .cal-bg {
+          background: linear-gradient(155deg, #101E25 0%, #152B34 52%, #0D1920 100%);
+          border: 1px solid rgba(226, 198, 141, 0.22);
+          padding: 40px 38px 54px 38px;
+          display: flex;
+          flex-direction: column;
+        }
+        .champ-glow {
+          position: absolute;
+          top: -60px;
+          right: -60px;
+          width: 260px;
+          height: 260px;
+          border-radius: 999px;
+          background: radial-gradient(circle, rgba(226, 198, 141, 0.11) 0%, transparent 70%);
+          pointer-events: none;
+        }
+        .date-hero {
+          position: relative;
+          z-index: 10;
+          font-size: 70px;
+          font-weight: 500;
+          line-height: 1.06;
+          color: #FAF6EE;
+          letter-spacing: -1px;
+        }
+        .weekday {
+          position: relative;
+          z-index: 10;
+          margin-top: 14px;
+          font-size: 32px;
+          font-weight: 600;
+          color: #E2C68D;
+        }
+        .lunar {
+          position: relative;
+          z-index: 10;
+          margin-top: 12px;
+          font-size: 28px;
+          font-weight: 500;
+          color: #D8D2C5;
+        }
+        .divider {
+          position: relative;
+          z-index: 10;
+          margin: 30px 0 24px 0;
+          height: 1px;
+          background: linear-gradient(90deg, rgba(226, 198, 141, 0.42), rgba(226, 198, 141, 0.04));
+        }
+        .almanac {
+          position: relative;
+          z-index: 10;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+        .alm-row {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+        }
+        .badge-yi, .badge-ji {
+          width: 40px;
+          height: 36px;
+          border-radius: 10px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 23px;
+          font-weight: 700;
+          flex-shrink: 0;
+        }
+        .badge-yi {
+          background: rgba(126, 200, 169, 0.16);
+          border: 1px solid rgba(126, 200, 169, 0.48);
+          color: #8AD4B5;
+        }
+        .badge-ji {
+          background: rgba(217, 120, 108, 0.16);
+          border: 1px solid rgba(217, 120, 108, 0.48);
+          color: #E0877B;
+        }
+        .alm-txt-yi {
+          font-size: 25px;
+          font-weight: 500;
+          color: #E6ECE8;
+        }
+        .alm-txt-ji {
+          font-size: 25px;
+          font-weight: 500;
+          color: #DFD6D1;
+        }
+        .alm-unavailable {
+          position: relative;
+          z-index: 10;
+          margin-top: 8px;
+          font-size: 22px;
+          font-weight: 500;
+          color: rgba(216, 210, 197, 0.56);
+        }
+        
+</style>
+</head>
+<body>
+
+        <div class="widget-card cal-bg">
+          <div class="champ-glow"></div>
+          <div class="date-hero">12月1日</div>
+          <div class="weekday">星期二</div>
+          <div class="lunar">农历十月廿三</div>
+          
+          <div class="divider"></div>
+          <div class="almanac">
+            <div class="alm-row">
+              <span class="badge-yi">宜</span>
+              <span class="alm-txt-yi">祭祀 · 出行</span>
+            </div>
+            <div class="alm-row">
+              <span class="badge-ji">忌</span>
+              <span class="alm-txt-ji">动土 · 安葬</span>
+            </div>
+          </div>
+        
+        </div>
+        <div class="dots"><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div><div class="swipe-cue"></div>
+        
+</body>
+</html>

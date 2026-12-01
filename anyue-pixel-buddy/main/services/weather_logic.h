@@ -31,6 +31,14 @@ typedef enum {
     WEATHER_STATUS_ERROR,            /*!< 请求失败且尚无有效缓存 */
 } weather_status_t;
 
+/* 兼容规格文档状态命名 */
+#define WEATHER_NOT_CONFIGURED WEATHER_STATUS_UNCONFIGURED
+#define WEATHER_LOADING        WEATHER_STATUS_LOADING
+#define WEATHER_READY          WEATHER_STATUS_OK
+#define WEATHER_CACHED         WEATHER_STATUS_STALE
+#define WEATHER_OFFLINE        WEATHER_STATUS_OFFLINE
+#define WEATHER_ERROR          WEATHER_STATUS_ERROR
+
 typedef enum {
     WEATHER_ERR_NONE = 0,
     WEATHER_ERR_UNCONFIGURED,
@@ -124,7 +132,12 @@ weather_fetch_outcome_t weather_classify_http_result(int esp_err_val,
                                                      bool parse_ok);
 
 /**
- * @brief 根据 OpenWeatherMap icon 代码映射 7 态天气视觉主题
+ * @brief 根据连续失败次数计算指数退避秒数（30s -> 60s -> 120s -> 300s -> 600s）
+ */
+uint32_t weather_backoff_delay_sec(uint8_t consecutive_failures);
+
+/**
+ * @brief 根据 OpenWeatherMap / QWeather 图标代码映射 7 态天气视觉主题
  */
 weather_theme_id_t weather_theme_from_icon(const char *icon);
 

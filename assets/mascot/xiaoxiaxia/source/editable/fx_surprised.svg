@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- 可编辑特效图层：SURPRISED 感叹号、放射线与汗滴 -->
+  <g id="burst_lines" stroke="#FFD166" stroke-width="9" stroke-linecap="round">
+    <line x1="165" y1="185" x2="105" y2="145"/>
+    <line x1="140" y1="265" x2="72" y2="255"/>
+    <line x1="175" y1="345" x2="115" y2="380"/>
+    <line x1="855" y1="335" x2="918" y2="365"/>
+    <line x1="878" y1="255" x2="945" y2="255"/>
+  </g>
+  <g id="exclaim_main" transform="translate(835, 175) rotate(10)">
+    <path d="M-12,-66 L12,-66 L7,14 L-7,14 Z"
+          fill="#FF5A5F" stroke="#570706" stroke-width="7" stroke-linejoin="round"/>
+    <circle cx="0" cy="40" r="12" fill="#FF5A5F" stroke="#570706" stroke-width="7"/>
+  </g>
+  <g id="exclaim_sub" transform="translate(175, 165) rotate(-14) scale(0.75)">
+    <path d="M-12,-66 L12,-66 L7,14 L-7,14 Z"
+          fill="#FFD166" stroke="#570706" stroke-width="7.5" stroke-linejoin="round"/>
+    <circle cx="0" cy="40" r="12" fill="#FFD166" stroke="#570706" stroke-width="7.5"/>
+  </g>
+  <g id="sweat_drops">
+    <path d="M185,435 C185,435 152,475 162,495 C170,512 198,512 206,495 C216,475 185,435 185,435 Z"
+          fill="#8BE9FD" stroke="#570706" stroke-width="5.5" stroke-linejoin="round"/>
+    <path d="M845,445 C845,445 818,480 826,498 C833,512 857,512 864,498 C872,480 845,445 845,445 Z"
+          fill="#8BE9FD" stroke="#570706" stroke-width="5.5" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -30,6 +30,11 @@ typedef struct {
 } calendar_lunar_date_t;
 
 typedef enum {
+    CALENDAR_READY = 0,               /*!< 公历、星期与离线农历计算就绪 */
+    CALENDAR_DATA_ERROR = 1,          /*!< 系统时间无效或农历超出支持年份范围 */
+} calendar_state_t;
+
+typedef enum {
     CALENDAR_ALMANAC_UNAVAILABLE = 0, /*!< 未配置 / 离线 / 当日宜忌暂未同步 */
     CALENDAR_ALMANAC_LOADING,         /*!< 正在后台拉取当日宜忌 */
     CALENDAR_ALMANAC_OK,              /*!< 已获得与当日日期匹配的权威宜忌 */

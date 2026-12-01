@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=480, initial-scale=1.0" />
+<title>weather_sunny</title>
+<style>
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body {
+    width: 480px;
+    height: 480px;
+    overflow: hidden;
+    background: #0B1620;
+    color: #F8FAFC;
+    font-family: 'PingFang SC', 'SF Pro Display', 'Noto Sans SC', 'Hiragino Sans GB', sans-serif;
+    font-variant-numeric: tabular-nums;
+    position: relative;
+  }
+  .widget-card {
+    position: absolute;
+    inset: 8px;
+    border-radius: 46px;
+    overflow: hidden;
+  }
+  .dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    z-index: 30;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.30);
+  }
+  .dot.active {
+    width: 24px;
+    background: #ED0006;
+  }
+  .swipe-cue {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 6px;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    z-index: 30;
+  }
+
+
+        .card-bg {
+          background: linear-gradient(142deg, #1E74CF 0%, #3E9CE6 54%, #E7A854 100%);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          padding: 36px 38px 54px 38px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+        .top-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          position: relative;
+          z-index: 10;
+        }
+        .loc {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 28px;
+          font-weight: 600;
+          color: #FFFFFF;
+          max-width: 310px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .cache-pill {
+          height: 38px;
+          padding: 0 14px;
+          border-radius: 19px;
+          background: rgba(11, 22, 32, 0.42);
+          border: 1px solid rgba(251, 191, 36, 0.55);
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 20px;
+          font-weight: 600;
+          color: #FDE68A;
+          flex-shrink: 0;
+        }
+        .cache-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 999px;
+          background: #FBBF24;
+        }
+        .temp {
+          margin-top: 2px;
+          font-size: 96px;
+          font-weight: 300;
+          line-height: 1.02;
+          letter-spacing: -2px;
+          color: #FFFFFF;
+          position: relative;
+          z-index: 10;
+        }
+        .bottom-group {
+          position: relative;
+          z-index: 10;
+          margin-top: auto;
+        }
+        .icon-wrap {
+          width: 58px;
+          height: 54px;
+          display: flex;
+          align-items: center;
+        }
+        .cond {
+          margin-top: 6px;
+          font-size: 28px;
+          font-weight: 600;
+          color: #FFFFFF;
+        }
+        .minmax {
+          margin-top: 10px;
+          display: flex;
+          align-items: baseline;
+          font-size: 26px;
+          font-weight: 500;
+          color: #FFFFFF;
+        }
+        .mm-lbl {
+          color: rgba(255, 255, 255, 0.80);
+          margin-right: 6px;
+        }
+        .mm-val {
+          color: #FFFFFF;
+          font-weight: 600;
+        }
+        .mm-gap {
+          width: 24px;
+          display: inline-block;
+        }
+        
+</style>
+</head>
+<body>
+
+        <div class="widget-card card-bg">
+          
+        <div style="position:absolute;top:-70px;right:-70px;width:290px;height:290px;border-radius:999px;background:radial-gradient(circle, rgba(255,224,130,0.46) 0%, rgba(255,193,77,0.12) 48%, transparent 72%);pointer-events:none;"></div>
+        
+          <div>
+            <div class="top-row">
+              <div class="loc"><span>广州市天河区</span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;">
+  <path d="M20.5 3.5L3.5 10.8L10.8 13.2L13.2 20.5L20.5 3.5Z" fill="#FFFFFF" fill-opacity="0.95"/>
+</svg>
+</div>
+              
+            </div>
+            <div class="temp">28°</div>
+          </div>
+          <div class="bottom-group">
+            <div class="icon-wrap">
+    <svg width="54" height="54" viewBox="0 0 56 56" fill="none">
+      <defs>
+        <radialGradient id="sunG" cx="40%" cy="35%" r="60%">
+          <stop offset="0%" stop-color="#FFF4B8"/>
+          <stop offset="55%" stop-color="#FFD147"/>
+          <stop offset="100%" stop-color="#F59E0B"/>
+        </radialGradient>
+      </defs>
+      <circle cx="28" cy="28" r="14.5" fill="url(#sunG)"/>
+      <path d="M28 5V10M28 46V51M5 28H10M46 28H51M11.7 11.7L15.3 15.3M40.7 40.7L44.3 44.3M44.3 11.7L40.7 15.3M15.3 40.7L11.7 44.3" stroke="#FFE17D" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>
+    </div>
+            <div class="cond">晴</div>
+            <div class="minmax">
+              <span class="mm-lbl">最高</span><span class="mm-val">30°</span>
+              <span class="mm-gap"></span>
+              <span class="mm-lbl">最低</span><span class="mm-val">21°</span>
+            </div>
+          </div>
+        </div>
+        <div class="dots"><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div><div class="swipe-cue"></div>
+        
+</body>
+</html>
