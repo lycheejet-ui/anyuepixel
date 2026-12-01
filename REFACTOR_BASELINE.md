@@ -56,8 +56,9 @@ app_main.c
 | Stage 1：四模块全屏 Shell 与手势仲裁 | 完成 (`4ecfe7c`) | Compile PASS（`3,247,904 B` / DIRAM `125,281 B`）；**Unit Test PASS** (`test_ui_gesture_and_nav`)；Hardware NOT RUN |
 | **Stage 2：笑虾虾吉祥物迁移** | 完成 (`fc8225c`) | Compile PASS（`4,062,112 B` / DIRAM `124,657 B`）；**Unit Test PASS** (`test_mascot_pack_and_state`)；Hardware NOT RUN |
 | **Stage 3：天气与日历双模式（`ui_weather_calendar`）** | 完成 (`beb287f`) | Compile PASS（`3,477,920 B` / 59% 空闲 / DIRAM `124,849 B`）；**Unit Test PASS** (`test_weather_calendar_stage3`)；Hardware NOT RUN |
-| **Stage 4：极简三行股票行情（`ui_market`）** | **完成** | **Compile PASS**（0 project warnings，`anyue_pixel_buddy.bin` `3,536,000 B` 占 `factory` 42% / **58% 空闲**，`DIRAM` `125,553 / 341,760 B` 余 `216,207 B`）；**Unit Test PASS**（6 套全过含 `test_market_stage4` A/港/美股涨跌色、定点格式化、lookup 歧义与状态徽标）；Hardware NOT RUN |
-| Stage 5：笑虾虾语音助手（`ui_voice` + 裸 WAV 上传） | 占位壳已就位 | 待 Stage 5 实施 |
+| **Stage 4：极简三行股票行情（`ui_market`）** | 完成 (`026ad33`) | Compile PASS（`3,536,000 B` / 58% 空闲 / DIRAM `125,553 B`）；**Unit Test PASS** (`test_market_stage4`)；Hardware NOT RUN |
+| **Stage 5：笑虾虾语音助手（`ui_voice` + 裸 WAV）** | **完成** | **Compile PASS**（0 project warnings，`anyue_pixel_buddy.bin` `3,546,224 B` 占 `factory` 42% / **58% 空闲**，`DIRAM` `126,049 / 341,760 B` 余 `215,711 B`）；**Unit Test PASS**（7 套全过含 `test_voice_stage5` 16 kHz 单声道 WAV 头/chunk 跳过、白名单 action、HTTPS TTS 与零错误码映射）；Hardware NOT RUN |
+| Stage 6–7：全中文大砖块 Settings、大字库 CJK 与联合验收 | 现行设置覆盖层运行中 | 待 Stage 6–7 实施 |
 
 ---
 

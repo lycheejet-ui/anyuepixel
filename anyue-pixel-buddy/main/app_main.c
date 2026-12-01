@@ -21,6 +21,7 @@
 #include "time_sync.h"
 #include "ui_hw_baseline.h"
 #include "ui_splash.h"
+#include "voice_service.h"
 #include "weather_service.h"
 #include "wifi_manager.h"
 
@@ -87,6 +88,9 @@ void app_main(void)
     }
     if (market_service_init() != ESP_OK) {
         ESP_LOGW(TAG, "行情服务初始化失败");
+    }
+    if (voice_service_init() != ESP_OK) {
+        ESP_LOGW(TAG, "语音服务初始化失败");
     }
 
     // 7. 在 LVGL 互斥锁保护下构建主界面与开机品牌动画

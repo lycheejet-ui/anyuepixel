@@ -33,6 +33,7 @@ typedef struct {
     char *buf;
     size_t cap;
     size_t len;
+    bool binary_mode;
     bool truncated;
     bool tls_error;
     bool cert_error;
@@ -60,6 +61,19 @@ static esp_err_t http_event_handler(esp_http_client_event_t *evt)
     }
 
     if (evt->event_id != HTTP_EVENT_ON_DATA || evt->data_len <= 0) {
+        return ESP_OK;
+    }
+
+    if (ctx->binary_mode) {
+        size_t room = (ctx->len < ctx->cap) ? (ctx->cap - ctx->len) : 0U;
+        size_t copy = ((size_t)evt->data_len < room) ? (size_t)evt->data_len : room;
+        if (copy > 0U && ctx->buf != NULL) {
+            memcpy(ctx->buf + ctx->len, evt->data, copy);
+            ctx->len += copy;
+        }
+        if ((size_t)evt->data_len > copy) {
+            ctx->truncated = true;
+        }
         return ESP_OK;
     }
 
@@ -277,4 +291,126 @@ esp_err_t api_client_post(const char *path, const char *json_body,
                           char *resp, size_t resp_size, api_client_result_t *result)
 {
     return request_with_retry(HTTP_METHOD_POST, path, json_body, resp, resp_size, result);
+}
+
+esp_err_t api_client_post_binary(const char *path, const char *content_type,
+                                 const uint8_t *body, size_t body_len,
+                                 char *resp, size_t resp_size,
+                                 api_client_result_t *result)
+{
+    if (!s_configured) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (path == NULL || path[0] != '/' || content_type == NULL ||
+        (body == NULL && body_len > 0U)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    char url[API_CLIENT_URL_BUILD_MAX];
+    int written = snprintf(url, sizeof(url), "%s%s", s_cfg.base_url, path);
+    if (written <= 0 || (size_t)written >= sizeof(url)) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+
+    resp_ctx_t ctx = {
+        .buf = resp,
+        .cap = resp_size,
+        .len = 0,
+        .binary_mode = false,
+    };
+    if (resp != NULL && resp_size > 0U) {
+        resp[0] = '\0';
+    }
+
+    esp_http_client_config_t http_cfg = {
+        .url = url,
+        .method = HTTP_METHOD_POST,
+        .timeout_ms = 15000,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .event_handler = http_event_handler,
+        .user_data = &ctx,
+        .keep_alive_enable = false,
+        .disable_auto_redirect = false,
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&http_cfg);
+    if (client == NULL) {
+        return ESP_FAIL;
+    }
+
+    esp_http_client_set_header(client, "Content-Type", content_type);
+    if (body != NULL && body_len > 0U) {
+        esp_http_client_set_post_field(client, (const char *)body, (int)body_len);
+    }
+
+    esp_err_t err = esp_http_client_perform(client);
+    int status = (err == ESP_OK) ? esp_http_client_get_status_code(client) : 0;
+    esp_http_client_cleanup(client);
+
+    if (result != NULL) {
+        result->http_status = status;
+        result->body_len = (int)ctx.len;
+        result->attempts = 1U;
+        result->truncated = ctx.truncated;
+        result->tls_error = ctx.tls_error;
+    }
+    if (ctx.truncated && err == ESP_OK) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    return err;
+}
+
+esp_err_t api_client_download_url(const char *https_url,
+                                  uint8_t *out_buf, size_t max_bytes,
+                                  size_t *out_len, api_client_result_t *result)
+{
+    if (out_len != NULL) {
+        *out_len = 0U;
+    }
+    if (https_url == NULL || out_buf == NULL || max_bytes == 0U ||
+        strncmp(https_url, "https://", 8) != 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    resp_ctx_t ctx = {
+        .buf = (char *)out_buf,
+        .cap = max_bytes,
+        .len = 0,
+        .binary_mode = true,
+    };
+
+    esp_http_client_config_t http_cfg = {
+        .url = https_url,
+        .method = HTTP_METHOD_GET,
+        .timeout_ms = 12000,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .event_handler = http_event_handler,
+        .user_data = &ctx,
+        .keep_alive_enable = false,
+        .disable_auto_redirect = false,
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&http_cfg);
+    if (client == NULL) {
+        return ESP_FAIL;
+    }
+
+    esp_err_t err = esp_http_client_perform(client);
+    int status = (err == ESP_OK) ? esp_http_client_get_status_code(client) : 0;
+    esp_http_client_cleanup(client);
+
+    if (out_len != NULL) {
+        *out_len = ctx.len;
+    }
+    if (result != NULL) {
+        result->http_status = status;
+        result->body_len = (int)ctx.len;
+        result->attempts = 1U;
+        result->truncated = ctx.truncated;
+        result->tls_error = ctx.tls_error;
+    }
+    if (ctx.truncated && err == ESP_OK) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    return err;
 }

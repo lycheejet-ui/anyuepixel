@@ -214,3 +214,123 @@ esp_err_t board_audio_sample_mic_rms(uint16_t *out_rms)
     ESP_LOGI(TAG, "单次麦克风采样 RMS=%u", (unsigned)*out_rms);
     return ESP_OK;
 }
+
+esp_err_t board_audio_record_pcm(int16_t *out_mono_pcm,
+                                 size_t max_samples,
+                                 size_t *out_samples,
+                                 volatile bool *stop_flag,
+                                 volatile uint16_t *out_live_rms)
+{
+    if (out_mono_pcm == NULL || out_samples == NULL || max_samples == 0U) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    *out_samples = 0U;
+    if (out_live_rms != NULL) {
+        *out_live_rms = 0U;
+    }
+    if (!s_audio_ready || s_mic_dev == NULL || s_audio_mutex == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    xSemaphoreTake(s_audio_mutex, portMAX_DELAY);
+
+    esp_codec_dev_sample_info_t fs = {
+        .bits_per_sample = AUDIO_BITS_PER_SAMPLE,
+        .channel = AUDIO_CHANNELS,
+        .sample_rate = AUDIO_SAMPLE_RATE,
+    };
+
+    if (esp_codec_dev_open(s_mic_dev, &fs) != ESP_CODEC_DEV_OK) {
+        xSemaphoreGive(s_audio_mutex);
+        ESP_LOGE(TAG, "打开 ES7210 录音通道失败");
+        return ESP_FAIL;
+    }
+    esp_codec_dev_set_in_gain(s_mic_dev, AUDIO_MIC_GAIN_DB);
+
+    int16_t stereo_chunk[AUDIO_MIC_READ_FRAMES * AUDIO_CHANNELS];
+    size_t captured = 0U;
+    esp_err_t ret = ESP_OK;
+
+    while (captured < max_samples) {
+        if (stop_flag != NULL && *stop_flag) {
+            break;
+        }
+        int rc = esp_codec_dev_read(s_mic_dev, stereo_chunk, sizeof(stereo_chunk));
+        if (rc != ESP_CODEC_DEV_OK) {
+            ret = ESP_FAIL;
+            break;
+        }
+
+        size_t remain = max_samples - captured;
+        size_t take = (AUDIO_MIC_READ_FRAMES < remain) ? AUDIO_MIC_READ_FRAMES : remain;
+        uint64_t sum_sq = 0;
+
+        for (size_t i = 0; i < take; i++) {
+            int32_t mono = ((int32_t)stereo_chunk[i * 2U] + (int32_t)stereo_chunk[i * 2U + 1U]) / 2;
+            out_mono_pcm[captured + i] = (int16_t)mono;
+            sum_sq += (uint64_t)(mono * mono);
+        }
+        captured += take;
+
+        if (out_live_rms != NULL && take > 0U) {
+            *out_live_rms = (uint16_t)sqrt((double)sum_sq / (double)take);
+        }
+    }
+
+    esp_codec_dev_close(s_mic_dev);
+    xSemaphoreGive(s_audio_mutex);
+
+    *out_samples = captured;
+    return ret;
+}
+
+esp_err_t board_audio_play_pcm_mono(const int16_t *mono_pcm,
+                                    size_t sample_count,
+                                    volatile bool *stop_flag)
+{
+    if (mono_pcm == NULL || sample_count == 0U) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!s_audio_ready || s_spk_dev == NULL || s_audio_mutex == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    xSemaphoreTake(s_audio_mutex, portMAX_DELAY);
+    if (s_muted || s_volume == 0) {
+        xSemaphoreGive(s_audio_mutex);
+        return ESP_OK;
+    }
+
+    int16_t stereo_chunk[AUDIO_TONE_CHUNK_FRAMES * AUDIO_CHANNELS];
+    size_t played = 0U;
+    int rc = ESP_CODEC_DEV_OK;
+
+    while (played < sample_count) {
+        if (stop_flag != NULL && *stop_flag) {
+            break;
+        }
+        size_t remain = sample_count - played;
+        size_t frames = (remain < AUDIO_TONE_CHUNK_FRAMES) ? remain : AUDIO_TONE_CHUNK_FRAMES;
+        for (size_t i = 0; i < frames; i++) {
+            int16_t s = mono_pcm[played + i];
+            stereo_chunk[i * 2U] = s;
+            stereo_chunk[i * 2U + 1U] = s;
+        }
+        if (frames < AUDIO_TONE_CHUNK_FRAMES) {
+            memset(&stereo_chunk[frames * AUDIO_CHANNELS], 0,
+                   (AUDIO_TONE_CHUNK_FRAMES - frames) * AUDIO_CHANNELS * sizeof(int16_t));
+        }
+
+        rc = esp_codec_dev_write(s_spk_dev, stereo_chunk, sizeof(stereo_chunk));
+        if (rc != ESP_CODEC_DEV_OK) {
+            break;
+        }
+        played += frames;
+    }
+
+    memset(stereo_chunk, 0, sizeof(stereo_chunk));
+    (void)esp_codec_dev_write(s_spk_dev, stereo_chunk, sizeof(stereo_chunk));
+
+    xSemaphoreGive(s_audio_mutex);
+    return (rc == ESP_CODEC_DEV_OK) ? ESP_OK : ESP_FAIL;
+}

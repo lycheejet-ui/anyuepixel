@@ -67,6 +67,25 @@ esp_err_t api_client_get(const char *path, char *resp, size_t resp_size, api_cli
 esp_err_t api_client_post(const char *path, const char *json_body,
                           char *resp, size_t resp_size, api_client_result_t *result);
 
+/**
+ * @brief 发送裸二进制 POST 请求（例如 audio/wav），接收 UTF-8 JSON 响应
+ *
+ * @note 只能在后台任务中调用；不自动重试以避免语音动作重复触发。
+ */
+esp_err_t api_client_post_binary(const char *path, const char *content_type,
+                                 const uint8_t *body, size_t body_len,
+                                 char *resp, size_t resp_size,
+                                 api_client_result_t *result);
+
+/**
+ * @brief 通过完整 https:// URL 下载二进制资源（如 TTS WAV 音频）
+ *
+ * @note 强制校验 https:// 前缀与 CA Bundle；只能在后台任务中调用。
+ */
+esp_err_t api_client_download_url(const char *https_url,
+                                  uint8_t *out_buf, size_t max_bytes,
+                                  size_t *out_len, api_client_result_t *result);
+
 #ifdef __cplusplus
 }
 #endif

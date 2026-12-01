@@ -18,6 +18,8 @@ idf_component_register(
         "services/power_manager.c"
         "services/settings_store.c"
         "services/time_sync.c"
+        "services/voice_logic.c"
+        "services/voice_service.c"
         "services/weather_logic.c"
         "services/weather_service.c"
         "services/wifi_manager.c"
@@ -37,6 +39,7 @@ idf_component_register(
         "ui/ui_shell.c"
         "ui/ui_splash.c"
         "ui/ui_theme.c"
+        "ui/ui_voice.c"
         "ui/ui_weather_calendar.c"
         "ui/ui_wifi.c"
     INCLUDE_DIRS

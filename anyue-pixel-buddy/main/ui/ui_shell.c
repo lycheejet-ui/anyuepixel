@@ -16,54 +16,12 @@
 #include "ui_navigation.h"
 #include "ui_settings.h"
 #include "ui_theme.h"
+#include "ui_voice.h"
 #include "ui_weather_calendar.h"
 
 static const char *TAG = "ui_shell";
 
 static bool s_display_suspended = false;
-
-static void create_stage_placeholder(lv_obj_t *container,
-                                     const char *title,
-                                     const char *subtitle,
-                                     const char *detail)
-{
-    lv_obj_t *card = lv_obj_create(container);
-    lv_obj_set_scrollable(card, false);
-    lv_obj_set_size(card, 420, 220);
-    lv_obj_align(card, LV_ALIGN_CENTER, 0, -8);
-    lv_obj_set_style_bg_color(card, lv_color_hex(UI_THEME_COLOR_SURFACE), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(card, 28, LV_PART_MAIN);
-    lv_obj_set_style_border_width(card, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(card, lv_color_hex(UI_THEME_COLOR_BORDER), LV_PART_MAIN);
-    lv_obj_set_style_pad_all(card, 24, LV_PART_MAIN);
-
-    lv_obj_t *accent = lv_obj_create(card);
-    lv_obj_remove_style_all(accent);
-    lv_obj_set_size(accent, 48, 4);
-    lv_obj_align(accent, LV_ALIGN_TOP_MID, 0, 2);
-    lv_obj_set_style_bg_color(accent, lv_color_hex(UI_THEME_COLOR_BRAND_RED), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(accent, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(accent, 2, LV_PART_MAIN);
-
-    lv_obj_t *t_lbl = lv_label_create(card);
-    lv_label_set_text(t_lbl, title);
-    lv_obj_set_style_text_font(t_lbl, ui_theme_font_title(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(t_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
-    lv_obj_align(t_lbl, LV_ALIGN_TOP_MID, 0, 26);
-
-    lv_obj_t *s_lbl = lv_label_create(card);
-    lv_label_set_text(s_lbl, subtitle);
-    lv_obj_set_style_text_font(s_lbl, ui_theme_font_title(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_lbl, lv_color_hex(UI_THEME_COLOR_ACCENT_MINT), LV_PART_MAIN);
-    lv_obj_align(s_lbl, LV_ALIGN_CENTER, 0, 12);
-
-    lv_obj_t *d_lbl = lv_label_create(card);
-    lv_label_set_text(d_lbl, detail);
-    lv_obj_set_style_text_font(d_lbl, ui_theme_font_body(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(d_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_MUTED), LV_PART_MAIN);
-    lv_obj_align(d_lbl, LV_ALIGN_BOTTOM_MID, 0, -4);
-}
 
 /* ---------------- 四个全屏模块页面生命周期适配器 ---------------- */
 
@@ -98,10 +56,9 @@ static bool market_tap(int32_t x, int32_t y)
     return true;
 }
 
-static void voice_create(lv_obj_t *c)
-{
-    create_stage_placeholder(c, "笑虾虾语音", "按住说话", "Stage 5 迁移：语音优先交互");
-}
+static void voice_create(lv_obj_t *c) { ui_voice_init(c); }
+static void voice_enter(void)         { ui_voice_set_active(true); }
+static void voice_leave(void)         { ui_voice_set_active(false); }
 
 static const ui_page_ops_t k_page_mascot = {
     .id = UI_PAGE_MASCOT,
@@ -143,10 +100,10 @@ static const ui_page_ops_t k_page_voice = {
     .id = UI_PAGE_VOICE,
     .name = "笑虾虾语音",
     .create = voice_create,
-    .enter = NULL,
-    .suspend = NULL,
-    .resume = NULL,
-    .leave = NULL,
+    .enter = voice_enter,
+    .suspend = voice_leave,
+    .resume = voice_enter,
+    .leave = voice_leave,
     .destroy = NULL,
     .on_tap = NULL,
 };

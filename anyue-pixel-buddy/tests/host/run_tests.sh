@@ -21,7 +21,8 @@ BIN_GESTURE="$(mktemp /tmp/anyue_test_gesture.XXXXXX)"
 BIN_MASCOT="$(mktemp /tmp/anyue_test_mascot.XXXXXX)"
 BIN_WC3="$(mktemp /tmp/anyue_test_wc3.XXXXXX)"
 BIN_MKT4="$(mktemp /tmp/anyue_test_mkt4.XXXXXX)"
-trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}" "${BIN_MKT4}"' EXIT
+BIN_VOI5="$(mktemp /tmp/anyue_test_voi5.XXXXXX)"
+trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}" "${BIN_MKT4}" "${BIN_VOI5}"' EXIT
 
 CFLAGS=(-Wall -Wextra -Werror -std=c11 "${OS_DEF}"
     "-I${PROJ_ROOT}/tests/host/stubs"
@@ -82,5 +83,14 @@ cc "${CFLAGS[@]}" \
     "${CJSON_C}" \
     -o "${BIN_MKT4}"
 "${BIN_MKT4}"
+
+echo "[host-tests] 编译并运行 test_voice_stage5..."
+cc "${CFLAGS[@]}" \
+    "${PROJ_ROOT}/tests/host/test_voice_stage5.c" \
+    "${PROJ_ROOT}/main/services/voice_logic.c" \
+    "${PROJ_ROOT}/main/services/json_util.c" \
+    "${CJSON_C}" \
+    -o "${BIN_VOI5}"
+"${BIN_VOI5}"
 
 echo "[host-tests] 全部主机侧单元测试通过。"
