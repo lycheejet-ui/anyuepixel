@@ -1,214 +1,185 @@
 /*
- * 四应用轻量 UI Shell（替代单页写死，保持极简零框架开销）
+ * ANYUE Pixel Buddy — 全屏四模块系统 Shell
  *
- * 屏幕分区：
- *  - 顶部 y=0..48   ：系统状态栏（ui_hw_baseline）
- *  - 中部 y=48..428 ：480×380 应用主视口（Pet / Clock & Weather / Market / Voice）
- *  - 底部 y=428..480：480×52  四应用切换栏（小悦 / 天气 / 行情 / 语音）
- *  - 覆盖层         ：系统设置、Wi-Fi、硬件诊断、城市选择等均覆盖于全屏之上
+ * - 彻底移除旧版 48px 顶栏与 52px 底部四 Tab 栏，每个模块独占 480×480 全屏。
+ * - 线性分页顺序（首尾不循环）：笑虾虾 ↔ 天气与日历 ↔ 股票行情 ↔ 笑虾虾语音。
+ * - 统一由 ui_gesture + ui_navigation 管理水平切页、上滑呼出 Settings、下滑回退与单击派发。
  */
 
 #include "ui_shell.h"
 
 #include <stddef.h>
-#include <stdint.h>
-
 #include "esp_log.h"
-#include "power_manager.h"
 #include "ui_clock_weather.h"
-#include "ui_fonts.h"
+#include "ui_gesture.h"
+#include "ui_navigation.h"
 #include "ui_pet.h"
+#include "ui_settings.h"
+#include "ui_theme.h"
 
 static const char *TAG = "ui_shell";
 
-#define SHELL_VIEW_TOP      48
-#define SHELL_VIEW_H        380
-#define SHELL_DOCK_TOP      428
-#define SHELL_DOCK_H        52
-#define SHELL_TAB_W         120
+static bool s_display_suspended = false;
 
-#define SHELL_COLOR_BG      0x0B1620
-#define SHELL_COLOR_DOCK    0x0D192B
-#define SHELL_COLOR_CARD    0x111F3D
-#define SHELL_COLOR_BORDER  0x1E3A5F
-#define SHELL_COLOR_ACTIVE  0x162B4D
-#define SHELL_COLOR_CYAN    0x22D3EE
-#define SHELL_COLOR_RED     0xED0006
-#define SHELL_COLOR_TEXT    0xF8FAFC
-#define SHELL_COLOR_MUTED   0x94A3B8
-
-static const char *const k_tab_titles[UI_APP_COUNT] = {
-    "小悦",
-    "天气",
-    "行情",
-    "语音",
-};
-
-static ui_app_id_t s_active = UI_APP_PET;
-static lv_obj_t *s_market_view;
-static lv_obj_t *s_voice_view;
-static lv_obj_t *s_tab_btns[UI_APP_COUNT];
-static lv_obj_t *s_tab_lbls[UI_APP_COUNT];
-static lv_obj_t *s_tab_bars[UI_APP_COUNT];
-
-static lv_obj_t *create_placeholder_view(lv_obj_t *parent,
-                                         const char *title,
-                                         const char *subtitle,
-                                         const char *detail)
+static void create_stage_placeholder(lv_obj_t *container,
+                                     const char *title,
+                                     const char *subtitle,
+                                     const char *detail)
 {
-    lv_obj_t *view = lv_obj_create(parent);
-    lv_obj_set_scrollable(view, false);
-    lv_obj_set_size(view, 480, SHELL_VIEW_H);
-    lv_obj_set_pos(view, 0, SHELL_VIEW_TOP);
-    lv_obj_set_style_bg_color(view, lv_color_hex(SHELL_COLOR_BG), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(view, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_width(view, 0, LV_PART_MAIN);
-    lv_obj_set_style_radius(view, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(view, 0, LV_PART_MAIN);
-    lv_obj_set_hidden(view, true);
-
-    lv_obj_t *card = lv_obj_create(view);
+    lv_obj_t *card = lv_obj_create(container);
     lv_obj_set_scrollable(card, false);
-    lv_obj_set_size(card, 436, 204);
-    lv_obj_align(card, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_bg_color(card, lv_color_hex(SHELL_COLOR_CARD), LV_PART_MAIN);
+    lv_obj_set_size(card, 420, 220);
+    lv_obj_align(card, LV_ALIGN_CENTER, 0, -8);
+    lv_obj_set_style_bg_color(card, lv_color_hex(UI_THEME_COLOR_SURFACE), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(card, 14, LV_PART_MAIN);
+    lv_obj_set_style_radius(card, 28, LV_PART_MAIN);
     lv_obj_set_style_border_width(card, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(card, lv_color_hex(SHELL_COLOR_BORDER), LV_PART_MAIN);
-    lv_obj_set_style_pad_all(card, 20, LV_PART_MAIN);
+    lv_obj_set_style_border_color(card, lv_color_hex(UI_THEME_COLOR_BORDER), LV_PART_MAIN);
+    lv_obj_set_style_pad_all(card, 24, LV_PART_MAIN);
 
     lv_obj_t *accent = lv_obj_create(card);
     lv_obj_remove_style_all(accent);
     lv_obj_set_size(accent, 48, 4);
-    lv_obj_align(accent, LV_ALIGN_TOP_MID, 0, 4);
-    lv_obj_set_style_bg_color(accent, lv_color_hex(SHELL_COLOR_RED), LV_PART_MAIN);
+    lv_obj_align(accent, LV_ALIGN_TOP_MID, 0, 2);
+    lv_obj_set_style_bg_color(accent, lv_color_hex(UI_THEME_COLOR_BRAND_RED), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(accent, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(accent, 2, LV_PART_MAIN);
 
     lv_obj_t *t_lbl = lv_label_create(card);
     lv_label_set_text(t_lbl, title);
-    lv_obj_set_style_text_font(t_lbl, ui_font_title_22(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(t_lbl, lv_color_hex(SHELL_COLOR_TEXT), LV_PART_MAIN);
+    lv_obj_set_style_text_font(t_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(t_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
     lv_obj_align(t_lbl, LV_ALIGN_TOP_MID, 0, 26);
 
     lv_obj_t *s_lbl = lv_label_create(card);
     lv_label_set_text(s_lbl, subtitle);
-    lv_obj_set_style_text_font(s_lbl, ui_font_body_18(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_lbl, lv_color_hex(SHELL_COLOR_CYAN), LV_PART_MAIN);
-    lv_obj_align(s_lbl, LV_ALIGN_CENTER, 0, 10);
+    lv_obj_set_style_text_font(s_lbl, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_lbl, lv_color_hex(UI_THEME_COLOR_ACCENT_MINT), LV_PART_MAIN);
+    lv_obj_align(s_lbl, LV_ALIGN_CENTER, 0, 12);
 
     lv_obj_t *d_lbl = lv_label_create(card);
     lv_label_set_text(d_lbl, detail);
-    lv_obj_set_style_text_font(d_lbl, ui_font_body_18(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(d_lbl, lv_color_hex(SHELL_COLOR_MUTED), LV_PART_MAIN);
-    lv_obj_align(d_lbl, LV_ALIGN_BOTTOM_MID, 0, -6);
-
-    return view;
+    lv_obj_set_style_text_font(d_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(d_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_MUTED), LV_PART_MAIN);
+    lv_obj_align(d_lbl, LV_ALIGN_BOTTOM_MID, 0, -4);
 }
 
-static void sync_dock_styles(void)
+/* ---------------- 四个全屏模块页面生命周期适配器 ---------------- */
+
+static void mascot_create(lv_obj_t *c) { ui_pet_init(c); }
+static void mascot_enter(void)         { ui_pet_set_active(true); }
+static void mascot_leave(void)         { ui_pet_set_active(false); }
+static bool mascot_tap(int32_t x, int32_t y)
 {
-    for (int i = 0; i < (int)UI_APP_COUNT; i++) {
-        bool active = (i == (int)s_active);
-        if (s_tab_btns[i] != NULL) {
-            lv_obj_set_style_bg_color(
-                s_tab_btns[i],
-                lv_color_hex(active ? SHELL_COLOR_ACTIVE : SHELL_COLOR_DOCK),
-                LV_PART_MAIN);
-        }
-        if (s_tab_lbls[i] != NULL) {
-            lv_obj_set_style_text_color(
-                s_tab_lbls[i],
-                lv_color_hex(active ? SHELL_COLOR_CYAN : SHELL_COLOR_MUTED),
-                LV_PART_MAIN);
-        }
-        if (s_tab_bars[i] != NULL) {
-            lv_obj_set_hidden(s_tab_bars[i], !active);
-        }
-    }
+    (void)x;
+    (void)y;
+    ui_pet_on_tap();
+    return true;
 }
 
-static void on_tab_clicked(lv_event_t *e)
+static void cw_create(lv_obj_t *c) { ui_clock_weather_init(c); }
+static void cw_enter(void)         { ui_clock_weather_set_active(true); }
+static void cw_leave(void)         { ui_clock_weather_set_active(false); }
+
+static void market_create(lv_obj_t *c)
 {
-    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    create_stage_placeholder(c, "股票行情", "SSE:000001", "Stage 4 迁移：极简三行行情");
+}
+
+static void voice_create(lv_obj_t *c)
+{
+    create_stage_placeholder(c, "笑虾虾语音", "按住说话", "Stage 5 迁移：语音优先交互");
+}
+
+static const ui_page_ops_t k_page_mascot = {
+    .id = UI_PAGE_MASCOT,
+    .name = "笑虾虾",
+    .create = mascot_create,
+    .enter = mascot_enter,
+    .suspend = mascot_leave,
+    .resume = mascot_enter,
+    .leave = mascot_leave,
+    .destroy = NULL,
+    .on_tap = mascot_tap,
+};
+
+static const ui_page_ops_t k_page_weather_calendar = {
+    .id = UI_PAGE_WEATHER_CALENDAR,
+    .name = "天气与日历",
+    .create = cw_create,
+    .enter = cw_enter,
+    .suspend = cw_leave,
+    .resume = cw_enter,
+    .leave = cw_leave,
+    .destroy = NULL,
+    .on_tap = NULL,
+};
+
+static const ui_page_ops_t k_page_market = {
+    .id = UI_PAGE_MARKET,
+    .name = "股票行情",
+    .create = market_create,
+    .enter = NULL,
+    .suspend = NULL,
+    .resume = NULL,
+    .leave = NULL,
+    .destroy = NULL,
+    .on_tap = NULL,
+};
+
+static const ui_page_ops_t k_page_voice = {
+    .id = UI_PAGE_VOICE,
+    .name = "笑虾虾语音",
+    .create = voice_create,
+    .enter = NULL,
+    .suspend = NULL,
+    .resume = NULL,
+    .leave = NULL,
+    .destroy = NULL,
+    .on_tap = NULL,
+};
+
+/* ---------------- 统一全局手势路由 ---------------- */
+
+static void on_global_gesture(ui_gesture_type_t gesture, int32_t x, int32_t y)
+{
+    if (ui_settings_is_open()) {
+        if (gesture == UI_GESTURE_SWIPE_DOWN && ui_settings_is_at_top()) {
+            ui_settings_close();
+        }
         return;
     }
-    int idx = (int)(intptr_t)lv_event_get_user_data(e);
-    if (idx >= 0 && idx < (int)UI_APP_COUNT) {
-        power_manager_notify_activity();
-        ui_shell_switch_app((ui_app_id_t)idx);
+
+    switch (gesture) {
+    case UI_GESTURE_SWIPE_LEFT:
+    case UI_GESTURE_SWIPE_RIGHT:
+        (void)ui_navigation_handle_swipe(gesture);
+        break;
+    case UI_GESTURE_SWIPE_UP:
+        ui_navigation_suspend_active();
+        ui_settings_open();
+        break;
+    case UI_GESTURE_TAP:
+        ui_navigation_dispatch_tap(x, y);
+        break;
+    default:
+        break;
     }
 }
 
 void ui_shell_init(lv_obj_t *parent)
 {
-    ui_fonts_init();
+    ui_theme_init();
+    ui_navigation_init(parent);
 
-    /* 1. 初始化四个主应用视图 */
-    ui_pet_init(parent);
-    ui_clock_weather_init(parent);
-    s_market_view = create_placeholder_view(
-        parent,
-        "股票行情",
-        "即将上线",
-        "默认标的：上证指数 SSE:000001");
-    s_voice_view = create_placeholder_view(
-        parent,
-        "语音助手 小悦",
-        "即将上线",
-        "按住说话 · 待办 · 提醒 · 记事");
+    ui_navigation_register_page(&k_page_mascot);
+    ui_navigation_register_page(&k_page_weather_calendar);
+    ui_navigation_register_page(&k_page_market);
+    ui_navigation_register_page(&k_page_voice);
 
-    /* 2. 底部四应用切换栏 (480x52) */
-    lv_obj_t *dock = lv_obj_create(parent);
-    lv_obj_set_scrollable(dock, false);
-    lv_obj_set_size(dock, 480, SHELL_DOCK_H);
-    lv_obj_set_pos(dock, 0, SHELL_DOCK_TOP);
-    lv_obj_set_style_bg_color(dock, lv_color_hex(SHELL_COLOR_DOCK), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(dock, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_width(dock, 0, LV_PART_MAIN);
-    lv_obj_set_style_radius(dock, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(dock, 0, LV_PART_MAIN);
-
-    lv_obj_t *top_line = lv_obj_create(dock);
-    lv_obj_remove_style_all(top_line);
-    lv_obj_set_size(top_line, 480, 1);
-    lv_obj_set_pos(top_line, 0, 0);
-    lv_obj_set_style_bg_color(top_line, lv_color_hex(SHELL_COLOR_BORDER), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(top_line, LV_OPA_COVER, LV_PART_MAIN);
-
-    for (int i = 0; i < (int)UI_APP_COUNT; i++) {
-        lv_obj_t *btn = lv_button_create(dock);
-        lv_obj_set_size(btn, SHELL_TAB_W, SHELL_DOCK_H - 1);
-        lv_obj_set_pos(btn, i * SHELL_TAB_W, 1);
-        lv_obj_set_style_radius(btn, 0, LV_PART_MAIN);
-        lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
-        lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
-        lv_obj_add_event_cb(btn, on_tab_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-
-        lv_obj_t *bar = lv_obj_create(btn);
-        lv_obj_remove_style_all(bar);
-        lv_obj_set_size(bar, 48, 3);
-        lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 0);
-        lv_obj_set_style_bg_color(bar, lv_color_hex(SHELL_COLOR_RED), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_radius(bar, 2, LV_PART_MAIN);
-
-        lv_obj_t *lbl = lv_label_create(btn);
-        lv_label_set_text(lbl, k_tab_titles[i]);
-        lv_obj_set_style_text_font(lbl, ui_font_body_18(), LV_PART_MAIN);
-        lv_obj_align(lbl, LV_ALIGN_CENTER, 0, 1);
-
-        s_tab_btns[i] = btn;
-        s_tab_lbls[i] = lbl;
-        s_tab_bars[i] = bar;
-    }
-
-    s_active = UI_APP_PET;
-    ui_shell_switch_app(UI_APP_PET);
-    ESP_LOGI(TAG, "四应用轻量 UI Shell 就绪");
+    ui_navigation_go_to(UI_PAGE_MASCOT, false);
+    ui_gesture_init(on_global_gesture);
+    ESP_LOGI(TAG, "全屏四模块系统 Shell 已就绪（无 Tab 栏 · 线性滑动 · 上滑设置）");
 }
 
 void ui_shell_switch_app(ui_app_id_t app)
@@ -216,23 +187,28 @@ void ui_shell_switch_app(ui_app_id_t app)
     if ((int)app < 0 || app >= UI_APP_COUNT) {
         return;
     }
-
-    s_active = app;
-
-    ui_pet_set_active(app == UI_APP_PET);
-    ui_clock_weather_set_active(app == UI_APP_CLOCK_WEATHER);
-
-    if (s_market_view != NULL) {
-        lv_obj_set_hidden(s_market_view, app != UI_APP_MARKET);
-    }
-    if (s_voice_view != NULL) {
-        lv_obj_set_hidden(s_voice_view, app != UI_APP_VOICE);
-    }
-
-    sync_dock_styles();
+    ui_navigation_go_to((ui_page_id_t)app, true);
 }
 
 ui_app_id_t ui_shell_active_app(void)
 {
-    return s_active;
+    return (ui_app_id_t)ui_navigation_active_page();
+}
+
+void ui_shell_on_settings_closed(void)
+{
+    ui_navigation_resume_active();
+}
+
+void ui_shell_set_display_suspended(bool suspended)
+{
+    if (suspended == s_display_suspended) {
+        return;
+    }
+    s_display_suspended = suspended;
+    if (suspended) {
+        ui_navigation_suspend_active();
+    } else {
+        ui_navigation_resume_active();
+    }
 }

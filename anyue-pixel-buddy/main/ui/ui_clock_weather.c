@@ -22,12 +22,13 @@
 #include "power_manager.h"
 #include "time_sync.h"
 #include "ui_fonts.h"
+#include "ui_gesture.h"
 #include "weather_service.h"
 
 static const char *TAG = "ui_clock_weather";
 
-#define CW_VIEW_TOP         48
-#define CW_VIEW_H           380
+#define CW_VIEW_TOP         0
+#define CW_VIEW_H           480
 #define CW_REFRESH_MS       1000U
 
 #define CW_COLOR_BG         0x0B1620
@@ -430,6 +431,7 @@ static void on_city_btn_clicked(lv_event_t *e)
     weather_snapshot_t snap = {0};
     weather_service_get_snapshot(&snap);
     sync_city_modal_selection(snap.city_id);
+    ui_gesture_set_locked(true);
     lv_obj_set_hidden(s_city_modal, false);
     lv_obj_move_foreground(s_city_modal);
 }
@@ -438,6 +440,7 @@ static void on_city_cancel_clicked(lv_event_t *e)
 {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED && s_city_modal != NULL) {
         lv_obj_set_hidden(s_city_modal, true);
+        ui_gesture_set_locked(false);
     }
 }
 
@@ -457,6 +460,7 @@ static void on_city_option_clicked(lv_event_t *e)
     if (s_city_modal != NULL) {
         lv_obj_set_hidden(s_city_modal, true);
     }
+    ui_gesture_set_locked(false);
 }
 
 /* ------------------------------------------------------------------ */
@@ -568,7 +572,6 @@ void ui_clock_weather_init(lv_obj_t *parent)
     lv_obj_set_style_border_width(s_view, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(s_view, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(s_view, 0, LV_PART_MAIN);
-    lv_obj_set_hidden(s_view, true);
 
     /* 1. 品牌与城市选择栏 */
     lv_obj_t *red_bar = lv_obj_create(s_view);
@@ -724,7 +727,7 @@ void ui_clock_weather_init(lv_obj_t *parent)
     lv_obj_set_style_text_color(s_status_lbl, lv_color_hex(CW_COLOR_CYAN), LV_PART_MAIN);
     lv_obj_align(s_status_lbl, LV_ALIGN_BOTTOM_RIGHT, 0, 2);
 
-    build_city_modal(parent);
+    build_city_modal(lv_screen_active());
 
     s_timer = lv_timer_create(timer_cb, CW_REFRESH_MS, NULL);
     lv_timer_pause(s_timer);
@@ -737,8 +740,6 @@ void ui_clock_weather_set_active(bool active)
         return;
     }
 
-    lv_obj_set_hidden(s_view, !active);
-
     if (active) {
         refresh_all();
         if (s_timer != NULL) {
@@ -748,8 +749,9 @@ void ui_clock_weather_set_active(bool active)
         if (s_timer != NULL) {
             lv_timer_pause(s_timer);
         }
-        if (s_city_modal != NULL) {
+        if (s_city_modal != NULL && !lv_obj_is_hidden(s_city_modal)) {
             lv_obj_set_hidden(s_city_modal, true);
+            ui_gesture_set_locked(false);
         }
     }
 }

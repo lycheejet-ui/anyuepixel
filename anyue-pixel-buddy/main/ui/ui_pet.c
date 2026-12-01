@@ -34,8 +34,8 @@
 
 static const char *TAG = "ui_pet";
 
-#define PET_VIEW_TOP        48
-#define PET_VIEW_H          380                      /* 480 - 顶栏(48) - 底部导航栏(52) */
+#define PET_VIEW_TOP        0
+#define PET_VIEW_H          480                      /* 占满全屏 480×480 页面容器 */
 #define PET_SCALE           7U                       /* 整数倍放大 */
 #define PET_OUT             (PET_CELL * PET_SCALE)   /* 336 */
 #define PET_OUT_BYTES       (PET_OUT * PET_OUT * 2U)
@@ -46,8 +46,6 @@ static const char *TAG = "ui_pet";
 #define PET_STATE_MS        200U
 #define PET_IMU_MS          100U
 
-#define PET_SWIPE_MIN_PX    36
-#define PET_TAP_MAX_US      (600LL * 1000LL)
 #define PET_SHAKE_DEVIATION 4.0f
 #define PET_SHAKE_DEBOUNCE_US (900LL * 1000LL)
 
@@ -85,9 +83,6 @@ static uint32_t s_seq;
 static uint16_t s_frame;
 static int64_t s_frame_end_us;
 
-static bool s_pressed;
-static lv_point_t s_press_point;
-static int64_t s_press_us;
 static int64_t s_last_shake_us;
 
 static const uint8_t *s_sheet;
@@ -247,67 +242,13 @@ static void imu_timer_cb(lv_timer_t *timer)
 }
 
 /* ------------------------------------------------------------------ */
-/* 触摸手势                                                            */
-/* ------------------------------------------------------------------ */
-
-static void on_view_pressed(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_PRESSED) {
-        return;
-    }
-
-    lv_indev_t *indev = lv_indev_active();
-    if (indev == NULL) {
-        return;
-    }
-
-    lv_indev_get_point(indev, &s_press_point);
-    s_press_us = esp_timer_get_time();
-    s_pressed = true;
-}
-
-static void on_view_released(lv_event_t *e)
-{
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code != LV_EVENT_RELEASED && code != LV_EVENT_PRESS_LOST) {
-        return;
-    }
-
-    if (!s_pressed) {
-        return;
-    }
-    s_pressed = false;
-
-    if (code == LV_EVENT_PRESS_LOST) {
-        return;
-    }
-
-    lv_indev_t *indev = lv_indev_active();
-    if (indev == NULL) {
-        return;
-    }
-
-    lv_point_t point;
-    lv_indev_get_point(indev, &point);
-
-    int32_t dx = point.x - s_press_point.x;
-    int32_t dy = point.y - s_press_point.y;
-    int32_t abs_dx = (dx < 0) ? -dx : dx;
-    int32_t abs_dy = (dy < 0) ? -dy : dy;
-    int64_t duration = esp_timer_get_time() - s_press_us;
-
-    if (abs_dx > PET_SWIPE_MIN_PX || abs_dy > PET_SWIPE_MIN_PX) {
-        ESP_LOGD(TAG, "滑动手势 dx=%d dy=%d", (int)dx, (int)dy);
-        pet_state_on_swipe();
-    } else if (duration < PET_TAP_MAX_US) {
-        ESP_LOGD(TAG, "轻触手势");
-        pet_state_on_tap();
-    }
-}
-
-/* ------------------------------------------------------------------ */
 /* 初始化                                                              */
 /* ------------------------------------------------------------------ */
+
+void ui_pet_on_tap(void)
+{
+    pet_state_on_tap();
+}
 
 void ui_pet_init(lv_obj_t *parent)
 {
@@ -342,10 +283,7 @@ void ui_pet_init(lv_obj_t *parent)
     lv_obj_set_style_border_width(s_view, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(s_view, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(s_view, 0, LV_PART_MAIN);
-    lv_obj_set_clickable(s_view, true);
-    lv_obj_add_event_cb(s_view, on_view_pressed, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(s_view, on_view_released, LV_EVENT_RELEASED, NULL);
-    lv_obj_add_event_cb(s_view, on_view_released, LV_EVENT_PRESS_LOST, NULL);
+    lv_obj_set_clickable(s_view, false);
 
     s_img = lv_image_create(s_view);
     lv_image_set_src(s_img, &s_frame_dsc);
@@ -357,19 +295,19 @@ void ui_pet_init(lv_obj_t *parent)
     lv_label_set_text(s_name_lbl, "小悦  Lv.1");
     lv_obj_set_style_text_font(s_name_lbl, ui_font_body_18(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_name_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
-    lv_obj_align(s_name_lbl, LV_ALIGN_TOP_LEFT, 18, 6);
+    lv_obj_align(s_name_lbl, LV_ALIGN_TOP_LEFT, 22, 18);
 
     s_mood_lbl = lv_label_create(s_view);
     lv_label_set_text(s_mood_lbl, "心情 60%");
     lv_obj_set_style_text_font(s_mood_lbl, ui_font_body_18(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_mood_lbl, lv_color_hex(0x22D3EE), LV_PART_MAIN);
-    lv_obj_align(s_mood_lbl, LV_ALIGN_TOP_RIGHT, -18, 6);
+    lv_obj_align(s_mood_lbl, LV_ALIGN_TOP_RIGHT, -22, 18);
 
     lv_obj_t *hint = lv_label_create(s_view);
-    lv_label_set_text(hint, "轻触 · 滑动 · 摇晃");
+    lv_label_set_text(hint, "轻触 · 摇晃");
     lv_obj_set_style_text_font(hint, ui_font_body_18(), LV_PART_MAIN);
     lv_obj_set_style_text_color(hint, lv_color_hex(0x64748B), LV_PART_MAIN);
-    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -4);
+    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -40);
 
     start_anim(PET_ANIM_IDLE);
 
@@ -386,8 +324,6 @@ void ui_pet_set_active(bool active)
     if (s_view == NULL) {
         return;
     }
-
-    lv_obj_set_hidden(s_view, !active);
 
     if (active) {
         if (s_anim_timer != NULL) {

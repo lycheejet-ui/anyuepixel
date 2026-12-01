@@ -92,8 +92,8 @@ tests/host/                 主机侧纯 C 单元测试（run_tests.sh）
 
 ## 5. 未完成与重构阶段规划（见 `FIRMWARE_REFACTOR_MIGRATION.md`）
 
-- **Stage 0（已完成）**：建立 `REFACTOR_BASELINE.md`、`FIRMWARE_REFACTOR_MIGRATION.md`，对齐全部产品与 API 文档。
-- **Stage 1（`ui_shell` 重构）**：移除 48px 顶栏与 52px 底 Tab 栏，落地统一 `ui_page` / `ui_gesture` / `ui_navigation` / `ui_theme` 全屏横向四页轮播与上/下滑 Settings 覆盖层。
+- **Stage 0（已完成 `1b3c1eb`）**：建立 `REFACTOR_BASELINE.md`、`FIRMWARE_REFACTOR_MIGRATION.md`，对齐全部产品与 API 文档。
+- **Stage 1（已完成）**：移除 48px 顶栏与 52px 底 Tab 栏，落地 `ui_page` / `ui_gesture_logic` / `ui_gesture` / `ui_navigation` / `ui_theme` / `ui_shell` 全屏横向四页轮播与上/下滑 Settings 覆盖层；**Unit Test PASS**（`test_ui_gesture_and_nav`）、**Compile PASS**（`idf.py -B build_refactor build` 0 error / 0 project warning，`anyue_pixel_buddy.bin` `3,247,904 B` 占 `factory` 8 MB 的 39%、`DIRAM` `125,281 / 341,760 B` 余 `216,479 B`）、**Hardware Test NOT RUN**。
 - **Stage 2–5**：依次完成 **笑虾虾吉祥物迁移** → **Weather & Calendar 单击双模式** → **极简三行 Market** → **笑虾虾语音（Voice-First + `POST /v1/assistant/turn` 裸 WAV + 打断）**。
 - **Stage 6–7**：Settings 全中文大砖块与电源回归、大字库 CJK 升级、系统压测与真机验收。
 

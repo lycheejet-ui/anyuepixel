@@ -3,16 +3,21 @@
 #include <stdio.h>
 #include "esp_log.h"
 #include "power_manager.h"
+#include "ui_gesture.h"
 #include "ui_hw_baseline.h"
+#include "ui_shell.h"
 #include "ui_wifi.h"
 #include "wifi_manager.h"
 
 static const char *TAG = "ui_settings";
 
+#define SETTINGS_SLIDE_MS   200U
+
 static const uint16_t k_timeout_options[] = {30U, 60U, 120U, 180U, 300U, 600U, 900U};
 static const size_t k_timeout_count = sizeof(k_timeout_options) / sizeof(k_timeout_options[0]);
 
 static lv_obj_t *s_overlay = NULL;
+static lv_obj_t *s_list = NULL;
 static lv_obj_t *s_brightness_label = NULL;
 static lv_obj_t *s_brightness_slider = NULL;
 static lv_obj_t *s_volume_label = NULL;
@@ -23,6 +28,30 @@ static lv_obj_t *s_batt_label = NULL;
 static lv_obj_t *s_runtime_label = NULL;
 static lv_obj_t *s_wifi_label = NULL;
 static bool s_syncing = false;
+static bool s_open = false;
+
+static void anim_set_overlay_y(void *var, int32_t v)
+{
+    lv_obj_set_y((lv_obj_t *)var, v);
+}
+
+static void on_close_anim_completed(lv_anim_t *a)
+{
+    (void)a;
+    if (!s_open && s_overlay != NULL) {
+        lv_obj_set_hidden(s_overlay, true);
+    }
+}
+
+static void on_slider_gesture_lock(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED) {
+        ui_gesture_set_locked(true);
+    } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        ui_gesture_set_locked(false);
+    }
+}
 
 static lv_obj_t *create_section_card(lv_obj_t *parent, lv_coord_t h)
 {
@@ -151,12 +180,13 @@ void ui_settings_init(lv_obj_t *parent)
     s_overlay = lv_obj_create(parent);
     lv_obj_set_scrollable(s_overlay, false);
     lv_obj_set_size(s_overlay, 480, 480);
-    lv_obj_set_pos(s_overlay, 0, 0);
+    lv_obj_set_pos(s_overlay, 0, 480);
     lv_obj_set_style_bg_color(s_overlay, lv_color_hex(0x0B162C), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_overlay, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_overlay, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(s_overlay, 0, LV_PART_MAIN);
     lv_obj_set_hidden(s_overlay, true);
+    s_open = false;
 
     // 顶部栏
     lv_obj_t *header = lv_obj_create(s_overlay);
@@ -190,6 +220,7 @@ void ui_settings_init(lv_obj_t *parent)
 
     // 可滚动设置列表
     lv_obj_t *list = lv_obj_create(s_overlay);
+    s_list = list;
     lv_obj_set_size(list, 480, 424);
     lv_obj_set_pos(list, 0, 56);
     lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -216,6 +247,9 @@ void ui_settings_init(lv_obj_t *parent)
     lv_obj_set_style_bg_color(s_brightness_slider, lv_color_hex(0xF8FAFC), LV_PART_KNOB);
     lv_obj_add_event_cb(s_brightness_slider, on_brightness_changed, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(s_brightness_slider, on_brightness_changed, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(s_brightness_slider, on_slider_gesture_lock, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(s_brightness_slider, on_slider_gesture_lock, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(s_brightness_slider, on_slider_gesture_lock, LV_EVENT_PRESS_LOST, NULL);
 
     // 2. 音量与静音卡片
     lv_obj_t *vol_card = create_section_card(list, 132);
@@ -232,6 +266,9 @@ void ui_settings_init(lv_obj_t *parent)
     lv_obj_set_style_bg_color(s_volume_slider, lv_color_hex(0xF8FAFC), LV_PART_KNOB);
     lv_obj_add_event_cb(s_volume_slider, on_volume_changed, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(s_volume_slider, on_volume_changed, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(s_volume_slider, on_slider_gesture_lock, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(s_volume_slider, on_slider_gesture_lock, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(s_volume_slider, on_slider_gesture_lock, LV_EVENT_PRESS_LOST, NULL);
 
     lv_obj_t *mute_lbl = lv_label_create(vol_card);
     lv_label_set_text(mute_lbl, "Mute Audio Output");
@@ -385,22 +422,58 @@ void ui_settings_open(void)
     s_syncing = false;
 
     ui_settings_refresh(&snap);
+
+    s_open = true;
+    if (s_list != NULL) {
+        lv_obj_scroll_to_y(s_list, 0, LV_ANIM_OFF);
+    }
     lv_obj_set_hidden(s_overlay, false);
+    lv_obj_move_foreground(s_overlay);
+
+    lv_anim_delete(s_overlay, anim_set_overlay_y);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, s_overlay);
+    lv_anim_set_exec_cb(&a, anim_set_overlay_y);
+    lv_anim_set_values(&a, lv_obj_get_y(s_overlay), 0);
+    lv_anim_set_duration(&a, SETTINGS_SLIDE_MS);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_start(&a);
 }
 
 void ui_settings_close(void)
 {
-    if (s_overlay != NULL) {
-        lv_obj_set_hidden(s_overlay, true);
+    if (s_overlay == NULL || !s_open) {
+        return;
     }
+
+    s_open = false;
+    ui_gesture_set_locked(false);
+    ui_shell_on_settings_closed();
+
+    lv_anim_delete(s_overlay, anim_set_overlay_y);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, s_overlay);
+    lv_anim_set_exec_cb(&a, anim_set_overlay_y);
+    lv_anim_set_values(&a, lv_obj_get_y(s_overlay), 480);
+    lv_anim_set_duration(&a, SETTINGS_SLIDE_MS);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_completed_cb(&a, on_close_anim_completed);
+    lv_anim_start(&a);
 }
 
 bool ui_settings_is_open(void)
 {
-    if (s_overlay == NULL) {
-        return false;
+    return s_open;
+}
+
+bool ui_settings_is_at_top(void)
+{
+    if (s_list == NULL) {
+        return true;
     }
-    return !lv_obj_is_hidden(s_overlay);
+    return lv_obj_get_scroll_y(s_list) <= 2;
 }
 
 static void refresh_wifi_label(void)

@@ -10,19 +10,14 @@
 #include "board_imu.h"
 #include "board_rtc.h"
 #include "power_manager.h"
-#include "time_sync.h"
 #include "ui_settings.h"
 #include "ui_shell.h"
-#include "wifi_manager.h"
 
 static const char *TAG = "ui_hw_baseline";
 
 #define TOUCH_DEBOUNCE_US       (250 * 1000LL)
 #define BASELINE_REFRESH_MS     500U
 
-static lv_obj_t *s_status_time_lbl = NULL;
-static lv_obj_t *s_status_bat_lbl = NULL;
-static lv_obj_t *s_status_wifi_lbl = NULL;
 static lv_obj_t *s_diag = NULL;
 static lv_obj_t *s_pmu_line1_lbl = NULL;
 static lv_obj_t *s_pmu_line2_lbl = NULL;
@@ -30,6 +25,7 @@ static lv_obj_t *s_rtc_lbl = NULL;
 static lv_obj_t *s_imu_acc_lbl = NULL;
 static lv_obj_t *s_imu_gyro_lbl = NULL;
 static lv_obj_t *s_audio_status_lbl = NULL;
+static bool s_last_display_off = false;
 
 static uint32_t s_tap_count = 0;
 static int64_t s_last_tap_us = 0;
@@ -83,13 +79,6 @@ static void update_audio_status_label(void)
     } else {
         lv_label_set_text_fmt(s_audio_status_lbl, "Mic RMS: --  |  Tap: %" PRIu32 " (RAM)",
                               s_tap_count);
-    }
-}
-
-static void on_settings_clicked(lv_event_t *e)
-{
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
-        ui_settings_open();
     }
 }
 
@@ -160,18 +149,9 @@ static void refresh_timer_cb(lv_timer_t *timer)
         power_manager_notify_activity();
     }
 
-    // 1. 刷新 PMU 与顶部电池状态
+    // 1. 刷新 PMU 与诊断面板电量状态
     power_snapshot_t snap;
     power_manager_get_snapshot(&snap);
-    if (s_status_bat_lbl != NULL) {
-        if (snap.pmu.ready && snap.pmu.batt_connected) {
-            lv_label_set_text_fmt(s_status_bat_lbl, "%s %d%%",
-                                  snap.pmu.charging ? LV_SYMBOL_CHARGE : LV_SYMBOL_BATTERY_FULL,
-                                  snap.pmu.soc_percent);
-        } else {
-            lv_label_set_text(s_status_bat_lbl, LV_SYMBOL_USB " USB");
-        }
-    }
 
     if (s_pmu_line1_lbl != NULL && s_pmu_line2_lbl != NULL) {
         if (!snap.pmu.ready) {
@@ -192,17 +172,7 @@ static void refresh_timer_cb(lv_timer_t *timer)
         }
     }
 
-    // 2. 刷新顶部状态栏时间（未校时显示 --:--，不直接暴露未校准 RTC 时间）
-    if (s_status_time_lbl != NULL) {
-        struct tm local_tm = {0};
-        if (time_sync_get_local(&local_tm) == ESP_OK) {
-            lv_label_set_text_fmt(s_status_time_lbl, "%02d:%02d", local_tm.tm_hour, local_tm.tm_min);
-        } else {
-            lv_label_set_text(s_status_time_lbl, "--:--");
-        }
-    }
-
-    // 3. 仅在诊断面板打开时轮询 PCF85063 RTC 与 QMI8658 IMU，避免空闲状态额外占总线
+    // 2. 诊断界面仅在开启时轮询 PCF85063 RTC 与 QMI8658 IMU，避免空闲状态额外占总线
     if (s_diag != NULL && !lv_obj_is_hidden(s_diag)) {
         struct tm tm_now = {0};
         bool rtc_ok = false;
@@ -226,22 +196,13 @@ static void refresh_timer_cb(lv_timer_t *timer)
         }
     }
 
-    // 4. 刷新 Wi-Fi 状态指示（已连接=青色，连接中=琥珀，未连接=灰色）
-    if (s_status_wifi_lbl != NULL) {
-        wifi_mgr_status_t wifi;
-        wifi_manager_get_status(&wifi);
-        uint32_t wifi_color = 0x64748B;
-        if (wifi.state == WIFI_MGR_STATE_CONNECTED) {
-            wifi_color = 0x22D3EE;
-        } else if (wifi.state == WIFI_MGR_STATE_CONNECTING ||
-                   wifi.state == WIFI_MGR_STATE_RECONNECTING ||
-                   wifi.state == WIFI_MGR_STATE_SCANNING) {
-            wifi_color = 0xFFB020;
-        }
-        lv_obj_set_style_text_color(s_status_wifi_lbl, lv_color_hex(wifi_color), LV_PART_MAIN);
+    // 4. 同步 DISPLAY_OFF 挂起/恢复与 Settings 实时电量
+    bool display_off = (snap.state == POWER_STATE_DISPLAY_OFF);
+    if (display_off != s_last_display_off) {
+        s_last_display_off = display_off;
+        ui_shell_set_display_suspended(display_off);
     }
 
-    // 5. 若设置面板已打开，同步刷新实时电量
     if (ui_settings_is_open()) {
         ui_settings_refresh(&snap);
     }
@@ -261,45 +222,7 @@ void ui_hw_baseline_create(void)
     lv_obj_set_style_bg_color(scr, lv_color_hex(0x0B162C), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, LV_PART_MAIN);
 
-    // 顶部状态栏 (480x48)
-    lv_obj_t *topbar = lv_obj_create(scr);
-    lv_obj_set_scrollable(topbar, false);
-    lv_obj_set_size(topbar, 480, 48);
-    lv_obj_set_pos(topbar, 0, 0);
-    lv_obj_set_style_radius(topbar, 0, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(topbar, lv_color_hex(0x111F3D), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(topbar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_border_width(topbar, 0, LV_PART_MAIN);
-
-    lv_obj_t *brand_lbl = lv_label_create(topbar);
-    lv_label_set_text(brand_lbl, "ANYUE PIXEL BUDDY");
-    lv_obj_set_style_text_font(brand_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(brand_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
-    lv_obj_align(brand_lbl, LV_ALIGN_LEFT_MID, 8, 0);
-
-    s_status_time_lbl = lv_label_create(topbar);
-    lv_label_set_text(s_status_time_lbl, "--:--");
-    lv_obj_set_style_text_font(s_status_time_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_status_time_lbl, lv_color_hex(0x22D3EE), LV_PART_MAIN);
-    lv_obj_align(s_status_time_lbl, LV_ALIGN_RIGHT_MID, -138, 0);
-
-    s_status_bat_lbl = lv_label_create(topbar);
-    lv_label_set_text(s_status_bat_lbl, "--%");
-    lv_obj_set_style_text_font(s_status_bat_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_status_bat_lbl, lv_color_hex(0xF8FAFC), LV_PART_MAIN);
-    lv_obj_align(s_status_bat_lbl, LV_ALIGN_RIGHT_MID, -58, 0);
-
-    // 网络状态指示：颜色区分已连接 / 连接中 / 未连接
-    s_status_wifi_lbl = lv_label_create(topbar);
-    lv_label_set_text(s_status_wifi_lbl, LV_SYMBOL_WIFI);
-    lv_obj_set_style_text_font(s_status_wifi_lbl, &lv_font_montserrat_16, LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_status_wifi_lbl, lv_color_hex(0x64748B), LV_PART_MAIN);
-    lv_obj_align(s_status_wifi_lbl, LV_ALIGN_RIGHT_MID, -186, 0);
-
-    create_action_btn(topbar, LV_SYMBOL_SETTINGS, lv_color_hex(0xD92B2B),
-                      416, -6, 46, 36, on_settings_clicked);
-
-    // 主视图：四应用轻量 UI Shell（默认激活数字宠物，底部栏切换四应用）
+    // 主视图：全屏四模块系统 Shell（笑虾虾 → 天气日历 → 股票行情 → 笑虾虾语音）
     ui_shell_init(scr);
 
     // 诊断面板：默认隐藏，承载原有硬件基线读数，可从设置面板进入
@@ -445,4 +368,9 @@ void ui_hw_baseline_hide_diagnostics(void)
     }
     lv_obj_set_hidden(s_diag, true);
     ESP_LOGI(TAG, "关闭硬件诊断面板");
+}
+
+bool ui_hw_baseline_is_diagnostics_open(void)
+{
+    return (s_diag != NULL) && !lv_obj_is_hidden(s_diag);
 }

@@ -17,7 +17,8 @@ fi
 
 BIN_RTC="$(mktemp /tmp/anyue_test_rtc.XXXXXX)"
 BIN_WEATHER="$(mktemp /tmp/anyue_test_weather.XXXXXX)"
-trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}"' EXIT
+BIN_GESTURE="$(mktemp /tmp/anyue_test_gesture.XXXXXX)"
+trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}"' EXIT
 
 CFLAGS=(-Wall -Wextra -Werror -std=c11 "${OS_DEF}"
     "-I${PROJ_ROOT}/tests/host/stubs"
@@ -41,5 +42,13 @@ cc "${CFLAGS[@]}" \
     "${CJSON_C}" \
     -lm -o "${BIN_WEATHER}"
 "${BIN_WEATHER}"
+
+echo "[host-tests] 编译并运行 test_ui_gesture_and_nav..."
+cc "${CFLAGS[@]}" \
+    "-I${PROJ_ROOT}/main/ui" \
+    "${PROJ_ROOT}/tests/host/test_ui_gesture_and_nav.c" \
+    "${PROJ_ROOT}/main/ui/ui_gesture_logic.c" \
+    -o "${BIN_GESTURE}"
+"${BIN_GESTURE}"
 
 echo "[host-tests] 全部主机侧单元测试通过。"

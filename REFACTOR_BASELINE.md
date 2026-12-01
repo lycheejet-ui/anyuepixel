@@ -55,7 +55,7 @@ app_main.c
 | 显示/触摸/PMU/RTC/IMU/Audio BSP 底座 | 完成 | Compile PASS；冷启与开关机动画 **Hardware PASS**（`0357180`/`572e975` 用户实机确认） |
 | 开关机品牌动画（`yuexianxing_anyue_pack_v2`） | 完成 | Compile PASS；**Hardware PASS** |
 | 基础网络、SNTP/RTC 校时、`cjson`、`weather_service` | 完成 | Compile PASS；**Unit Test PASS**（`test_m7_1_rtc` + `test_weather_and_rtc` 10 场景全过）；Hardware NOT RUN |
-| 旧版四应用 Shell / 小悦宠物 / 旧天气页 / 设置与 Wi-Fi | 旧版 V1 完成 | Compile PASS；Hardware NOT RUN（待按新规范重构） |
+| 旧版四应用 Shell / 小悦宠物 / 旧天气页 / 设置与 Wi-Fi | **Stage 1 全屏 Shell 已落地** | **Compile PASS**（0 project warnings，`3,247,904 B` / DIRAM `125,281 B`）；**Unit Test PASS**（`test_ui_gesture_and_nav` 全过）；Hardware NOT RUN |
 | 股票行情（Market） | 仅卡片占位 | 待 Stage 4 实施 |
 | 笑虾虾语音助手（Voice）与二进制 WAV 上传 | 仅卡片占位 | 待 Stage 5 实施 |
 
