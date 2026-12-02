@@ -427,12 +427,12 @@ static void build_weather_card(void)
     lv_obj_set_style_text_color(s_w_status_lbl, lv_color_hex(UI_THEME_COLOR_AMBER), LV_PART_MAIN);
     make_static_nonclickable(s_w_status_lbl);
 
-    /* 第二层：主焦点温度（96px SemiBold） */
+    /* 第二层：中央视觉主焦点温度（96px SemiBold，微右 +8px 平衡右侧 ° 符号字重） */
     lv_obj_t *temp_row = lv_obj_create(s_weather_card);
     lv_obj_remove_style_all(temp_row);
     make_static_nonclickable(temp_row);
     lv_obj_set_size(temp_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(temp_row, LV_ALIGN_TOP_LEFT, 0, 66);
+    lv_obj_align(temp_row, LV_ALIGN_CENTER, 8, -42);
     lv_obj_set_flex_flow(temp_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(temp_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_column(temp_row, 4, LV_PART_MAIN);
@@ -450,12 +450,12 @@ static void build_weather_card(void)
     lv_obj_set_style_pad_top(s_w_deg_lbl, 6, LV_PART_MAIN);
     make_static_nonclickable(s_w_deg_lbl);
 
-    /* 第三层：几何天气图标 + 36px 简短天气描述 */
+    /* 第三层：中央几何天气图标 + 36px 简短天气描述（整体随内容自适应居中） */
     lv_obj_t *cond_row = lv_obj_create(s_weather_card);
     lv_obj_remove_style_all(cond_row);
     make_static_nonclickable(cond_row);
     lv_obj_set_size(cond_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(cond_row, LV_ALIGN_BOTTOM_LEFT, 0, -108);
+    lv_obj_align(cond_row, LV_ALIGN_CENTER, 0, 48);
     lv_obj_set_flex_flow(cond_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(cond_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(cond_row, 14, LV_PART_MAIN);
@@ -516,11 +516,13 @@ static void build_weather_card(void)
     lv_obj_set_style_text_font(s_w_cond_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     make_static_nonclickable(s_w_cond_lbl);
 
-    /* 第四层：底部当日最高 / 最低温（30px Medium） */
+    /* 第四层：底部居中当日最高 / 最低温（30px Medium） */
     s_w_range_lbl = lv_label_create(s_weather_card);
     lv_label_set_text(s_w_range_lbl, "最高 --°  最低 --°");
     lv_obj_set_style_text_font(s_w_range_lbl, ui_theme_font_body(), LV_PART_MAIN);
-    lv_obj_align(s_w_range_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -34);
+    lv_obj_set_width(s_w_range_lbl, 404);
+    lv_obj_set_style_text_align(s_w_range_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_align(s_w_range_lbl, LV_ALIGN_BOTTOM_MID, 0, -24);
     make_static_nonclickable(s_w_range_lbl);
 }
 

@@ -80,6 +80,38 @@ GET /v1/weather?city_id=guangzhou
 - **双层城市缓存**：网关按 `city_id` 共享缓存，实况 TTL **30 分钟**、当日最高/最低预报 TTL **6 小时**；上游故障时允许降级返回缓存并标记 `is_stale=true` / `data_status="stale"`。
 - **设备侧安全**：`api_client` 支持可选 `CONFIG_ANYUE_API_DEVICE_TOKEN` Bearer 鉴权与 `X-Device-Id`，但不得写入第三方天气凭据。`CONFIG_ANYUE_API_BASE_URL` 留空时设备安全进入 `WEATHER_NOT_CONFIGURED`，绝不阻断本地时间与日历显示。
 
+### 2.1a 天气后端实现状态（anyue-weather-backend v0.1.0）
+
+独立仓库：`/Users/JethroLai/anyuepixel/anyue-weather-backend`（不与固件同仓、不共享构建目录）。
+本节只记录**已实现**的网关行为，供固件侧对齐；未部署、未联调的部分见该仓库 `REPORT.md`。
+
+- **上游 API 版本**：生产后端使用 QWeather **Weather API v1**
+  （`GET /weather/v1/current/{lat}/{lon}`、`GET /weather/v1/daily/{lat}/{lon}?days=3`，
+  `lang=zh` + `localTime=true`），鉴权为 **Ed25519 JWT**（`alg=EdDSA` + `kid`，
+  claims `iss`/`sub`/`iat`/`exp`，15 分钟自动续签）。旧版 `/v7/weather/now` 仅保留在
+  `backend/weather-gateway/` 参考实现中，不再作为生产路径。
+- **响应同时满足两套契约**：§2.1 的扁平字段（`city`、`temperature_c`/`temp_c`、
+  `condition_code`/`icon`、`condition_text_zh`/`condition`、`observed_at`/`updated_at`
+  为 Unix 秒、`data_status`）**全部保留**；另附加 `schema_version`、`current`/`today`/
+  `forecast` 嵌套块与 ISO 8601 时间（`fetched_at`、`observed_at_iso`）。
+  固件解析器按 key 取值、忽略未知 key，**无需修改即可解析**。单次响应约 1.1 KB。
+- **`condition_code` 为供应商原始数字代码**（如 `102`、`305`），不是 OWM 代码；
+  固件 `weather_theme_from_icon` 已同时识别两者，无需改动。
+- **鉴权头**：网关同时接受 `Authorization: Bearer <token>`（固件现状）与
+  `X-Device-Token: <token>`。二者都不等于 QWeather 凭证；服务端仅保存 token 的
+  SHA-256，支持签发/轮换/吊销，并按设备限流（默认 60 次/分钟）。
+- **缓存与时效**：所有设备共享同一份广州缓存，实况 30 分钟、预报 6 小时；
+  由服务器 systemd timer 刷新，**设备请求不会触发上游调用**。上游故障时返回旧数据并
+  置 `is_stale=true` / `data_status="stale"` / `status="stale"`。
+- **错误语义**：`401`（凭证缺失/无效）、`429`（限流）、`400`（城市未配置）、
+  `503`（`WEATHER_UNAVAILABLE` 从未成功 / `WEATHER_NOT_CONFIGURED` 未配置）。
+  错误体同时包含 `error_code` 与固件约定的 `error.code`。
+- **固件侧待办（最小改动）**：在 `api_client` 配置中写入网关签发的 device token
+  （现有 `CONFIG_ANYUE_API_DEVICE_TOKEN` 机制即可），并把
+  `CONFIG_ANYUE_API_BASE_URL` 指向网关 HTTPS 域名。**不要**关闭 TLS 校验，
+  **不要**把 token 写入源码或提交到仓库。
+
+
 ### 2.1b 日历与权威黄历（拟新增，Stage 3）
 
 ```

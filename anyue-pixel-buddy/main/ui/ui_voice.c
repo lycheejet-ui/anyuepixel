@@ -104,15 +104,20 @@ static void render_avatar_frame(uint16_t frame_idx)
                         (const Bytef *)comp_ptr, (uLong)comp_size);
     if (rc == Z_OK && dst_len == (uLongf)raw_size) {
         const uint32_t src_w = XIAOXIAXIA_FRAME_W;
+        const uint32_t src_h = XIAOXIAXIA_FRAME_H;
         for (uint32_t y = 0; y < VOICE_AVATAR_SIZE; y++) {
-            const uint16_t *r0 = scratch + (size_t)(y * 2U) * src_w;
-            const uint16_t *r1 = r0 + src_w;
+            uint32_t sy0 = (y * src_h) / VOICE_AVATAR_SIZE;
+            uint32_t sy1 = (sy0 + 1U < src_h) ? (sy0 + 1U) : sy0;
+            const uint16_t *r0 = scratch + (size_t)sy0 * src_w;
+            const uint16_t *r1 = scratch + (size_t)sy1 * src_w;
             uint16_t *dst = s_avatar_buf + (size_t)y * VOICE_AVATAR_SIZE;
             for (uint32_t x = 0; x < VOICE_AVATAR_SIZE; x++) {
-                uint16_t p00 = r0[x * 2U];
-                uint16_t p01 = r0[x * 2U + 1U];
-                uint16_t p10 = r1[x * 2U];
-                uint16_t p11 = r1[x * 2U + 1U];
+                uint32_t sx0 = (x * src_w) / VOICE_AVATAR_SIZE;
+                uint32_t sx1 = (sx0 + 1U < src_w) ? (sx0 + 1U) : sx0;
+                uint16_t p00 = r0[sx0];
+                uint16_t p01 = r0[sx1];
+                uint16_t p10 = r1[sx0];
+                uint16_t p11 = r1[sx1];
                 uint32_t r = (((p00 >> 11) & 0x1FU) + ((p01 >> 11) & 0x1FU) +
                               ((p10 >> 11) & 0x1FU) + ((p11 >> 11) & 0x1FU)) >> 2;
                 uint32_t g = (((p00 >> 5) & 0x3FU) + ((p01 >> 5) & 0x3FU) +

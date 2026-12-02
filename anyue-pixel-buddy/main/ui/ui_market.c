@@ -527,20 +527,24 @@ void ui_market_init(lv_obj_t *parent)
     lv_obj_set_style_text_font(s_badge_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     make_static_nonclickable(s_badge_lbl);
 
-    /* 第二行：96px SemiBold 主价格 */
+    /* 第二行：中央主视觉 96px SemiBold 等宽价格 */
     s_price_lbl = lv_label_create(s_card);
     lv_label_set_text(s_price_lbl, "--.--");
     lv_obj_set_style_text_font(s_price_lbl, ui_theme_font_num_lg(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_price_lbl, lv_color_hex(0xF5F3EC), LV_PART_MAIN);
-    lv_obj_align(s_price_lbl, LV_ALIGN_LEFT_MID, 0, -6);
+    lv_obj_set_width(s_price_lbl, 404);
+    lv_obj_set_style_text_align(s_price_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_align(s_price_lbl, LV_ALIGN_CENTER, 0, -14);
     make_static_nonclickable(s_price_lbl);
 
-    /* 第三行：36px SemiBold 涨跌额与涨跌幅 */
+    /* 第三行：紧邻价格下方的居中 36px 涨跌额与涨跌幅 */
     s_delta_lbl = lv_label_create(s_card);
     lv_label_set_text(s_delta_lbl, "--.-- (--.--)");
     lv_obj_set_style_text_font(s_delta_lbl, ui_theme_font_num_md(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_delta_lbl, lv_color_hex(MARKET_COLOR_FLAT), LV_PART_MAIN);
-    lv_obj_align(s_delta_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -34);
+    lv_obj_set_width(s_delta_lbl, 404);
+    lv_obj_set_style_text_align(s_delta_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_align(s_delta_lbl, LV_ALIGN_CENTER, 0, 68);
     make_static_nonclickable(s_delta_lbl);
 
     build_keypad_modal();
