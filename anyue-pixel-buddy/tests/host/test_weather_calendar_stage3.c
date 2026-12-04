@@ -85,45 +85,14 @@ static void test_almanac_json_parsing(void)
 
 static void test_weather_range_and_themes(void)
 {
-    api_weather_t w = {0};
-
-    /* 1. 向后兼容旧响应（无 temp_max_c/temp_min_c） */
-    const char *legacy =
-        "{\"city\":\"guangzhou\",\"city_name\":\"广州\",\"condition\":\"多云\",\"icon\":\"04d\","
-        "\"temp_c\":26,\"feels_like_c\":28,\"humidity_pct\":72,\"updated_at\":1796054400}";
-    assert(weather_parse_json(legacy, strlen(legacy), &w));
-    assert(!w.has_range);
-
-    /* 2. 新版带高低温范围 */
-    const char *with_range =
-        "{\"city\":\"guangzhou\",\"city_name\":\"广州\",\"condition\":\"晴\",\"icon\":\"01d\","
-        "\"temp_c\":24,\"temp_max_c\":26,\"temp_min_c\":19,"
-        "\"feels_like_c\":25,\"humidity_pct\":55,\"updated_at\":1796054400}";
-    assert(weather_parse_json(with_range, strlen(with_range), &w));
-    assert(w.has_range && w.temp_max_c == 26 && w.temp_min_c == 19);
-
-    /* 3. 缺单边范围或 max < min 必须拒绝 */
-    const char *half_range =
-        "{\"city\":\"guangzhou\",\"city_name\":\"广州\",\"condition\":\"晴\",\"icon\":\"01d\","
-        "\"temp_c\":24,\"temp_max_c\":26,\"feels_like_c\":25,\"humidity_pct\":55,\"updated_at\":1796054400}";
-    assert(!weather_parse_json(half_range, strlen(half_range), &w));
-
-    const char *inverted_range =
-        "{\"city\":\"guangzhou\",\"city_name\":\"广州\",\"condition\":\"晴\",\"icon\":\"01d\","
-        "\"temp_c\":24,\"temp_max_c\":18,\"temp_min_c\":26,"
-        "\"feels_like_c\":25,\"humidity_pct\":55,\"updated_at\":1796054400}";
-    assert(!weather_parse_json(inverted_range, strlen(inverted_range), &w));
-
-    /* 4. 7 态主题映射 */
-    assert(weather_theme_from_icon("01d") == WEATHER_THEME_SUNNY);
-    assert(weather_theme_from_icon("02d") == WEATHER_THEME_CLOUDY);
-    assert(weather_theme_from_icon("04d") == WEATHER_THEME_OVERCAST);
-    assert(weather_theme_from_icon("10d") == WEATHER_THEME_RAINY);
-    assert(weather_theme_from_icon("11d") == WEATHER_THEME_THUNDER);
-    assert(weather_theme_from_icon("13d") == WEATHER_THEME_SNOWY);
+    assert(weather_theme_from_description("晴") == WEATHER_THEME_SUNNY);
+    assert(weather_theme_from_description("多云") == WEATHER_THEME_CLOUDY);
+    assert(weather_theme_from_description("阴") == WEATHER_THEME_OVERCAST);
+    assert(weather_theme_from_description("小雨") == WEATHER_THEME_RAINY);
+    assert(weather_theme_from_description("雷阵雨") == WEATHER_THEME_THUNDER);
+    assert(weather_theme_from_description("大雪") == WEATHER_THEME_SNOWY);
     assert(weather_theme_from_icon("01n") == WEATHER_THEME_NIGHT);
-    assert(weather_theme_from_icon("10n") == WEATHER_THEME_NIGHT);
-    assert(weather_theme_from_icon(NULL) == WEATHER_THEME_CLOUDY);
+    assert(weather_theme_from_description(NULL) == WEATHER_THEME_CLOUDY);
 }
 
 int main(void)

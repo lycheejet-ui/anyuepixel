@@ -17,13 +17,14 @@ fi
 
 BIN_RTC="$(mktemp /tmp/anyue_test_rtc.XXXXXX)"
 BIN_WEATHER="$(mktemp /tmp/anyue_test_weather.XXXXXX)"
+BIN_SHOWAPI="$(mktemp /tmp/anyue_test_showapi.XXXXXX)"
 BIN_GESTURE="$(mktemp /tmp/anyue_test_gesture.XXXXXX)"
 BIN_MASCOT="$(mktemp /tmp/anyue_test_mascot.XXXXXX)"
 BIN_WC3="$(mktemp /tmp/anyue_test_wc3.XXXXXX)"
 BIN_MKT4="$(mktemp /tmp/anyue_test_mkt4.XXXXXX)"
 BIN_VOI5="$(mktemp /tmp/anyue_test_voi5.XXXXXX)"
 BIN_PWR6="$(mktemp /tmp/anyue_test_pwr6.XXXXXX)"
-trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}" "${BIN_MKT4}" "${BIN_VOI5}" "${BIN_PWR6}"' EXIT
+trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_SHOWAPI}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}" "${BIN_MKT4}" "${BIN_VOI5}" "${BIN_PWR6}"' EXIT
 
 CFLAGS=(-Wall -Wextra -Werror -std=c11 "${OS_DEF}"
     "-I${PROJ_ROOT}/tests/host/stubs"
@@ -45,8 +46,19 @@ cc "${CFLAGS[@]}" \
     "${PROJ_ROOT}/main/services/weather_logic.c" \
     "${PROJ_ROOT}/main/services/time_sync.c" \
     "${CJSON_C}" \
-    -lm -o "${BIN_WEATHER}"
+    -lm -lz -o "${BIN_WEATHER}"
 "${BIN_WEATHER}"
+
+echo "[host-tests] 编译并运行 test_showapi_weather..."
+cc "${CFLAGS[@]}" -DANYUE_HOST_TEST=1 \
+    "${PROJ_ROOT}/tests/host/test_showapi_weather.c" \
+    "${PROJ_ROOT}/main/services/json_util.c" \
+    "${PROJ_ROOT}/main/services/weather_cities.c" \
+    "${PROJ_ROOT}/main/services/weather_logic.c" \
+    "${PROJ_ROOT}/main/services/showapi_http.c" \
+    "${CJSON_C}" \
+    -lm -lz -o "${BIN_SHOWAPI}"
+"${BIN_SHOWAPI}"
 
 echo "[host-tests] 编译并运行 test_ui_gesture_and_nav..."
 cc "${CFLAGS[@]}" \
@@ -73,16 +85,17 @@ cc "${CFLAGS[@]}" \
     "${PROJ_ROOT}/main/services/weather_logic.c" \
     "${PROJ_ROOT}/main/services/json_util.c" \
     "${CJSON_C}" \
-    -o "${BIN_WC3}"
+    -lm -lz -o "${BIN_WC3}"
 "${BIN_WC3}"
 
 echo "[host-tests] 编译并运行 test_market_stage4..."
-cc "${CFLAGS[@]}" \
+cc "${CFLAGS[@]}" -DANYUE_HOST_TEST=1 \
     "${PROJ_ROOT}/tests/host/test_market_stage4.c" \
     "${PROJ_ROOT}/main/services/market_logic.c" \
+    "${PROJ_ROOT}/main/services/databull_http.c" \
     "${PROJ_ROOT}/main/services/json_util.c" \
     "${CJSON_C}" \
-    -o "${BIN_MKT4}"
+    -lm -o "${BIN_MKT4}"
 "${BIN_MKT4}"
 
 echo "[host-tests] 编译并运行 test_voice_stage5..."

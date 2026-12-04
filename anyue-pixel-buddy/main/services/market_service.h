@@ -1,5 +1,13 @@
 #pragma once
 
+/*
+ * 异步 DataBull A 股行情后台服务（默认上证指数 000001 / index）
+ *
+ * - 开机非阻塞恢复 NVS 缓存。
+ * - 所有 HTTPS 请求与 JSON 解析均在独立 FreeRTOS 后台任务完成，绝不阻塞 UI 任务。
+ * - 严格遵守前台 5 分钟缓存刷新策略与并发请求去重。
+ */
+
 #include <stdbool.h>
 #include "esp_err.h"
 #include "market_logic.h"
@@ -9,39 +17,24 @@ extern "C" {
 #endif
 
 /**
- * @brief 启动异步股票行情后台服务（非阻塞，仅在页面激活时周期轮询）
+ * @brief 初始化行情后台服务并尝试恢复 NVS 缓存
  */
 esp_err_t market_service_init(void);
 
 /**
- * @brief 读取当前行情快照与代码查询状态（线程安全，绝不阻塞 UI 任务）
+ * @brief 读取当前行情快照（线程安全，绝不阻塞 UI 任务）
  */
 void market_service_get_snapshot(market_snapshot_t *out);
 
 /**
- * @brief 通知后台服务当前股票页面是否处于可见活跃状态（节省息屏/后台流量与功耗）
+ * @brief 通知后台服务 Market 页面是否处于前台激活状态
  */
 void market_service_set_active_polling(bool active);
 
 /**
- * @brief 请求立即刷新当前关注标的行情
+ * @brief 由 wifi_manager 在 IP_EVENT_STA_GOT_IP 后调用
  */
-esp_err_t market_service_request_refresh(void);
-
-/**
- * @brief 切换关注标的并持久化到 NVS，随后立即异步拉取报价
- */
-esp_err_t market_service_set_instrument(const char *instrument);
-
-/**
- * @brief 按用户输入代码异步查询 /v1/market/lookup?code=...
- */
-esp_err_t market_service_lookup_code(const char *code);
-
-/**
- * @brief 清理上次代码查询反馈或歧义候选列表
- */
-void market_service_clear_lookup_state(void);
+void market_service_on_wifi_connected(void);
 
 #ifdef __cplusplus
 }

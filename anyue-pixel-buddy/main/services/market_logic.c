@@ -1,23 +1,72 @@
 /*
- * 股票行情纯 C 业务逻辑实现
+ * DataBull A 股行情纯 C 业务逻辑实现
  */
 
 #include "market_logic.h"
 
-#include <limits.h>
+#include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
+#include "cJSON.h"
+#include "databull_http.h"
 #include "json_util.h"
 
-#define MARKET_MILLI_MAX    1000000000LL
-#define MARKET_MILLI_MIN   (-1000000000LL)
-#define MARKET_PCT_BP_MAX   50000LL
-#define MARKET_PCT_BP_MIN  (-50000LL)
+#define MARKET_MAX_VALID_PRICE         1e12
+#define MARKET_STALE_MULTIPLIER        2LL
+#define MARKET_RETRY_AFTER_CAP_SEC     3600U
 
-static int64_t abs_i64(int64_t v)
+static uint32_t crc32_ieee(const uint8_t *data, size_t len)
 {
-    return (v < 0) ? -v : v;
+    uint32_t crc = 0xFFFFFFFFU;
+    for (size_t i = 0U; i < len; i++) {
+        crc ^= data[i];
+        for (int b = 0; b < 8; b++) {
+            uint32_t mask = -(crc & 1U);
+            crc = (crc >> 1U) ^ (0xEDB88320U & mask);
+        }
+    }
+    return ~crc;
+}
+
+static bool extract_finite_json_number(const cJSON *obj, const char *key, double *out)
+{
+    if (obj == NULL || key == NULL || out == NULL) {
+        return false;
+    }
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, key);
+    if (item == NULL || !cJSON_IsNumber(item)) {
+        return false;
+    }
+    double val = item->valuedouble;
+    if (!isfinite(val)) {
+        return false;
+    }
+    *out = val;
+    return true;
+}
+
+static bool quote_values_valid(const market_quote_t *q)
+{
+    if (q == NULL) {
+        return false;
+    }
+    if (!databull_symbol_is_valid(q->symbol) ||
+        !databull_tick_type_is_valid(q->tick_type) ||
+        q->display_name[0] == '\0') {
+        return false;
+    }
+    if (!isfinite(q->last_price) || !isfinite(q->last_close) ||
+        !isfinite(q->change_amount) || !isfinite(q->change_percent)) {
+        return false;
+    }
+    if (q->last_close <= 0.0 || q->last_close > MARKET_MAX_VALID_PRICE ||
+        q->last_price < 0.0 || q->last_price > MARKET_MAX_VALID_PRICE) {
+        return false;
+    }
+    return true;
 }
 
 bool market_instrument_is_valid(const char *instrument)
@@ -25,8 +74,8 @@ bool market_instrument_is_valid(const char *instrument)
     if (instrument == NULL) {
         return false;
     }
-    size_t len = strnlen(instrument, API_INSTRUMENT_MAX);
-    if (len == 0U || len >= API_INSTRUMENT_MAX) {
+    size_t len = strnlen(instrument, 24U);
+    if (len == 0U || len >= 24U) {
         return false;
     }
 
@@ -59,436 +108,638 @@ bool market_instrument_is_valid(const char *instrument)
     return true;
 }
 
-bool market_code_is_valid(const char *code)
+market_parse_result_t market_parse_databull_tick_json(const char *body,
+                                                      size_t body_len,
+                                                      const char *symbol,
+                                                      const char *tick_type,
+                                                      const char *display_name,
+                                                      int64_t fetch_timestamp_utc,
+                                                      market_quote_t *out)
 {
-    if (code == NULL) {
-        return false;
-    }
-    size_t len = strnlen(code, API_INSTRUMENT_MAX);
-    if (len < 1U || len > 10U) {
-        return false;
-    }
-    for (size_t i = 0; i < len; i++) {
-        char c = code[i];
-        bool ok = (c >= 'a' && c <= 'z') ||
-                  (c >= 'A' && c <= 'Z') ||
-                  (c >= '0' && c <= '9') ||
-                  (c == '.') || (c == '-');
-        if (!ok) {
-            return false;
-        }
-    }
-    return true;
-}
-
-const char *market_extract_symbol(const char *instrument)
-{
-    if (instrument == NULL) {
-        return "";
-    }
-    const char *colon = strchr(instrument, ':');
-    return (colon != NULL && colon[1] != '\0') ? (colon + 1) : instrument;
-}
-
-market_color_scheme_t market_color_scheme_for(const char *instrument)
-{
-    if (instrument == NULL) {
-        return MARKET_SCHEME_CN_HK;
-    }
-    if (strncmp(instrument, "NASDAQ:", 7) == 0 ||
-        strncmp(instrument, "NYSE:", 5) == 0 ||
-        strncmp(instrument, "AMEX:", 5) == 0 ||
-        strncmp(instrument, "US:", 3) == 0) {
-        return MARKET_SCHEME_US;
-    }
-    return MARKET_SCHEME_CN_HK;
-}
-
-market_direction_t market_quote_direction(const api_quote_t *quote)
-{
-    if (quote == NULL) {
-        return MARKET_DIR_FLAT;
-    }
-    /* 四舍五入到 0.01 后再判断正负/平盘，避免显示 +0.00 */
-    int64_t cents = (quote->change >= 0)
-                        ? ((int64_t)quote->change + 5LL) / 10LL
-                        : -((-(int64_t)quote->change + 5LL) / 10LL);
-    if (cents > 0) {
-        return MARKET_DIR_UP;
-    }
-    if (cents < 0) {
-        return MARKET_DIR_DOWN;
-    }
-    return MARKET_DIR_FLAT;
-}
-
-uint32_t market_delta_color_hex(const char *instrument, market_direction_t dir)
-{
-    if (dir == MARKET_DIR_FLAT) {
-        return MARKET_COLOR_FLAT;
-    }
-    market_color_scheme_t scheme = market_color_scheme_for(instrument);
-    if (scheme == MARKET_SCHEME_US) {
-        return (dir == MARKET_DIR_UP) ? MARKET_COLOR_GREEN : MARKET_COLOR_RED;
-    }
-    return (dir == MARKET_DIR_UP) ? MARKET_COLOR_RED : MARKET_COLOR_GREEN;
-}
-
-bool market_format_price(api_milli_t last_milli, char *out, size_t out_size)
-{
-    if (out == NULL || out_size < 6U || last_milli < 0) {
-        return false;
-    }
-    int64_t cents = ((int64_t)last_milli + 5LL) / 10LL;
-    int64_t whole = cents / 100LL;
-    int64_t frac = cents % 100LL;
-    int written = snprintf(out, out_size, "%lld.%02lld", (long long)whole, (long long)frac);
-    return written > 0 && (size_t)written < out_size;
-}
-
-bool market_format_delta(api_milli_t change_milli, int16_t change_pct_bp, char *out, size_t out_size)
-{
-    if (out == NULL || out_size < 16U) {
-        return false;
-    }
-
-    int64_t abs_cents = (abs_i64(change_milli) + 5LL) / 10LL;
-    int64_t abs_bp = abs_i64(change_pct_bp);
-
-    char sign_ch = '\0';
-    if (abs_cents > 0 || abs_bp > 0) {
-        if (change_milli > 0 || (change_milli == 0 && change_pct_bp > 0)) {
-            sign_ch = '+';
-        } else if (change_milli < 0 || change_pct_bp < 0) {
-            sign_ch = '-';
-        }
-    }
-
-    int64_t ch_whole = abs_cents / 100LL;
-    int64_t ch_frac = abs_cents % 100LL;
-    int64_t bp_whole = abs_bp / 100LL;
-    int64_t bp_frac = abs_bp % 100LL;
-
-    int written = 0;
-    if (sign_ch == '\0') {
-        written = snprintf(out, out_size, "%lld.%02lld (%lld.%02lld%%)",
-                           (long long)ch_whole, (long long)ch_frac,
-                           (long long)bp_whole, (long long)bp_frac);
-    } else {
-        written = snprintf(out, out_size, "%c%lld.%02lld (%c%lld.%02lld%%)",
-                           sign_ch, (long long)ch_whole, (long long)ch_frac,
-                           sign_ch, (long long)bp_whole, (long long)bp_frac);
-    }
-    return written > 0 && (size_t)written < out_size;
-}
-
-bool market_parse_quote_json(const char *body, size_t body_len, api_quote_t *out)
-{
-    if (out == NULL) {
-        return false;
+    if (out == NULL ||
+        !databull_symbol_is_valid(symbol) ||
+        !databull_tick_type_is_valid(tick_type) ||
+        display_name == NULL || display_name[0] == '\0') {
+        return MARKET_PARSE_ERROR;
     }
 
     cJSON *root = json_util_parse_object(body, body_len, MARKET_MAX_BODY_BYTES);
     if (root == NULL) {
-        return false;
+        return MARKET_PARSE_ERROR;
     }
 
-    api_quote_t parsed = {0};
-    int64_t last_val = 0;
-    int64_t change_val = 0;
-    int64_t pct_bp_val = 0;
-    int64_t quote_at = 0;
-    bool market_open = false;
-    bool delayed = false;
+    /* 空对象 {} 表示上游当前无可用数据，单独区分以免被当成成功行情或语法损坏 */
+    if (cJSON_GetArraySize(root) == 0) {
+        cJSON_Delete(root);
+        return MARKET_PARSE_EMPTY_OBJECT;
+    }
 
-    bool ok = json_util_get_string(root, "instrument", parsed.instrument, sizeof(parsed.instrument), false) &&
-              market_instrument_is_valid(parsed.instrument) &&
-              json_util_get_string(root, "name", parsed.name, sizeof(parsed.name), false) &&
-              json_util_get_int64(root, "last", 0, MARKET_MILLI_MAX, &last_val) &&
-              json_util_get_int64(root, "change", MARKET_MILLI_MIN, MARKET_MILLI_MAX, &change_val) &&
-              json_util_get_int64(root, "change_pct_bp", MARKET_PCT_BP_MIN, MARKET_PCT_BP_MAX, &pct_bp_val) &&
-              json_util_get_bool(root, "market_open", &market_open) &&
-              json_util_get_bool(root, "delayed", &delayed) &&
-              json_util_get_int64(root, "quote_at", MARKET_VALID_EPOCH_MIN, MARKET_VALID_EPOCH_MAX, &quote_at);
+    double last_price = 0.0;
+    double last_close = 0.0;
+    bool ok = extract_finite_json_number(root, "lastPrice", &last_price) &&
+              extract_finite_json_number(root, "lastClose", &last_close);
 
     cJSON_Delete(root);
 
-    if (!ok) {
-        return false;
+    if (!ok || !isfinite(last_price) || !isfinite(last_close) ||
+        last_close <= 0.0 || last_close > MARKET_MAX_VALID_PRICE ||
+        last_price < 0.0 || last_price > MARKET_MAX_VALID_PRICE) {
+        return MARKET_PARSE_ERROR;
     }
 
-    parsed.last = (api_milli_t)last_val;
-    parsed.change = (api_milli_t)change_val;
-    parsed.change_pct_bp = (int16_t)pct_bp_val;
-    parsed.market_open = market_open;
-    parsed.delayed = delayed;
-    parsed.quote_at = quote_at;
+    double change_amount = last_price - last_close;
+    double change_percent = (change_amount / last_close) * 100.0;
+    if (!isfinite(change_amount) || !isfinite(change_percent)) {
+        return MARKET_PARSE_ERROR;
+    }
+
+    market_quote_t parsed;
+    memset(&parsed, 0, sizeof(parsed));
+    snprintf(parsed.symbol, sizeof(parsed.symbol), "%s", symbol);
+    snprintf(parsed.tick_type, sizeof(parsed.tick_type), "%s", tick_type);
+    snprintf(parsed.display_name, sizeof(parsed.display_name), "%s", display_name);
+    parsed.last_price = last_price;
+    parsed.last_close = last_close;
+    parsed.change_amount = change_amount;
+    parsed.change_percent = change_percent;
+    parsed.fetch_timestamp = (fetch_timestamp_utc >= MARKET_VALID_EPOCH_MIN &&
+                              fetch_timestamp_utc <= MARKET_VALID_EPOCH_MAX)
+                                 ? fetch_timestamp_utc
+                                 : 0LL;
 
     *out = parsed;
-    return true;
+    return MARKET_PARSE_OK;
 }
 
-static bool parse_instrument_fields(const cJSON *obj, api_instrument_t *out)
+market_direction_t market_direction_from_change(double change_amount)
 {
-    if (obj == NULL || !cJSON_IsObject(obj) || out == NULL) {
-        return false;
+    if (!isfinite(change_amount) || change_amount == 0.0) {
+        return MARKET_DIR_FLAT;
     }
-    api_instrument_t tmp = {0};
-    bool ok = json_util_get_string(obj, "instrument", tmp.instrument, sizeof(tmp.instrument), false) &&
-              market_instrument_is_valid(tmp.instrument) &&
-              json_util_get_string(obj, "name", tmp.name, sizeof(tmp.name), false);
-    if (!ok) {
-        return false;
-    }
-    *out = tmp;
-    return true;
+    return (change_amount > 0.0) ? MARKET_DIR_UP : MARKET_DIR_DOWN;
 }
 
-bool market_parse_lookup_json(const char *body, size_t body_len, market_lookup_result_t *out)
+uint32_t market_cn_color_hex(double change_amount)
 {
-    if (out == NULL) {
-        return false;
+    market_direction_t dir = market_direction_from_change(change_amount);
+    if (dir == MARKET_DIR_UP) {
+        return MARKET_COLOR_RED;
     }
-
-    cJSON *root = json_util_parse_object(body, body_len, MARKET_MAX_BODY_BYTES);
-    if (root == NULL) {
-        return false;
+    if (dir == MARKET_DIR_DOWN) {
+        return MARKET_COLOR_GREEN;
     }
-
-    market_lookup_result_t res = {0};
-    bool ambiguous = false;
-    bool ok = json_util_get_bool(root, "ambiguous", &ambiguous);
-
-    if (ok && !ambiguous) {
-        ok = parse_instrument_fields(root, &res.single);
-        res.single.ambiguous = false;
-    } else if (ok && ambiguous) {
-        const cJSON *arr = cJSON_GetObjectItemCaseSensitive(root, "candidates");
-        if (arr == NULL || !cJSON_IsArray(arr) || cJSON_GetArraySize(arr) <= 0) {
-            ok = false;
-        } else {
-            res.ambiguous = true;
-            const cJSON *item = NULL;
-            cJSON_ArrayForEach(item, arr) {
-                if (res.candidate_count >= MARKET_LOOKUP_MAX_CANDIDATES) {
-                    break;
-                }
-                api_instrument_t cand = {0};
-                if (!parse_instrument_fields(item, &cand)) {
-                    ok = false;
-                    break;
-                }
-                cand.ambiguous = true;
-                res.candidates[res.candidate_count++] = cand;
-            }
-            if (res.candidate_count == 0U) {
-                ok = false;
-            }
-        }
-    }
-
-    cJSON_Delete(root);
-
-    if (!ok) {
-        return false;
-    }
-    *out = res;
-    return true;
+    return MARKET_COLOR_FLAT;
 }
 
-void market_snapshot_init(market_snapshot_t *snap, const char *instrument, bool configured)
+bool market_format_price(double price, char *out, size_t out_cap)
 {
-    if (snap == NULL) {
-        return;
+    if (out == NULL || out_cap < 5U || !isfinite(price) ||
+        price < 0.0 || price > MARKET_MAX_VALID_PRICE) {
+        return false;
     }
-    memset(snap, 0, sizeof(*snap));
-    if (market_instrument_is_valid(instrument)) {
-        snprintf(snap->instrument, sizeof(snap->instrument), "%s", instrument);
+    int n = snprintf(out, out_cap, "%.2f", price);
+    return n > 0 && (size_t)n < out_cap;
+}
+
+bool market_format_change_amount(double change_amount, char *out, size_t out_cap)
+{
+    if (out == NULL || out_cap < 6U || !isfinite(change_amount)) {
+        return false;
+    }
+    int n = 0;
+    if (change_amount > 0.0) {
+        n = snprintf(out, out_cap, "+%.2f", change_amount);
+    } else if (change_amount < 0.0) {
+        n = snprintf(out, out_cap, "-%.2f", fabs(change_amount));
     } else {
-        snprintf(snap->instrument, sizeof(snap->instrument), "%s", MARKET_DEFAULT_INSTRUMENT);
+        n = snprintf(out, out_cap, "0.00");
     }
-    snap->status = configured ? MARKET_STATUS_LOADING : MARKET_STATUS_UNCONFIGURED;
+    return n > 0 && (size_t)n < out_cap;
 }
 
-void market_snapshot_apply_fetch(market_snapshot_t *snap,
-                                 market_fetch_outcome_t outcome,
-                                 int http_status,
-                                 const api_quote_t *parsed_data,
-                                 int64_t now_unix,
-                                 int64_t now_mono_us)
+bool market_format_change_percent(double change_percent, char *out, size_t out_cap)
 {
-    if (snap == NULL) {
-        return;
+    if (out == NULL || out_cap < 7U || !isfinite(change_percent)) {
+        return false;
     }
-
-    snap->last_http_status = http_status;
-
-    if (outcome == MARKET_FETCH_OK && parsed_data != NULL) {
-        snap->data = *parsed_data;
-        snap->has_data = true;
-        snap->fetched_at_unix = (now_unix >= MARKET_VALID_EPOCH_MIN) ? now_unix : 0;
-        snap->fetched_at_mono_us = now_mono_us;
-        snap->offline = false;
-        snap->stale = false;
-        if (parsed_data->market_open && now_unix >= MARKET_VALID_EPOCH_MIN &&
-            parsed_data->quote_at >= MARKET_VALID_EPOCH_MIN &&
-            (now_unix - parsed_data->quote_at) > MARKET_STALE_AGE_SEC) {
-            snap->stale = true;
-        }
-        snap->status = snap->stale ? MARKET_STATUS_STALE : MARKET_STATUS_OK;
-        return;
-    }
-
-    if (outcome == MARKET_FETCH_UNCONFIGURED) {
-        snap->offline = false;
-        snap->status = MARKET_STATUS_UNCONFIGURED;
-        return;
-    }
-
-    if (outcome == MARKET_FETCH_OFFLINE) {
-        snap->offline = true;
-        snap->status = MARKET_STATUS_OFFLINE;
-        return;
-    }
-
-    snap->offline = false;
-    if (snap->has_data) {
-        snap->stale = true;
-        snap->status = MARKET_STATUS_STALE;
+    int n = 0;
+    if (change_percent > 0.0) {
+        n = snprintf(out, out_cap, "+%.2f%%", change_percent);
+    } else if (change_percent < 0.0) {
+        n = snprintf(out, out_cap, "-%.2f%%", fabs(change_percent));
     } else {
-        snap->stale = false;
-        snap->status = MARKET_STATUS_ERROR;
+        n = snprintf(out, out_cap, "0.00%%");
     }
+    return n > 0 && (size_t)n < out_cap;
 }
 
-void market_snapshot_refresh_derived(market_snapshot_t *snap,
-                                     bool wifi_connected,
-                                     int64_t now_unix,
-                                     int64_t now_mono_us)
+bool market_format_delta_pair(double change_amount,
+                              double change_percent,
+                              char *out,
+                              size_t out_cap)
 {
-    if (snap == NULL) {
-        return;
+    if (out == NULL || out_cap < 16U) {
+        return false;
     }
+    char amt_buf[24];
+    char pct_buf[24];
+    if (!market_format_change_amount(change_amount, amt_buf, sizeof(amt_buf)) ||
+        !market_format_change_percent(change_percent, pct_buf, sizeof(pct_buf))) {
+        return false;
+    }
+    int n = snprintf(out, out_cap, "%s  %s", amt_buf, pct_buf);
+    return n > 0 && (size_t)n < out_cap;
+}
 
-    if (snap->has_data && !snap->stale && snap->data.market_open) {
-        bool wall_stale = (now_unix >= MARKET_VALID_EPOCH_MIN) &&
-                          (snap->data.quote_at >= MARKET_VALID_EPOCH_MIN) &&
-                          ((now_unix - snap->data.quote_at) > MARKET_STALE_AGE_SEC);
-        bool mono_stale = (now_mono_us > snap->fetched_at_mono_us) &&
-                          ((now_mono_us - snap->fetched_at_mono_us) >
-                           ((int64_t)MARKET_STALE_AGE_SEC * 1000000LL));
-        if (wall_stale || mono_stale) {
-            snap->stale = true;
-        }
+bool market_format_fetch_hhmm_cst(int64_t fetch_utc, char *out, size_t out_cap)
+{
+    if (out == NULL || out_cap < 6U ||
+        fetch_utc < MARKET_VALID_EPOCH_MIN || fetch_utc > MARKET_VALID_EPOCH_MAX) {
+        return false;
     }
-
-    if (snap->status == MARKET_STATUS_UNCONFIGURED) {
-        return;
+    time_t cst = (time_t)(fetch_utc + MARKET_CST_OFFSET_SEC);
+    struct tm tm_cst = {0};
+    if (gmtime_r(&cst, &tm_cst) == NULL) {
+        return false;
     }
-
-    if (!wifi_connected) {
-        snap->offline = true;
-        snap->status = MARKET_STATUS_OFFLINE;
-        return;
-    }
-
-    snap->offline = false;
-    if (snap->has_data) {
-        snap->status = snap->stale ? MARKET_STATUS_STALE : MARKET_STATUS_OK;
-    } else if (snap->status != MARKET_STATUS_ERROR) {
-        snap->status = MARKET_STATUS_LOADING;
-    }
+    int n = snprintf(out, out_cap, "%02d:%02d", tm_cst.tm_hour, tm_cst.tm_min);
+    return n == 5;
 }
 
 market_fetch_outcome_t market_classify_http_result(int esp_err_val,
                                                    int http_status,
                                                    bool truncated,
                                                    bool tls_error,
-                                                   bool parse_ok)
+                                                   market_parse_result_t parse_res)
 {
+    if (esp_err_val != 0 || tls_error) {
+        return MARKET_FETCH_NETWORK_ERROR;
+    }
+    if (http_status == 401) {
+        return MARKET_FETCH_AUTH_ERROR;
+    }
+    if (http_status == 403) {
+        return MARKET_FETCH_PERMISSION_ERROR;
+    }
+    if (http_status == 429) {
+        return MARKET_FETCH_RATE_LIMITED;
+    }
+    if (http_status >= 500 || http_status <= 0) {
+        return MARKET_FETCH_NETWORK_ERROR;
+    }
+    if (http_status != 200) {
+        return MARKET_FETCH_NETWORK_ERROR;
+    }
     if (truncated) {
-        return MARKET_FETCH_PARSE;
+        return MARKET_FETCH_PARSE_ERROR;
     }
-    if (tls_error) {
-        return MARKET_FETCH_TLS;
+    if (parse_res == MARKET_PARSE_EMPTY_OBJECT) {
+        return MARKET_FETCH_DATA_UNAVAILABLE;
     }
-    if (http_status >= 200 && http_status < 300 && esp_err_val == 0) {
-        return parse_ok ? MARKET_FETCH_OK : MARKET_FETCH_PARSE;
+    if (parse_res != MARKET_PARSE_OK) {
+        return MARKET_FETCH_PARSE_ERROR;
     }
-    if (http_status == 400 || http_status == 404) {
-        return MARKET_FETCH_INVALID_INSTRUMENT;
-    }
-    if (http_status == 429 || (http_status >= 500 && http_status <= 599)) {
-        return MARKET_FETCH_HTTP_5XX;
-    }
-    if (http_status >= 400 && http_status < 500) {
-        return MARKET_FETCH_HTTP_4XX;
-    }
-    if (esp_err_val != 0) {
-        return MARKET_FETCH_NETWORK;
-    }
-    return MARKET_FETCH_PARSE;
+    return MARKET_FETCH_OK;
 }
 
-market_badge_t market_derive_badge(const market_snapshot_t *snap)
+void market_snapshot_init(market_snapshot_t *snap,
+                          bool token_configured,
+                          bool wifi_connected)
 {
     if (snap == NULL) {
-        return MARKET_BADGE_ERROR;
+        return;
     }
-    if (snap->status == MARKET_STATUS_UNCONFIGURED) {
-        return MARKET_BADGE_UNCONFIGURED;
+    memset(snap, 0, sizeof(*snap));
+    snprintf(snap->quote.symbol, sizeof(snap->quote.symbol), "%s", DATABULL_DEFAULT_SYMBOL);
+    snprintf(snap->quote.tick_type, sizeof(snap->quote.tick_type), "%s", DATABULL_DEFAULT_TICK_TYPE);
+    snprintf(snap->quote.display_name, sizeof(snap->quote.display_name), "%s", DATABULL_DEFAULT_DISPLAY_NAME);
+    snap->token_configured = token_configured;
+    snap->wifi_connected = wifi_connected;
+
+    if (!token_configured) {
+        snap->state = MARKET_STATE_NOT_CONFIGURED;
+    } else if (!wifi_connected) {
+        snap->state = MARKET_STATE_WAITING_FOR_WIFI;
+    } else {
+        snap->state = MARKET_STATE_CONNECTING;
     }
-    if (snap->status == MARKET_STATUS_OFFLINE) {
-        return snap->has_data ? MARKET_BADGE_CACHED : MARKET_BADGE_OFFLINE;
+}
+
+void market_snapshot_restore_cache(market_snapshot_t *snap,
+                                   const market_quote_t *cached_quote)
+{
+    if (snap == NULL || !quote_values_valid(cached_quote)) {
+        return;
     }
-    if (snap->status == MARKET_STATUS_STALE) {
-        return MARKET_BADGE_CACHED;
+    snap->quote = *cached_quote;
+    snap->has_data = true;
+    snap->from_cache = true;
+    snap->stale = false;
+    snap->state = snap->token_configured ? MARKET_STATE_CACHED : MARKET_STATE_NOT_CONFIGURED;
+}
+
+void market_snapshot_set_connecting(market_snapshot_t *snap)
+{
+    if (snap == NULL) {
+        return;
     }
+    if (!snap->token_configured) {
+        snap->state = MARKET_STATE_NOT_CONFIGURED;
+        return;
+    }
+    if (!snap->wifi_connected) {
+        snap->state = snap->has_data ? MARKET_STATE_CACHED : MARKET_STATE_WAITING_FOR_WIFI;
+        return;
+    }
+    snap->state = MARKET_STATE_CONNECTING;
+}
+
+void market_snapshot_apply_fetch(market_snapshot_t *snap,
+                                 market_fetch_outcome_t outcome,
+                                 int http_status,
+                                 uint32_t retry_after_sec,
+                                 const market_quote_t *parsed_quote,
+                                 int64_t now_mono_us)
+{
+    if (snap == NULL) {
+        return;
+    }
+    snap->last_http_status = http_status;
+    snap->retry_after_sec = retry_after_sec;
+
+    if (outcome == MARKET_FETCH_OK && quote_values_valid(parsed_quote)) {
+        snap->quote = *parsed_quote;
+        snap->has_data = true;
+        snap->from_cache = false;
+        snap->stale = false;
+        snap->last_success_mono_us = now_mono_us;
+        snap->state = MARKET_STATE_FRESH;
+        return;
+    }
+
+    /* 任何失败分支都不允许清空或归零既有有效缓存 */
+    snap->from_cache = snap->has_data;
+
+    switch (outcome) {
+    case MARKET_FETCH_NOT_CONFIGURED:
+        snap->state = MARKET_STATE_NOT_CONFIGURED;
+        break;
+    case MARKET_FETCH_OFFLINE:
+        snap->wifi_connected = false;
+        snap->state = snap->has_data ? MARKET_STATE_CACHED : MARKET_STATE_WAITING_FOR_WIFI;
+        break;
+    case MARKET_FETCH_AUTH_ERROR:
+        snap->state = MARKET_STATE_AUTH_ERROR;
+        break;
+    case MARKET_FETCH_PERMISSION_ERROR:
+        snap->state = MARKET_STATE_PERMISSION_ERROR;
+        break;
+    case MARKET_FETCH_RATE_LIMITED:
+        snap->state = MARKET_STATE_RATE_LIMITED;
+        break;
+    case MARKET_FETCH_DATA_UNAVAILABLE:
+        snap->state = MARKET_STATE_DATA_UNAVAILABLE;
+        break;
+    case MARKET_FETCH_PARSE_ERROR:
+        snap->state = MARKET_STATE_PARSE_ERROR;
+        break;
+    case MARKET_FETCH_NETWORK_ERROR:
+    default:
+        snap->state = MARKET_STATE_NETWORK_ERROR;
+        break;
+    }
+}
+
+void market_snapshot_refresh_derived(market_snapshot_t *snap,
+                                     bool wifi_connected,
+                                     int64_t now_utc,
+                                     int64_t now_mono_us)
+{
+    if (snap == NULL) {
+        return;
+    }
+    snap->wifi_connected = wifi_connected;
+
+    if (!snap->token_configured) {
+        snap->state = MARKET_STATE_NOT_CONFIGURED;
+        return;
+    }
+
     if (snap->has_data) {
-        if (!snap->data.market_open) {
-            return MARKET_BADGE_CLOSED;
+        int64_t stale_threshold_ms = (int64_t)MARKET_REFRESH_INTERVAL_MS * MARKET_STALE_MULTIPLIER;
+        bool is_stale = false;
+        if (snap->last_success_mono_us > 0 && now_mono_us >= snap->last_success_mono_us) {
+            is_stale = ((now_mono_us - snap->last_success_mono_us) >= stale_threshold_ms * 1000LL);
+        } else if (snap->quote.fetch_timestamp >= MARKET_VALID_EPOCH_MIN &&
+                   now_utc >= snap->quote.fetch_timestamp) {
+            is_stale = ((now_utc - snap->quote.fetch_timestamp) * 1000LL >= stale_threshold_ms);
         }
-        if (snap->data.delayed) {
-            return MARKET_BADGE_DELAYED;
+        snap->stale = is_stale;
+
+        if ((snap->state == MARKET_STATE_FRESH || snap->state == MARKET_STATE_CACHED) && is_stale) {
+            snap->state = MARKET_STATE_STALE;
         }
-        return MARKET_BADGE_LIVE;
+        /* 若之前是待联网而 Wi-Fi 恢复但尚未请求新数据，保持 CACHED/STALE 可见 */
+        if (snap->state == MARKET_STATE_WAITING_FOR_WIFI) {
+            snap->state = snap->stale ? MARKET_STATE_STALE : MARKET_STATE_CACHED;
+        }
+        return;
     }
-    if (snap->status == MARKET_STATUS_ERROR) {
-        return MARKET_BADGE_ERROR;
+
+    if (!wifi_connected) {
+        if (snap->state == MARKET_STATE_CONNECTING ||
+            snap->state == MARKET_STATE_FRESH ||
+            snap->state == MARKET_STATE_CACHED ||
+            snap->state == MARKET_STATE_STALE) {
+            snap->state = MARKET_STATE_WAITING_FOR_WIFI;
+        }
+    } else if (snap->state == MARKET_STATE_WAITING_FOR_WIFI) {
+        snap->state = MARKET_STATE_CONNECTING;
     }
-    return MARKET_BADGE_LOADING;
 }
 
-const char *market_badge_text(market_badge_t badge)
+const char *market_state_badge_text(market_status_t state)
 {
-    switch (badge) {
-    case MARKET_BADGE_LIVE:         return "实时";
-    case MARKET_BADGE_DELAYED:      return "延迟";
-    case MARKET_BADGE_CLOSED:       return "休市";
-    case MARKET_BADGE_CACHED:       return "缓存";
-    case MARKET_BADGE_OFFLINE:      return "离线";
-    case MARKET_BADGE_UNCONFIGURED: return "未配置";
-    case MARKET_BADGE_LOADING:      return "同步中";
-    case MARKET_BADGE_ERROR:
-    default:                        return "异常";
+    switch (state) {
+    case MARKET_STATE_NOT_CONFIGURED:
+        return "未配置";
+    case MARKET_STATE_WAITING_FOR_WIFI:
+        return "待联网";
+    case MARKET_STATE_CONNECTING:
+        return "连接中";
+    case MARKET_STATE_FRESH:
+        return "已更新";
+    case MARKET_STATE_CACHED:
+        return "缓存";
+    case MARKET_STATE_STALE:
+        return "已过期";
+    case MARKET_STATE_AUTH_ERROR:
+        return "认证失败";
+    case MARKET_STATE_PERMISSION_ERROR:
+        return "无权限";
+    case MARKET_STATE_RATE_LIMITED:
+        return "限流";
+    case MARKET_STATE_DATA_UNAVAILABLE:
+        return "暂无数据";
+    case MARKET_STATE_NETWORK_ERROR:
+        return "网络异常";
+    case MARKET_STATE_PARSE_ERROR:
+        return "解析异常";
+    default:
+        return "异常";
     }
 }
 
-uint32_t market_badge_color_hex(market_badge_t badge)
+uint32_t market_state_dot_color(market_status_t state)
 {
-    switch (badge) {
-    case MARKET_BADGE_LIVE:
+    switch (state) {
+    case MARKET_STATE_FRESH:
         return MARKET_COLOR_DOT_LIVE;
-    case MARKET_BADGE_DELAYED:
-    case MARKET_BADGE_CACHED:
-    case MARKET_BADGE_OFFLINE:
-    case MARKET_BADGE_UNCONFIGURED:
+    case MARKET_STATE_CONNECTING:
+    case MARKET_STATE_CACHED:
+    case MARKET_STATE_STALE:
+    case MARKET_STATE_RATE_LIMITED:
+    case MARKET_STATE_DATA_UNAVAILABLE:
         return MARKET_COLOR_DOT_AMBER;
-    case MARKET_BADGE_ERROR:
-        return MARKET_COLOR_RED;
-    case MARKET_BADGE_CLOSED:
-    case MARKET_BADGE_LOADING:
+    case MARKET_STATE_AUTH_ERROR:
+    case MARKET_STATE_PERMISSION_ERROR:
+    case MARKET_STATE_NETWORK_ERROR:
+    case MARKET_STATE_PARSE_ERROR:
+        return MARKET_COLOR_DOT_ERR;
+    case MARKET_STATE_NOT_CONFIGURED:
+    case MARKET_STATE_WAITING_FOR_WIFI:
     default:
         return MARKET_COLOR_DOT_MUTED;
     }
+}
+
+void market_scheduler_init(market_scheduler_t *sched, bool token_configured)
+{
+    if (sched == NULL) {
+        return;
+    }
+    memset(sched, 0, sizeof(*sched));
+    sched->token_configured = token_configured;
+}
+
+void market_scheduler_seed_cache(market_scheduler_t *sched, int64_t fetch_timestamp_utc)
+{
+    if (sched == NULL) {
+        return;
+    }
+    sched->has_cache = true;
+    sched->has_mono_fetch = false;
+    sched->last_success_utc = fetch_timestamp_utc;
+}
+
+bool market_scheduler_cache_is_expired(const market_scheduler_t *sched,
+                                       int64_t now_utc,
+                                       int64_t now_mono_us)
+{
+    if (sched == NULL || !sched->has_cache) {
+        return true;
+    }
+    int64_t interval_ms = (int64_t)MARKET_REFRESH_INTERVAL_MS;
+    if (sched->has_mono_fetch) {
+        if (now_mono_us < sched->last_success_mono_us) {
+            return true;
+        }
+        return (now_mono_us - sched->last_success_mono_us) >= (interval_ms * 1000LL);
+    }
+
+    /* 来自开机 NVS 缓存恢复：若 RTC 已校准，按 UTC 差值判断 5 分钟窗口；否则触发一次同步 */
+    if (sched->last_success_utc >= MARKET_VALID_EPOCH_MIN &&
+        now_utc >= MARKET_VALID_EPOCH_MIN &&
+        now_utc >= sched->last_success_utc) {
+        return ((now_utc - sched->last_success_utc) * 1000LL) >= interval_ms;
+    }
+    return true;
+}
+
+static bool scheduler_can_launch(const market_scheduler_t *sched,
+                                 bool wifi_connected,
+                                 int64_t now_utc,
+                                 int64_t now_mono_us)
+{
+    if (sched == NULL || !sched->token_configured || !wifi_connected) {
+        return false;
+    }
+    if (sched->in_flight || sched->auth_or_perm_latched) {
+        return false;
+    }
+    if (sched->rate_limit_until_mono_us > 0 && now_mono_us < sched->rate_limit_until_mono_us) {
+        return false;
+    }
+    if (sched->backoff_until_mono_us > 0 && now_mono_us < sched->backoff_until_mono_us) {
+        return false;
+    }
+    return market_scheduler_cache_is_expired(sched, now_utc, now_mono_us);
+}
+
+bool market_scheduler_on_enter(market_scheduler_t *sched,
+                               bool wifi_connected,
+                               int64_t now_utc,
+                               int64_t now_mono_us)
+{
+    if (sched == NULL) {
+        return false;
+    }
+    sched->foreground_active = true;
+    return scheduler_can_launch(sched, wifi_connected, now_utc, now_mono_us);
+}
+
+void market_scheduler_on_leave(market_scheduler_t *sched)
+{
+    if (sched == NULL) {
+        return;
+    }
+    sched->foreground_active = false;
+}
+
+bool market_scheduler_on_tick(market_scheduler_t *sched,
+                              bool wifi_connected,
+                              int64_t now_utc,
+                              int64_t now_mono_us)
+{
+    if (sched == NULL || !sched->foreground_active) {
+        return false;
+    }
+    return scheduler_can_launch(sched, wifi_connected, now_utc, now_mono_us);
+}
+
+bool market_scheduler_on_wifi_connected(market_scheduler_t *sched,
+                                        int64_t now_utc,
+                                        int64_t now_mono_us)
+{
+    if (sched == NULL) {
+        return false;
+    }
+    /* Wi-Fi 重新获得 IP 时清零临时网络退避（保留 429 限流与 401/403 锁定） */
+    sched->consecutive_transient_errors = 0U;
+    sched->backoff_until_mono_us = 0;
+    if (!sched->foreground_active) {
+        return false;
+    }
+    return scheduler_can_launch(sched, true, now_utc, now_mono_us);
+}
+
+void market_scheduler_mark_started(market_scheduler_t *sched)
+{
+    if (sched != NULL) {
+        sched->in_flight = true;
+    }
+}
+
+void market_scheduler_mark_finished(market_scheduler_t *sched,
+                                    market_fetch_outcome_t outcome,
+                                    uint32_t retry_after_sec,
+                                    int64_t now_utc,
+                                    int64_t now_mono_us)
+{
+    if (sched == NULL) {
+        return;
+    }
+    sched->in_flight = false;
+
+    if (outcome == MARKET_FETCH_OK) {
+        sched->has_cache = true;
+        sched->has_mono_fetch = true;
+        sched->last_success_mono_us = now_mono_us;
+        sched->last_success_utc = now_utc;
+        sched->consecutive_transient_errors = 0U;
+        sched->backoff_until_mono_us = 0;
+        sched->rate_limit_until_mono_us = 0;
+        return;
+    }
+
+    if (outcome == MARKET_FETCH_AUTH_ERROR || outcome == MARKET_FETCH_PERMISSION_ERROR) {
+        /* 401/403 属于配置或账号权限错误，立即停止自动重试 */
+        sched->auth_or_perm_latched = true;
+        return;
+    }
+
+    if (outcome == MARKET_FETCH_RATE_LIMITED) {
+        uint32_t min_wait = MARKET_REFRESH_INTERVAL_MS / 1000U;
+        uint32_t wait_sec = (retry_after_sec > min_wait) ? retry_after_sec : min_wait;
+        if (wait_sec > MARKET_RETRY_AFTER_CAP_SEC) {
+            wait_sec = MARKET_RETRY_AFTER_CAP_SEC;
+        }
+        sched->rate_limit_until_mono_us = now_mono_us + (int64_t)wait_sec * 1000000LL;
+        return;
+    }
+
+    if (outcome == MARKET_FETCH_NETWORK_ERROR ||
+        outcome == MARKET_FETCH_DATA_UNAVAILABLE ||
+        outcome == MARKET_FETCH_PARSE_ERROR) {
+        if (sched->consecutive_transient_errors < 10U) {
+            sched->consecutive_transient_errors++;
+        }
+        uint32_t backoff_sec = 30U;
+        if (sched->consecutive_transient_errors == 2U) {
+            backoff_sec = 60U;
+        } else if (sched->consecutive_transient_errors == 3U) {
+            backoff_sec = 120U;
+        } else if (sched->consecutive_transient_errors >= 4U) {
+            backoff_sec = MARKET_REFRESH_INTERVAL_MS / 1000U;
+        }
+        sched->backoff_until_mono_us = now_mono_us + (int64_t)backoff_sec * 1000000LL;
+    }
+}
+
+bool market_cache_encode(const market_quote_t *quote, market_nvs_blob_t *out_blob)
+{
+    if (!quote_values_valid(quote) || out_blob == NULL) {
+        return false;
+    }
+    memset(out_blob, 0, sizeof(*out_blob));
+    out_blob->magic = MARKET_NVS_MAGIC;
+    out_blob->cache_version = MARKET_NVS_CACHE_VERSION;
+    snprintf(out_blob->symbol, sizeof(out_blob->symbol), "%s", quote->symbol);
+    snprintf(out_blob->tick_type, sizeof(out_blob->tick_type), "%s", quote->tick_type);
+    snprintf(out_blob->display_name, sizeof(out_blob->display_name), "%s", quote->display_name);
+    out_blob->last_price = quote->last_price;
+    out_blob->last_close = quote->last_close;
+    out_blob->change_amount = quote->change_amount;
+    out_blob->change_percent = quote->change_percent;
+    out_blob->fetch_timestamp = quote->fetch_timestamp;
+    out_blob->crc32 = crc32_ieee((const uint8_t *)out_blob,
+                                 offsetof(market_nvs_blob_t, crc32));
+    return true;
+}
+
+bool market_cache_decode(const market_nvs_blob_t *blob, market_quote_t *out_quote)
+{
+    if (blob == NULL || out_quote == NULL) {
+        return false;
+    }
+    if (blob->magic != MARKET_NVS_MAGIC ||
+        blob->cache_version != MARKET_NVS_CACHE_VERSION) {
+        return false;
+    }
+    uint32_t expected_crc = crc32_ieee((const uint8_t *)blob,
+                                       offsetof(market_nvs_blob_t, crc32));
+    if (blob->crc32 != expected_crc) {
+        return false;
+    }
+
+    market_quote_t tmp;
+    memset(&tmp, 0, sizeof(tmp));
+    memcpy(tmp.symbol, blob->symbol, sizeof(tmp.symbol));
+    tmp.symbol[sizeof(tmp.symbol) - 1U] = '\0';
+    memcpy(tmp.tick_type, blob->tick_type, sizeof(tmp.tick_type));
+    tmp.tick_type[sizeof(tmp.tick_type) - 1U] = '\0';
+    memcpy(tmp.display_name, blob->display_name, sizeof(tmp.display_name));
+    tmp.display_name[sizeof(tmp.display_name) - 1U] = '\0';
+    tmp.last_price = blob->last_price;
+    tmp.last_close = blob->last_close;
+    tmp.change_amount = blob->change_amount;
+    tmp.change_percent = blob->change_percent;
+    tmp.fetch_timestamp = blob->fetch_timestamp;
+
+    if (!quote_values_valid(&tmp)) {
+        return false;
+    }
+
+    *out_quote = tmp;
+    return true;
 }

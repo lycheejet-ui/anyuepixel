@@ -21,6 +21,7 @@
 #include "esp_log.h"
 #include "time_sync.h"
 #include "ui_theme.h"
+#include "weather_cities.h"
 #include "weather_logic.h"
 #include "weather_service.h"
 
@@ -59,13 +60,24 @@ static wc_mode_t s_mode = WC_MODE_WEATHER;
 
 /* Weather 容器与控件 */
 static lv_obj_t *s_weather_card;
+static lv_obj_t *s_w_city_pill;
 static lv_obj_t *s_w_city_lbl;
 static lv_obj_t *s_w_status_pill;
 static lv_obj_t *s_w_status_lbl;
 static lv_obj_t *s_w_temp_lbl;
 static lv_obj_t *s_w_deg_lbl;
 static lv_obj_t *s_w_cond_lbl;
-static lv_obj_t *s_w_range_lbl;
+static lv_obj_t *s_w_hum_lbl;
+static lv_obj_t *s_w_pm25_lbl;
+static lv_obj_t *s_w_updated_lbl;
+
+/* 城市选择双分组浮层 */
+static lv_obj_t *s_city_overlay;
+static lv_obj_t *s_city_tab_prd;
+static lv_obj_t *s_city_tab_major;
+static lv_obj_t *s_city_list;
+static weather_city_group_t s_picker_group = WEATHER_CITY_GROUP_PRD;
+static char s_picker_selected_id[32] = "guangzhou";
 
 /* 自定义几何天气图标部件 */
 static lv_obj_t *s_ico_sun;
@@ -186,21 +198,11 @@ static void apply_weather_theme(weather_theme_id_t theme)
     lv_obj_set_style_bg_grad_color(s_weather_card, lv_color_hex(pal->grad_bottom), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_w_city_lbl, lv_color_hex(pal->accent_text), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_w_cond_lbl, lv_color_hex(pal->accent_text), LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_w_range_lbl, lv_color_hex(pal->sub_text), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_w_hum_lbl, lv_color_hex(pal->sub_text), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_w_pm25_lbl, lv_color_hex(pal->sub_text), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_w_updated_lbl, lv_color_hex(pal->sub_text), LV_PART_MAIN);
 
     apply_weather_icon(theme, pal->grad_top);
-}
-
-static const char *fallback_city_zh(const char *city_id)
-{
-    if (strcmp(city_id, "shenzhen") == 0)  return "深圳";
-    if (strcmp(city_id, "beijing") == 0)   return "北京";
-    if (strcmp(city_id, "shanghai") == 0)  return "上海";
-    if (strcmp(city_id, "hangzhou") == 0)  return "杭州";
-    if (strcmp(city_id, "chengdu") == 0)   return "成都";
-    if (strcmp(city_id, "wuhan") == 0)     return "武汉";
-    if (strcmp(city_id, "hongkong") == 0)  return "香港";
-    return "广州";
 }
 
 static void refresh_weather(void)
@@ -208,55 +210,94 @@ static void refresh_weather(void)
     weather_snapshot_t snap;
     weather_service_get_snapshot(&snap);
 
-    const char *city_name = (snap.has_data && snap.data.city_name[0] != '\0')
-                                ? snap.data.city_name
-                                : fallback_city_zh(snap.city_id);
-    lv_label_set_text(s_w_city_lbl, city_name);
+    const weather_city_info_t *city = weather_city_find_by_id(snap.selected_city_id);
+    if (city == NULL) {
+        city = weather_city_default();
+    }
+    lv_label_set_text_fmt(s_w_city_lbl, "%s ▼", city->name_zh);
 
     weather_theme_id_t theme = snap.has_data
-                                   ? weather_theme_from_icon(snap.data.icon)
+                                   ? weather_theme_from_description(snap.data.weather_text)
                                    : WEATHER_THEME_CLOUDY;
     apply_weather_theme(theme);
 
     if (snap.has_data) {
-        lv_label_set_text_fmt(s_w_temp_lbl, "%d", (int)snap.data.temp_c);
-        lv_label_set_text(s_w_cond_lbl, snap.data.condition);
-        if (snap.data.has_range) {
-            lv_label_set_text_fmt(s_w_range_lbl, "最高 %d°  最低 %d°",
-                                  (int)snap.data.temp_max_c, (int)snap.data.temp_min_c);
+        lv_label_set_text_fmt(s_w_temp_lbl, "%d", (int)snap.data.temp_c_display);
+        lv_label_set_text(s_w_cond_lbl, snap.data.weather_text);
+        lv_label_set_text_fmt(s_w_hum_lbl, "湿度 %u%%", (unsigned)snap.data.humidity_pct);
+        if (snap.data.has_pm25) {
+            lv_label_set_text_fmt(s_w_pm25_lbl, "PM2.5 %d", (int)snap.data.pm25_display);
         } else {
-            lv_label_set_text(s_w_range_lbl, "最高 --°  最低 --°");
+            lv_label_set_text(s_w_pm25_lbl, "PM2.5 --");
         }
     } else {
         lv_label_set_text(s_w_temp_lbl, "--");
-        if (snap.status == WEATHER_STATUS_UNCONFIGURED) {
+        if (snap.status == WEATHER_STATE_NOT_CONFIGURED) {
             lv_label_set_text(s_w_cond_lbl, "待配置");
-        } else if (snap.status == WEATHER_STATUS_OFFLINE) {
+        } else if (snap.status == WEATHER_STATE_OFFLINE_NO_DATA) {
             lv_label_set_text(s_w_cond_lbl, "未联网");
-        } else if (snap.status == WEATHER_STATUS_ERROR) {
-            lv_label_set_text(s_w_cond_lbl, "获取失败");
+        } else if (snap.status == WEATHER_STATE_ERROR) {
+            lv_label_set_text(s_w_cond_lbl,
+                              (snap.last_err == WEATHER_ERR_QUOTA || snap.last_err == WEATHER_ERR_HTTP_429)
+                                  ? "配额受限"
+                                  : "获取失败");
         } else {
             lv_label_set_text(s_w_cond_lbl, "同步中");
         }
-        lv_label_set_text(s_w_range_lbl, "最高 --°  最低 --°");
+        lv_label_set_text(s_w_hum_lbl, "湿度 --");
+        lv_label_set_text(s_w_pm25_lbl, "PM2.5 --");
     }
 
     const char *badge = NULL;
-    if (snap.status == WEATHER_STATUS_STALE) {
-        badge = "缓存";
-    } else if (snap.status == WEATHER_STATUS_OFFLINE) {
-        badge = "离线";
-    } else if (snap.status == WEATHER_STATUS_UNCONFIGURED) {
+    uint32_t badge_color = UI_THEME_COLOR_AMBER;
+    if (snap.status == WEATHER_STATE_NOT_CONFIGURED) {
         badge = "未配置";
-    } else if (snap.status == WEATHER_STATUS_ERROR) {
-        badge = "异常";
+    } else if (snap.status == WEATHER_STATE_OFFLINE_CACHED) {
+        badge = "离线缓存";
+    } else if (snap.status == WEATHER_STATE_OFFLINE_NO_DATA) {
+        badge = "离线";
+    } else if (snap.status == WEATHER_STATE_STALE) {
+        badge = "已过期";
+    } else if (snap.status == WEATHER_STATE_ERROR) {
+        badge = (snap.last_err == WEATHER_ERR_QUOTA || snap.last_err == WEATHER_ERR_HTTP_429) ? "限流" : "异常";
+        badge_color = 0xFF7B72U;
+    } else if (snap.status == WEATHER_STATE_CONNECTING && snap.has_data) {
+        badge = "同步中";
+        badge_color = 0x8FD3FFU;
     }
 
     if (badge == NULL) {
         lv_obj_set_hidden(s_w_status_pill, true);
     } else {
         lv_label_set_text(s_w_status_lbl, badge);
+        lv_obj_set_style_text_color(s_w_status_lbl, lv_color_hex(badge_color), LV_PART_MAIN);
+        lv_obj_set_style_border_color(s_w_status_pill, lv_color_hex(badge_color), LV_PART_MAIN);
         lv_obj_set_hidden(s_w_status_pill, false);
+    }
+
+    char hhmm[8] = {0};
+    bool has_hhmm = snap.has_data &&
+                    weather_format_hhmm_cst(snap.last_successful_fetch_utc, hhmm, sizeof(hhmm));
+    if (snap.has_data) {
+        if (snap.status == WEATHER_STATE_FRESH && has_hhmm) {
+            lv_label_set_text_fmt(s_w_updated_lbl, "更新于 %s", hhmm);
+        } else if (snap.status == WEATHER_STATE_OFFLINE_CACHED) {
+            if (has_hhmm) {
+                lv_label_set_text_fmt(s_w_updated_lbl, "离线缓存 · %s", hhmm);
+            } else {
+                lv_label_set_text(s_w_updated_lbl, "离线缓存");
+            }
+        } else if (has_hhmm) {
+            lv_label_set_text_fmt(s_w_updated_lbl, "已过期 · %s", hhmm);
+        } else {
+            lv_label_set_text(s_w_updated_lbl, "已过期");
+        }
+    } else if (snap.status == WEATHER_STATE_NOT_CONFIGURED) {
+        lv_label_set_text(s_w_updated_lbl, "待配置 ShowAPI Key");
+    } else if (snap.status == WEATHER_STATE_OFFLINE_NO_DATA) {
+        lv_label_set_text(s_w_updated_lbl, "等待联网更新");
+    } else {
+        lv_label_set_text(s_w_updated_lbl, "暂无天气数据");
     }
 }
 
@@ -400,13 +441,23 @@ static void build_weather_card(void)
     lv_obj_set_style_pad_hor(s_weather_card, 30, LV_PART_MAIN);
     lv_obj_set_style_pad_ver(s_weather_card, 26, LV_PART_MAIN);
 
-    /* 第一层：左上 36px SemiBold 城市名 + 右上 24px 轻量状态胶囊 */
-    s_w_city_lbl = lv_label_create(s_weather_card);
-    lv_label_set_text(s_w_city_lbl, "广州");
+    /* 第一层：左上可点选 36px SemiBold 城市胶囊 + 右上 24px 轻量状态胶囊 */
+    s_w_city_pill = lv_obj_create(s_weather_card);
+    make_static_nonclickable(s_w_city_pill);
+    lv_obj_set_size(s_w_city_pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_align(s_w_city_pill, LV_ALIGN_TOP_LEFT, 0, -2);
+    lv_obj_set_style_bg_color(s_w_city_pill, lv_color_hex(0x0B1620), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_w_city_pill, LV_OPA_30, LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_w_city_pill, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_w_city_pill, lv_color_hex(0x7DA2BD), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(s_w_city_pill, LV_OPA_40, LV_PART_MAIN);
+    lv_obj_set_style_radius(s_w_city_pill, 16, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(s_w_city_pill, 12, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(s_w_city_pill, 4, LV_PART_MAIN);
+
+    s_w_city_lbl = lv_label_create(s_w_city_pill);
+    lv_label_set_text(s_w_city_lbl, "广州 ▼");
     lv_obj_set_style_text_font(s_w_city_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
-    lv_obj_align(s_w_city_lbl, LV_ALIGN_TOP_LEFT, 0, 2);
-    lv_obj_set_width(s_w_city_lbl, 275);
-    lv_label_set_long_mode(s_w_city_lbl, LV_LABEL_LONG_DOT);
     make_static_nonclickable(s_w_city_lbl);
 
     s_w_status_pill = lv_obj_create(s_weather_card);
@@ -432,7 +483,7 @@ static void build_weather_card(void)
     lv_obj_remove_style_all(temp_row);
     make_static_nonclickable(temp_row);
     lv_obj_set_size(temp_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(temp_row, LV_ALIGN_CENTER, 8, -42);
+    lv_obj_align(temp_row, LV_ALIGN_CENTER, 8, -56);
     lv_obj_set_flex_flow(temp_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(temp_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_column(temp_row, 4, LV_PART_MAIN);
@@ -455,7 +506,7 @@ static void build_weather_card(void)
     lv_obj_remove_style_all(cond_row);
     make_static_nonclickable(cond_row);
     lv_obj_set_size(cond_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(cond_row, LV_ALIGN_CENTER, 0, 48);
+    lv_obj_align(cond_row, LV_ALIGN_CENTER, 0, 26);
     lv_obj_set_flex_flow(cond_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(cond_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(cond_row, 14, LV_PART_MAIN);
@@ -516,14 +567,239 @@ static void build_weather_card(void)
     lv_obj_set_style_text_font(s_w_cond_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     make_static_nonclickable(s_w_cond_lbl);
 
-    /* 第四层：底部居中当日最高 / 最低温（30px Medium） */
-    s_w_range_lbl = lv_label_create(s_weather_card);
-    lv_label_set_text(s_w_range_lbl, "最高 --°  最低 --°");
-    lv_obj_set_style_text_font(s_w_range_lbl, ui_theme_font_body(), LV_PART_MAIN);
-    lv_obj_set_width(s_w_range_lbl, 404);
-    lv_obj_set_style_text_align(s_w_range_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_obj_align(s_w_range_lbl, LV_ALIGN_BOTTOM_MID, 0, -24);
-    make_static_nonclickable(s_w_range_lbl);
+    /* 第四层：底部平衡双栏（左：湿度，右：原始数字 PM2.5）+ 紧凑更新时间 */
+    lv_obj_t *metrics_row = lv_obj_create(s_weather_card);
+    lv_obj_remove_style_all(metrics_row);
+    make_static_nonclickable(metrics_row);
+    lv_obj_set_size(metrics_row, 404, LV_SIZE_CONTENT);
+    lv_obj_align(metrics_row, LV_ALIGN_BOTTOM_MID, 0, -40);
+    lv_obj_set_flex_flow(metrics_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(metrics_row, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    s_w_hum_lbl = lv_label_create(metrics_row);
+    lv_label_set_text(s_w_hum_lbl, "湿度 --");
+    lv_obj_set_style_text_font(s_w_hum_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_width(s_w_hum_lbl, 192);
+    lv_obj_set_style_text_align(s_w_hum_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    make_static_nonclickable(s_w_hum_lbl);
+
+    lv_obj_t *sep = lv_obj_create(metrics_row);
+    lv_obj_remove_style_all(sep);
+    make_static_nonclickable(sep);
+    lv_obj_set_size(sep, 1, 24);
+    lv_obj_set_style_bg_color(sep, lv_color_hex(0x9CB8CE), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(sep, LV_OPA_40, LV_PART_MAIN);
+
+    s_w_pm25_lbl = lv_label_create(metrics_row);
+    lv_label_set_text(s_w_pm25_lbl, "PM2.5 --");
+    lv_obj_set_style_text_font(s_w_pm25_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_width(s_w_pm25_lbl, 192);
+    lv_obj_set_style_text_align(s_w_pm25_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    make_static_nonclickable(s_w_pm25_lbl);
+
+    s_w_updated_lbl = lv_label_create(s_weather_card);
+    lv_label_set_text(s_w_updated_lbl, "暂无天气数据");
+    lv_obj_set_style_text_font(s_w_updated_lbl, ui_theme_font_sub(), LV_PART_MAIN);
+    lv_obj_set_width(s_w_updated_lbl, 404);
+    lv_obj_set_style_text_align(s_w_updated_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_align(s_w_updated_lbl, LV_ALIGN_BOTTOM_MID, 0, -4);
+    make_static_nonclickable(s_w_updated_lbl);
+}
+
+static void populate_city_list(void);
+
+static void sync_picker_tabs(void)
+{
+    bool is_prd = (s_picker_group == WEATHER_CITY_GROUP_PRD);
+    lv_obj_set_style_bg_color(s_city_tab_prd, lv_color_hex(is_prd ? 0x26547C : 0x152330), LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_city_tab_prd, lv_color_hex(is_prd ? 0x62A8E5 : 0x2D4459), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s_city_tab_major, lv_color_hex(!is_prd ? 0x26547C : 0x152330), LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_city_tab_major, lv_color_hex(!is_prd ? 0x62A8E5 : 0x2D4459), LV_PART_MAIN);
+}
+
+static void on_city_row_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
+        return;
+    }
+    const char *city_id = (const char *)lv_event_get_user_data(e);
+    if (city_id != NULL) {
+        (void)weather_service_set_city(city_id);
+        if (s_city_overlay != NULL) {
+            lv_obj_set_hidden(s_city_overlay, true);
+        }
+        refresh_weather();
+    }
+}
+
+static void populate_city_list(void)
+{
+    if (s_city_list == NULL) {
+        return;
+    }
+    lv_obj_clean(s_city_list);
+
+    size_t n = weather_city_count();
+    for (size_t i = 0U; i < n; i++) {
+        const weather_city_info_t *c = weather_city_at(i);
+        if (c == NULL || c->group != s_picker_group) {
+            continue;
+        }
+        bool selected = (strcmp(c->id, s_picker_selected_id) == 0);
+
+        lv_obj_t *row = lv_btn_create(s_city_list);
+        lv_obj_set_size(row, 376, 56);
+        lv_obj_set_style_radius(row, 16, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(row, lv_color_hex(selected ? 0x1E4263 : 0x14222F), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_border_width(row, 1, LV_PART_MAIN);
+        lv_obj_set_style_border_color(row, lv_color_hex(selected ? 0x62A8E5 : 0x243A4D), LV_PART_MAIN);
+        lv_obj_set_style_pad_hor(row, 18, LV_PART_MAIN);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_add_event_cb(row, on_city_row_clicked, LV_EVENT_CLICKED, (void *)c->id);
+
+        lv_obj_t *name_lbl = lv_label_create(row);
+        lv_label_set_text(name_lbl, c->name_zh);
+        lv_obj_set_style_text_font(name_lbl, ui_theme_font_body(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(name_lbl, lv_color_hex(0xFAF7F0), LV_PART_MAIN);
+        make_static_nonclickable(name_lbl);
+
+        lv_obj_t *reg_lbl = lv_label_create(row);
+        lv_label_set_text_fmt(reg_lbl, selected ? "%s · 当前" : "%s", c->region_zh);
+        lv_obj_set_style_text_font(reg_lbl, ui_theme_font_meta(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(reg_lbl, lv_color_hex(selected ? 0x8FD3FF : 0x9BB0C2), LV_PART_MAIN);
+        make_static_nonclickable(reg_lbl);
+    }
+
+    lv_obj_scroll_to_y(s_city_list, 0, LV_ANIM_OFF);
+}
+
+static void on_picker_tab_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
+        return;
+    }
+    weather_city_group_t grp = (weather_city_group_t)(intptr_t)lv_event_get_user_data(e);
+    if (grp != s_picker_group) {
+        s_picker_group = grp;
+        sync_picker_tabs();
+        populate_city_list();
+    }
+}
+
+static void on_picker_close_clicked(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && s_city_overlay != NULL) {
+        lv_obj_set_hidden(s_city_overlay, true);
+    }
+}
+
+static lv_obj_t *create_picker_tab_btn(lv_obj_t *parent, const char *label, weather_city_group_t grp)
+{
+    lv_obj_t *btn = lv_btn_create(parent);
+    lv_obj_set_size(btn, 196, 48);
+    lv_obj_set_style_radius(btn, 16, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(btn, 1, LV_PART_MAIN);
+    lv_obj_add_event_cb(btn, on_picker_tab_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)grp);
+
+    lv_obj_t *lbl = lv_label_create(btn);
+    lv_label_set_text(lbl, label);
+    lv_obj_set_style_text_font(lbl, ui_theme_font_sub(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(0xFAF7F0), LV_PART_MAIN);
+    lv_obj_center(lbl);
+    make_static_nonclickable(lbl);
+    return btn;
+}
+
+static void build_city_picker_overlay(void)
+{
+    s_city_overlay = lv_obj_create(s_view);
+    lv_obj_set_size(s_city_overlay, WC_CARD_SIZE, WC_CARD_SIZE);
+    lv_obj_set_pos(s_city_overlay, 8, 8);
+    lv_obj_set_scrollable(s_city_overlay, false);
+    lv_obj_set_style_bg_color(s_city_overlay, lv_color_hex(0x101B24), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_city_overlay, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_city_overlay, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_city_overlay, lv_color_hex(0x365066), LV_PART_MAIN);
+    lv_obj_set_style_radius(s_city_overlay, 44, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(s_city_overlay, 28, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(s_city_overlay, 24, LV_PART_MAIN);
+    lv_obj_set_hidden(s_city_overlay, true);
+
+    lv_obj_t *hdr = lv_obj_create(s_city_overlay);
+    lv_obj_remove_style_all(hdr);
+    lv_obj_set_size(hdr, 408, 48);
+    lv_obj_align(hdr, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_set_flex_flow(hdr, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t *title = lv_label_create(hdr);
+    lv_label_set_text(title, "选择城市");
+    lv_obj_set_style_text_font(title, ui_theme_font_label(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(title, lv_color_hex(0xFAF7F0), LV_PART_MAIN);
+    make_static_nonclickable(title);
+
+    lv_obj_t *back_btn = lv_btn_create(hdr);
+    lv_obj_set_size(back_btn, 96, 44);
+    lv_obj_set_style_radius(back_btn, 16, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(back_btn, lv_color_hex(0x1E3346), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(back_btn, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(back_btn, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(back_btn, lv_color_hex(0x476B8A), LV_PART_MAIN);
+    lv_obj_add_event_cb(back_btn, on_picker_close_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *back_lbl = lv_label_create(back_btn);
+    lv_label_set_text(back_lbl, "返回");
+    lv_obj_set_style_text_font(back_lbl, ui_theme_font_sub(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(back_lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+    lv_obj_center(back_lbl);
+    make_static_nonclickable(back_lbl);
+
+    lv_obj_t *tabs = lv_obj_create(s_city_overlay);
+    lv_obj_remove_style_all(tabs);
+    lv_obj_set_size(tabs, 408, 48);
+    lv_obj_align(tabs, LV_ALIGN_TOP_MID, 0, 58);
+    lv_obj_set_flex_flow(tabs, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(tabs, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    s_city_tab_prd = create_picker_tab_btn(tabs, "珠三角九市", WEATHER_CITY_GROUP_PRD);
+    s_city_tab_major = create_picker_tab_btn(tabs, "全国主要城市", WEATHER_CITY_GROUP_MAJOR);
+
+    s_city_list = lv_obj_create(s_city_overlay);
+    lv_obj_set_size(s_city_list, 408, 294);
+    lv_obj_align(s_city_list, LV_ALIGN_TOP_MID, 0, 118);
+    lv_obj_set_scroll_dir(s_city_list, LV_DIR_VER);
+    lv_obj_set_style_bg_color(s_city_list, lv_color_hex(0x0B141B), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_city_list, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_city_list, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_city_list, lv_color_hex(0x223647), LV_PART_MAIN);
+    lv_obj_set_style_radius(s_city_list, 22, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(s_city_list, 14, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(s_city_list, 10, LV_PART_MAIN);
+    lv_obj_set_flex_flow(s_city_list, LV_FLEX_FLOW_COLUMN);
+
+    sync_picker_tabs();
+    populate_city_list();
+}
+
+static void open_city_picker_overlay(void)
+{
+    if (s_city_overlay == NULL) {
+        return;
+    }
+    weather_snapshot_t snap;
+    weather_service_get_snapshot(&snap);
+    snprintf(s_picker_selected_id, sizeof(s_picker_selected_id), "%s", snap.selected_city_id);
+
+    const weather_city_info_t *cur = weather_city_find_by_id(snap.selected_city_id);
+    if (cur != NULL) {
+        s_picker_group = cur->group;
+    }
+    sync_picker_tabs();
+    populate_city_list();
+    lv_obj_set_hidden(s_city_overlay, false);
 }
 
 static void build_almanac_row(lv_obj_t *parent_card,
@@ -696,6 +972,7 @@ void ui_weather_calendar_init(lv_obj_t *parent)
 
     build_weather_card();
     build_calendar_card();
+    build_city_picker_overlay();
     sync_mode_visibility(false);
     refresh_all();
 
@@ -712,17 +989,28 @@ void ui_weather_calendar_set_active(bool active)
     }
 
     if (active) {
-        weather_service_request_refresh_if_stale();
+        /* 规格要求：打开天气页仅刷新界面快照，绝不主动发起请求 */
         refresh_all();
         lv_timer_resume(s_timer);
     } else {
+        if (s_city_overlay != NULL) {
+            lv_obj_set_hidden(s_city_overlay, true);
+        }
         lv_timer_pause(s_timer);
     }
 }
 
-void ui_weather_calendar_on_tap(void)
+void ui_weather_calendar_on_tap(int32_t x, int32_t y)
 {
     if (s_view == NULL) {
+        return;
+    }
+    if (ui_weather_calendar_is_overlay_open()) {
+        return;
+    }
+
+    if (s_mode == WC_MODE_WEATHER && x < 260 && y < 106) {
+        open_city_picker_overlay();
         return;
     }
 
@@ -731,4 +1019,9 @@ void ui_weather_calendar_on_tap(void)
     refresh_all();
     ESP_LOGD(TAG, "单击切换显示模式 -> %s",
              (s_mode == WC_MODE_WEATHER) ? "Weather" : "Calendar");
+}
+
+bool ui_weather_calendar_is_overlay_open(void)
+{
+    return (s_city_overlay != NULL) && !lv_obj_is_hidden(s_city_overlay);
 }

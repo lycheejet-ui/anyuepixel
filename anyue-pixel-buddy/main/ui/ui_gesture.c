@@ -5,6 +5,7 @@
 #include "power_manager.h"
 #include "ui_hw_baseline.h"
 #include "ui_settings.h"
+#include "ui_weather_calendar.h"
 #include "ui_wifi.h"
 
 static const char *TAG = "ui_gesture";
@@ -33,7 +34,8 @@ static bool modal_blocks_global_gesture(void)
 {
     return ui_wifi_is_open() ||
            ui_hw_baseline_is_diagnostics_open() ||
-           ui_settings_has_subpage_open();
+           ui_settings_has_subpage_open() ||
+           ui_weather_calendar_is_overlay_open();
 }
 
 static void poll_timer_cb(lv_timer_t *timer)

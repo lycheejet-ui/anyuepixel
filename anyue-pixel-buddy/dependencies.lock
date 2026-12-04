@@ -298,7 +298,7 @@ dependencies:
       require: private
       version: '>=5.1'
     source:
-      registry_url: https://components.espressif.com
+      registry_url: https://components.espressif.com/
       type: service
     version: 1.4.0
   idf:
@@ -404,9 +404,10 @@ dependencies:
     version: 2.0.2
 direct_dependencies:
 - espressif/cjson
+- espressif/zlib
 - lvgl/lvgl
 - waveshare/esp32_s3_touch_amoled_2_16
 - waveshare/qmi8658
-manifest_hash: 6f7bfc3cb37654a80b4323464f9503ce7df426acc2c25ae9b2d313f4668a8b64
+manifest_hash: 8a20b24480db12be902ed655e4d875db3e97ccaf7bedf5bb7697f9ab5ad1d722
 target: esp32s3
 version: 3.0.0

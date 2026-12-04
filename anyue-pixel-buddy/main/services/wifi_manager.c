@@ -24,6 +24,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "calendar_service.h"
+#include "market_service.h"
 #include "time_sync.h"
 #include "weather_service.h"
 
@@ -308,6 +309,7 @@ static void ip_event_handler(void *arg, esp_event_base_t base, int32_t id, void 
     ESP_LOGI(TAG, "Wi-Fi GOT_IP：ssid=%s  IP=%s", ssid_copy, ip_copy);
     time_sync_request();
     weather_service_on_wifi_connected();
+    market_service_on_wifi_connected();
     (void)calendar_service_request_refresh();
 }
 
