@@ -25,6 +25,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "json_util.h"
 #include "wifi_manager.h"
 
 static const char *TAG = "chat_svc";
@@ -164,10 +165,15 @@ static void run_chat_turn(const char *user_text)
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "传输失败: err=%s http=%d attempts=%u",
                  esp_err_to_name(err), http.http_status, (unsigned)http.attempts);
-        parsed.state = (http.http_status > 0)
-                           ? chat_state_from_http(http.http_status, response,
-                                                  (size_t)http.body_len)
-                           : CHAT_STATE_ERROR;
+        if (http.http_status >= 200 && http.http_status < 300) {
+            /* 2xx 但传输/解码失败（截断、gzip、超时）不得当成成功 */
+            parsed.state = CHAT_STATE_PARSE_ERROR;
+        } else {
+            parsed.state = (http.http_status > 0)
+                               ? chat_state_from_http(http.http_status, response,
+                                                      (size_t)http.body_len)
+                               : CHAT_STATE_ERROR;
+        }
     } else if (http.http_status < 200 || http.http_status >= 300) {
         parsed.state = chat_state_from_http(http.http_status, response,
                                             (size_t)http.body_len);
@@ -279,6 +285,9 @@ esp_err_t chat_service_submit_text(const char *text)
     }
     size_t len = strlen(text);
     if (len >= CHAT_MAX_USER_BYTES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!json_util_is_valid_utf8(text, len)) {
         return ESP_ERR_INVALID_ARG;
     }
 
