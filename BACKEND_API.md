@@ -1,5 +1,9 @@
 # ANYUE Pixel Buddy — 后端 API 契约（V1）
 
+> **适用范围：量产阶段的迁移目标，非当前样机形态。**
+> 当前 `main` 分支为样机直连模式：天气走 ShowAPI 3540-1、行情走 DataBull `/cn/stock/tick`，密钥保存在本地 `*_secrets.h`（已被 `.gitignore` 忽略）。本文档描述的是后续把密钥收敛到自建网关时的契约，样机验收请以 `HARDWARE_VERIFICATION_CHECKLIST.md`（直连版）为准。
+> 现状：日历「宜忌」仍走本文档的 `GET /v1/calendar`，默认 `CONFIG_ANYUE_API_BASE_URL=""` 时该能力不可用，界面不得伪造数据。
+
 设备端只访问**自建 HTTPS 网关**。DeepSeek、天气、行情供应商的密钥全部留在服务端，固件中不出现任何凭据。
 
 - 设备侧契约常量：`anyue-pixel-buddy/main/services/api_contract.h`
