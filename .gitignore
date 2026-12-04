@@ -2,6 +2,12 @@
 # ANYUE Pixel Buddy — Git 忽略规则
 # ============================================================
 
+# ---- 第三方与私有凭据文件（禁止入库）----
+anyue-pixel-buddy/main/services/showapi_secrets.h
+**/showapi_secrets.h
+anyue-pixel-buddy/main/services/databull_secrets.h
+**/databull_secrets.h
+
 # ---- ESP-IDF 构建产物 ----
 build/
 build*/

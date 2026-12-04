@@ -30,6 +30,7 @@ static const char *TAG = "app_main";
 static void on_time_synced_notify(int64_t synced_unix)
 {
     (void)synced_unix;
+    weather_service_on_time_valid();
     (void)calendar_service_request_refresh();
 }
 

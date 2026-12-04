@@ -14,19 +14,19 @@
 | 第二阶段 | BSP 硬件基线与电源管理：显示/触摸、PMU、RTC、IMU、按键、音频、设置面板 | 已完成 |
 | 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 已完成（悦先行开关机动画 + 小悦精灵表与状态机） |
 | 第四阶段 | 网络基础：Wi-Fi 连接、SNTP 校时、后端契约与 HTTPS 客户端 | 已完成 |
-| 第五阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 数字宠物、时钟与天气及四应用 UI Shell 已完成；行情与语音助手待开发 |
+| 第五阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 数字宠物、ShowAPI 直连天气与日历、DataBull A 股直连行情已实机打通；语音助手待后续联调 |
 
 第二阶段已实现：共享 I²C1 总线上的 AXP2101 电源管理、PCF85063 RTC、QMI8658 IMU，ES8311/ES7210 音频通路，GPIO18 按键，以及 NVS 持久化的亮度/音量设置与息屏策略。
 
 第三阶段已完成「悦先行 + 广州安粤」开/关机动画（v2 已替换原 v1 素材）：从 `yuexianxing_anyue_pack_v2` 原始 lockup 位图拆出红弧、「悦」「先」「行」主字形与「广」「州」「安」「粤」公司名字形（A8 掩码 + 薄荷绿高光条，共 63.1 KB），由 `ui_splash.c` 以 LVGL 动画驱动，开机 4.2 s、关机 3.9 s；关机失败可完整回滚。
 
-第四阶段已完成网络基础：`wifi_manager` 提供扫描/连接/断开/忘记与退避自动重连，凭据由 ESP-IDF 写入 NVS 且不打印密码；`time_sync` 支持开机从有效 PCF85063 RTC 恢复系统时间、SNTP 校时并回写硬件 RTC；`api_client` 强制 HTTPS + CA 校验，带超时与退避重试；后端契约见 [`BACKEND_API.md`](BACKEND_API.md)。设置面板已提供可用的 Wi-Fi 配置界面，主界面顶栏显示网络状态。网关地址通过 `CONFIG_ANYUE_API_BASE_URL` 注入，留空即保持离线模式。
+第四阶段已完成网络基础：`wifi_manager` 提供扫描/连接/断开/忘记与退避自动重连，凭据由 ESP-IDF 写入 NVS 且不打印密码；`time_sync` 支持开机从有效 PCF85063 RTC 恢复系统时间、SNTP 校时并回写硬件 RTC；ShowAPI 与 DataBull 直连 HTTPS 客户端均强制启用 ESP-IDF CA Bundle 证书链验证与主机名校验。
 
-第五阶段已落地 **数字宠物（Milestone 6）** 与 **时钟与天气（Milestone 7）**：
-- **数字宠物**：`ui_pet.c` + `pet_state.c` 从 `xiaoyue_sheet.bin`（13 组动画 / 49 帧 / 516,096 B）按 7× 最近邻展开至 PSRAM 帧缓冲，支持轻触/滑动/10 Hz 摇晃互动、心情等级与 30 秒节流 NVS 持久化（关机前同步落盘）。
-- **时钟与天气及四应用轻量 Shell**：`ui_shell.c` 提供顶部状态栏 + 底部四应用切换栏（「小悦 / 天气 / 行情 / 语音」，行情与语音为深色占位页）；`services/weather_service.c` 基于 `espressif/cjson` 与统一 `json_util.c` 后台异步拉取 `/v1/weather`（30 分钟刷新、90 分钟过期标注、断网与报错保留缓存、NVS 城市持久化）；构建期由 `tools/gen_cjk_fonts.py` 从 Noto Sans SC 生成 LVGL 9 18px（完整 GB2312）与 22px 标题 C 字库（`SIL OFL 1.1`），并预留 `lv_binfont_create()` SPIFFS 扩展字库接口。
-
-> **验证说明**：当前全部代码已完成编译与主机侧单元测试验证，**尚未在物理开发板实机烧录验证**。
+第五阶段当前成果：
+- **数字宠物（小夏夏）**：支持触控、倾斜、低电/充电等多状态动态交互与 NVS 状态持久化。
+- **天气与日历（ShowAPI 3540-1 直连 HTTPS）**：`weather_cities.c` 内置 48 座重点城市定位选城，直接解析 `weather`、`temperature`、`humidity` 与 `now.air_quality.pm2_5`（取整显示 `PM2.5`），支持 NVS 缓存恢复与双指切换日历/天气视图（主机 32 项单元测试通过，实机联网验证通过）。
+- **股票行情 MVP（DataBull `/cn/stock/tick` 直连 HTTPS）**：第一阶段默认展示上证指数（`000001`，`tick_type=index`），由固件精准计算涨跌额与涨跌幅（2 位小数），严格采用 A 股红涨绿跌配色、12 种状态模型、前台 5 分钟刷新调度与并发去重，支持 NVS 缓存与断网/错误保留机制；`sdkconfig.defaults` 已启用 TLS 1.3 与交叉签名证书验证（主机 23 项以上单元测试通过，实机联网验证通过）。
+- **语音助手**：UI 框架与本地逻辑已就绪，待后续接入正式后端服务。
 
 ## 硬件平台
 
@@ -126,22 +126,73 @@ idf.py -p /dev/cu.usbmodemXXXX flash monitor
 
 `sdkconfig` 与 `managed_components/` 为本地生成内容，不纳入版本管理；克隆后首次构建会自动依据 `sdkconfig.defaults` 与 `dependencies.lock` 还原。
 
-## 后端与网络配置
+## 天气与股票 API 配置及后续替换指南
 
-后端地址与 NTP 服务器通过 Kconfig 注入，不写在源码里：
+当前样机阶段采用**设备直连 HTTPS API**，本地密钥文件均通过 `.gitignore` 严格忽略，**不会提交到 GitHub**。最终成品交付或量产时，可按以下三种场景升级或替换 API。
+
+### 1. 当前样机直连模式：填写/更换 API 密钥与默认参数
+
+#### 天气模块（ShowAPI 国际版 3540-1）
+
+1. 复制模板文件为本地密钥文件：
+   - 模板：`anyue-pixel-buddy/main/services/showapi_secrets.example.h`
+   - 本地密钥：`anyue-pixel-buddy/main/services/showapi_secrets.h`（已被 `.gitignore` 忽略）
+2. 填入控制台获取的 `AppKey`：
+   ```c
+   #define SHOWAPI_APP_KEY "你的ShowAPI_AppKey"
+   ```
+3. 如需调整天气接口基址或默认城市，修改 [`showapi_config.h`](anyue-pixel-buddy/main/services/showapi_config.h) 与 [`weather_cities.c`](anyue-pixel-buddy/main/services/weather_cities.c)（若 `showapi_secrets.h` 不存在或留空，固件仍可编译并在屏幕提示未配置）。
+
+#### 股票模块（DataBull 实时 Tick）
+
+1. 复制模板文件为本地密钥文件：
+   - 模板：`anyue-pixel-buddy/main/services/databull_secrets.example.h`
+   - 本地密钥：`anyue-pixel-buddy/main/services/databull_secrets.h`（已被 `.gitignore` 忽略）
+2. 填入 DataBull 控制台生成的 `API Token`（固件通过 `Authorization: Bearer <token>` Header 发送，绝不放进 URL 或日志）：
+   ```c
+   #define DATABULL_API_TOKEN "你的DataBull_Token"
+   ```
+3. 默认标的与刷新周期集中定义在 [`databull_config.h`](anyue-pixel-buddy/main/services/databull_config.h)：
+   - `DATABULL_ENDPOINT_BASE`：`https://api.databull.cn/cn/stock/tick`
+   - `DATABULL_DEFAULT_SYMBOL`：`000001`（注意必须是 4–8 位裸代码，不带 `SSE:`）
+   - `DATABULL_DEFAULT_TICK_TYPE`：`index`
+   - `DATABULL_DEFAULT_DISPLAY_NAME`：`上证指数`
+   - `MARKET_REFRESH_INTERVAL_MS`：`300000U`（前台 5 分钟刷新间隔，禁止散落硬编码）
+4. **TLS 1.3 说明**：`api.databull.cn` 强制要求 TLS 1.3 且使用交叉签名证书链，已在 [`sdkconfig.defaults`](anyue-pixel-buddy/sdkconfig.defaults) 中默认开启 `CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=y` 与 `CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY=y`（同时保留 TLS 1.2，兼容 ShowAPI）。
+
+### 2. 最终成品替换新 API 服务商（代码修改清单）
+
+#### 替换天气 API（保留 `ui_weather_calendar.c` 页面与城市选择器）
+
+1. **配置与密钥**：新增或更新 `main/services/*_secrets.example.h`、`*_secrets.h`（同步写入 `.gitignore`）及 `*_config.h`。
+2. **HTTPS 传输层**：替换 [`showapi_http.h`](anyue-pixel-buddy/main/services/showapi_http.h) / [`showapi_http.c`](anyue-pixel-buddy/main/services/showapi_http.c)（如改文件名需同步更新 [`main/CMakeLists.txt`](anyue-pixel-buddy/main/CMakeLists.txt) 与 [`run_tests.sh`](anyue-pixel-buddy/tests/host/run_tests.sh)），务必保留 `esp_crt_bundle_attach` 证书验证与密钥脱敏。
+3. **JSON 解析与 NVS 缓存**：修改 [`weather_logic.c`](anyue-pixel-buddy/main/services/weather_logic.c) 的解析函数，将新接口字段映射填充至 `showapi_weather_data_t`（`weather_text`、`temp_c_display`、`humidity_pct`、`pm25_display`）；若缓存字段结构变化，请同步递增 NVS 缓存版本号。
+4. **后台调度接线**：更新 [`weather_service.c`](anyue-pixel-buddy/main/services/weather_service.c) 中的请求与解析调用。
+5. **回归测试与编译**：同步更新 `tests/host/test_showapi_weather.c` 与 `test_weather_calendar_stage3.c`，运行主机单测及 `idf.py -B build_clean build`。
+
+#### 替换股票 API（保留 `ui_market.c` 三层界面与 5 分钟调度器）
+
+1. **配置与密钥**：替换 [`databull_config.h`](anyue-pixel-buddy/main/services/databull_config.h) 与 `databull_secrets*.h`（新密钥文件须加入 `.gitignore`）。
+2. **HTTPS 传输层**：替换 [`databull_http.h`](anyue-pixel-buddy/main/services/databull_http.h) / [`databull_http.c`](anyue-pixel-buddy/main/services/databull_http.c)（如改文件名同步更新 `main/CMakeLists.txt` 与 `run_tests.sh`）。
+3. **JSON 解析与计算**：修改 [`market_logic.c`](anyue-pixel-buddy/main/services/market_logic.c) 中的 `market_parse_databull_tick_json()`；只要最终向 `market_quote_t` 填入 `last_price`、`last_close`、`change_amount`、`change_percent`，A 股红涨绿跌颜色逻辑、12 状态机、5 分钟前台调度器与 `ui_market.c` 均无需大改。若缓存结构体变更，请递增 `MARKET_NVS_CACHE_VERSION`。
+4. **后台调度接线**：更新 [`market_service.c`](anyue-pixel-buddy/main/services/market_service.c) 中的 `perform_tick_fetch()`。
+5. **回归测试与编译**：同步更新 [`test_market_stage4.c`](anyue-pixel-buddy/tests/host/test_market_stage4.c)，运行主机单测及 `idf.py -B build_clean build`。
+
+### 3. 量产阶段迁移至自建中转后端（推荐）
+
+批量出货时，不建议将商业 API Key/Token 直接编入设备固件；可将第三方密钥收敛至自有 HTTPS 网关（参考 [`BACKEND_API.md`](BACKEND_API.md)），设备端只需：
+- 将 `*_config.h` 中的请求域名改为自建网关（或通过 `idf.py menuconfig` 中的 `CONFIG_ANYUE_API_BASE_URL` / `CONFIG_ANYUE_NTP_SERVER` 注入）；
+- 设备端鉴权改为设备凭证/只读签名；
+- 调整 `*_http.c` 与 `*_logic.c` 对应的解析字段并更新 NVS 缓存版本号。
+
+### 4. 提交代码前密钥防泄漏核查命令
 
 ```bash
-cd anyue-pixel-buddy
-idf.py menuconfig      # ANYUE Pixel Buddy → Backend API base URL / SNTP server
+git status --short
+git check-ignore -v anyue-pixel-buddy/main/services/showapi_secrets.h anyue-pixel-buddy/main/services/databull_secrets.h
 ```
 
-| 配置项 | 默认值 | 说明 |
-|---|---|---|
-| `CONFIG_ANYUE_API_BASE_URL` | 空 | 必须以 `https://` 开头；留空则天气/行情/语音保持禁用，本地功能不受影响 |
-| `CONFIG_ANYUE_NTP_SERVER` | `pool.ntp.org` | 开机校时使用的 NTP 服务器 |
-| `CONFIG_ANYUE_DEFAULT_CITY_ID` | `guangzhou` | 天气接口的默认城市标识 |
-
-设备只访问自建网关，第三方密钥全部留在服务端；接口定义见 [`BACKEND_API.md`](BACKEND_API.md)。
+必须确认两份 `*_secrets.h` 均命中 `.gitignore`，且未出现在 `git status` 的待提交列表中。
 
 ## 参考仓库
 
@@ -172,7 +223,7 @@ cd ESP32-S3-Touch-AMOLED-2.16 && git checkout e8e5d13
 
 ## 安全与合规约束
 
-- 固件、源码、NVS 默认值与二进制资源中**不得出现**任何 API 密钥、证书或后端凭据；天气、行情与语音服务统一经由自建 HTTPS 后端转发。
+- 公开源码、示例模板（`*_secrets.example.h`）、Git 历史与设备日志中**严禁出现**任何真实 API Key/Token；样机阶段直连凭据仅保存在已被 `.gitignore` 忽略的本地 `*_secrets.h` 文件中，量产阶段须迁移至自建 HTTPS 后端托管密钥。
 - 行情数据须来自许可允许展示的数据源，延迟数据必须标注为延迟并显示报价时间戳。
 - 语音助手仅允许白名单动作（待办/提醒/笔记的增删查），破坏性操作与歧义时间需二次确认。
 - 默认不记录原始语音与笔记内容。

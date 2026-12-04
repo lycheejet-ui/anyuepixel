@@ -2,7 +2,7 @@
 """从 assets/mascot/xiaoxiaxia 生成笑虾虾吉祥物压缩帧包与动画表。
 
 输出：
-  main/ui/assets/xiaoxiaxia_pack.bin       320x320 RGB565（#0B1620 预乘）zlib 分帧资源包
+  main/ui/assets/xiaoxiaxia_pack.bin       368x368 RGB565（#0B1620 预乘）zlib 分帧资源包
   main/ui/assets/xiaoxiaxia_anim_data.h    类型定义、动画枚举与校验/解析 API 声明
   main/ui/assets/xiaoxiaxia_anim_data.c    动画帧序列表与纯 C 资源包解析实现
 
@@ -27,8 +27,8 @@ OUT_DIR = os.path.join(PROJ_ROOT, "main", "ui", "assets")
 
 PACK_MAGIC = b"XXXP"
 PACK_VERSION = 1
-FRAME_W = 320
-FRAME_H = 320
+FRAME_W = 368
+FRAME_H = 368
 FRAME_BYTES = FRAME_W * FRAME_H * 2
 BG_RGB = (0x0B, 0x16, 0x20)
 BG_RGB888 = (BG_RGB[0] << 16) | (BG_RGB[1] << 8) | BG_RGB[2]

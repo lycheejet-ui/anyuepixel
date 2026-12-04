@@ -2,9 +2,9 @@
  * 笑虾虾（Xiao Xia Xia）全屏吉祥物主视图
  *
  * 渲染与内存策略：
- *  - 22 帧 320×320 RGB565（#0B1620 预乘）以 zlib 分帧包形式嵌入 Flash（~776 KB），
+ *  - 22 帧 368×368 RGB565（#0B1620 预乘）以 zlib 分帧包形式嵌入 Flash，
  *    占用 0 字节内部 SRAM。
- *  - 运行期在 PSRAM 分配 1 个可复用帧缓冲（204,800 B，相比旧版小悦缓冲净省 ~21 KB），
+ *  - 运行期在 PSRAM 分配 1 个可复用帧缓冲（270,848 B），
  *    仅在目标帧索引变化时调用 zlib uncompress() 解压一帧并刷新 LVGL 图像，
  *    避免 LVGL 软件缩放与内部 DMA 小缓冲分片开销。
  */
@@ -299,7 +299,7 @@ void ui_mascot_init(lv_obj_t *parent)
     lv_obj_set_style_pad_all(s_view, 0, LV_PART_MAIN);
     lv_obj_set_clickable(s_view, false);
 
-    /* 居中的 320×320 笑虾虾主视觉 */
+    /* 居中的 368×368 笑虾虾主视觉（+15% 放大，保持 1:1 比例与完整留白） */
     s_img = lv_image_create(s_view);
     lv_image_set_src(s_img, &s_frame_dsc);
     lv_obj_set_size(s_img, XIAOXIAXIA_FRAME_W, XIAOXIAXIA_FRAME_H);

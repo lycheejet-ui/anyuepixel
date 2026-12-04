@@ -41,9 +41,7 @@ static void wc_enter(void)         { ui_weather_calendar_set_active(true); }
 static void wc_leave(void)         { ui_weather_calendar_set_active(false); }
 static bool wc_tap(int32_t x, int32_t y)
 {
-    (void)x;
-    (void)y;
-    ui_weather_calendar_on_tap();
+    ui_weather_calendar_on_tap(x, y);
     return true;
 }
 
