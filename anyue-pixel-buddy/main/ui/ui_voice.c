@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assistant_ui_adapter.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "lvgl.h"
@@ -67,6 +68,7 @@ static lv_obj_t *s_tts_warn_lbl;
 static lv_obj_t *s_confirm_row;
 static lv_obj_t *s_ptt_btn;
 static lv_obj_t *s_ptt_lbl;
+static lv_obj_t *s_mode_hint;
 static lv_timer_t *s_timer;
 
 static bool s_ptt_held;
@@ -155,6 +157,13 @@ static uint16_t target_frame_for_state(voice_state_t state, uint32_t phase)
 
 static void update_wave_bars(const voice_snapshot_t *snap, uint32_t phase)
 {
+    if (assistant_ui_is_text_mode()) {
+        for (int i = 0; i < 6; i++) {
+            lv_obj_set_hidden(s_wave_bars[i], true);
+        }
+        return;
+    }
+
     bool show_waves = (snap->state == VOICE_STATE_LISTENING ||
                        snap->state == VOICE_STATE_SPEAKING ||
                        snap->state == VOICE_STATE_THINKING);
@@ -183,6 +192,13 @@ static void update_wave_bars(const voice_snapshot_t *snap, uint32_t phase)
 
 static void apply_ptt_style(voice_state_t state)
 {
+    if (assistant_ui_is_text_mode()) {
+        /* V1 文字模式不提供麦克风交互，按钮与声波均隐藏 */
+        lv_obj_set_hidden(s_ptt_btn, true);
+        lv_obj_set_hidden(s_mode_hint, false);
+        return;
+    }
+
     if (state == VOICE_STATE_THINKING) {
         lv_obj_set_hidden(s_ptt_btn, true);
         return;
@@ -212,10 +228,10 @@ static void apply_ptt_style(voice_state_t state)
 
 static void sync_voice_ui(bool force)
 {
-    voice_service_tick();
+    assistant_ui_tick();
 
     voice_snapshot_t snap;
-    voice_service_get_snapshot(&snap);
+    assistant_ui_get_snapshot(&snap);
 
     render_avatar_frame(target_frame_for_state(snap.state, s_anim_phase));
     update_wave_bars(&snap, s_anim_phase);
@@ -256,6 +272,10 @@ static void timer_cb(lv_timer_t *timer)
 
 static void ptt_event_cb(lv_event_t *e)
 {
+    if (assistant_ui_is_text_mode()) {
+        return;
+    }
+
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_PRESSED) {
         s_ptt_held = true;
@@ -463,6 +483,17 @@ void ui_voice_init(lv_obj_t *parent)
     lv_obj_set_style_text_color(s_ptt_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
     lv_obj_center(s_ptt_lbl);
 
+    /* V1 文字模式提示（仅在 CONFIG_ANYUE_CHAT_V1 下显示） */
+    s_mode_hint = lv_label_create(s_card);
+    lv_label_set_text(s_mode_hint, "V1 文字测试 · 串口 chat.send <问题>");
+    lv_obj_set_style_text_font(s_mode_hint, ui_theme_font_sub(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_mode_hint, lv_color_hex(UI_THEME_COLOR_TEXT_MUTED), LV_PART_MAIN);
+    lv_obj_set_width(s_mode_hint, 412);
+    lv_obj_set_style_text_align(s_mode_hint, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_align(s_mode_hint, LV_ALIGN_BOTTOM_MID, 0, -22);
+    lv_obj_set_hidden(s_mode_hint, !assistant_ui_is_text_mode());
+    make_static_nonclickable(s_mode_hint);
+
     sync_voice_ui(true);
 
     s_timer = lv_timer_create(timer_cb, VOICE_TICK_MS, NULL);
@@ -479,6 +510,7 @@ void ui_voice_set_active(bool active)
     }
 
     if (active) {
+        assistant_ui_on_enter();
         sync_voice_ui(true);
         lv_timer_resume(s_timer);
     } else {
@@ -487,7 +519,7 @@ void ui_voice_set_active(bool active)
             s_ptt_held = false;
             ui_gesture_set_locked(false);
         }
-        voice_service_cancel();
+        assistant_ui_on_leave();
         sync_voice_ui(true);
     }
 }

@@ -14,6 +14,8 @@
 #include "board_pmu.h"
 #include "board_rtc.h"
 #include "calendar_service.h"
+#include "chat_console.h"
+#include "chat_service.h"
 #include "market_service.h"
 #include "pet_state.h"
 #include "power_manager.h"
@@ -106,6 +108,12 @@ void app_main(void)
     }
     if (voice_service_init() != ESP_OK) {
         ESP_LOGW(TAG, "语音服务初始化失败");
+    }
+    if (chat_service_init() != ESP_OK) {
+        ESP_LOGW(TAG, "DeepSeek 对话服务初始化失败");
+    }
+    if (chat_console_init() != ESP_OK) {
+        ESP_LOGW(TAG, "开发控制台未启用");
     }
 
     // 7. 在 LVGL 互斥锁保护下构建主界面与开机品牌动画

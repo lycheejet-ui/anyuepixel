@@ -7,6 +7,8 @@ anyue-pixel-buddy/main/services/showapi_secrets.h
 **/showapi_secrets.h
 anyue-pixel-buddy/main/services/databull_secrets.h
 **/databull_secrets.h
+anyue-pixel-buddy/main/services/deepseek_secrets.h
+**/deepseek_secrets.h
 
 # ---- ESP-IDF 构建产物 ----
 build/

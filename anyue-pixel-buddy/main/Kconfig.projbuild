@@ -45,4 +45,20 @@ menu "ANYUE Pixel Buddy"
         help
             天气接口使用的默认城市标识，需与后端 /v1/weather 的 city_id 一致。
 
+    config ANYUE_CHAT_V1
+        bool "Enable DeepSeek Chat V1 (text-only)"
+        default y
+        help
+            启用 DeepSeek Chat Completions V1：文字输入、多轮上下文、屏幕短摘要。
+            V1 不启用麦克风、ASR、TTS 与音频播放；语音页在 V1 下不提供按住说话。
+            密钥位于本地 deepseek_secrets.h（已被 .gitignore 忽略）。
+
+    config ANYUE_CHAT_DEV_CONSOLE
+        bool "Enable developer serial console (chat.send)"
+        depends on ANYUE_CHAT_V1
+        default y
+        help
+            启用 UART 调试控制台，提供 chat.send / chat.clear / chat.state。
+            仅用于工程验证；量产固件必须关闭本选项，避免暴露调试入口。
+
 endmenu
