@@ -8,7 +8,6 @@
 #if CONFIG_ANYUE_CHAT_V1
 
 #include "chat_service.h"
-#include "ui_theme.h"
 
 static void set_title(voice_snapshot_t *out, const char *text)
 {
