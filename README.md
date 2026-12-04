@@ -14,7 +14,7 @@
 | 第二阶段 | BSP 硬件基线与电源管理：显示/触摸、PMU、RTC、IMU、按键、音频、设置面板 | 已完成 |
 | 第三阶段 | 品牌素材接入（小悦形象 + 开关机动画） | 已完成（悦先行开关机动画 + 小悦精灵表与状态机） |
 | 第四阶段 | 网络基础：Wi-Fi 连接、SNTP 校时、后端契约与 HTTPS 客户端 | 已完成 |
-| 第五阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 数字宠物、ShowAPI 直连天气与日历、DataBull A 股直连行情已实机打通；语音助手待后续联调 |
+| 第五阶段 | 四大应用（数字宠物、时钟天气、行情、语音助手） | 数字宠物、ShowAPI 直连天气与日历、DataBull A 股直连行情已实机打通；语音助手 V1 文字对话已接入（待实机验证） |
 
 第二阶段已实现：共享 I²C1 总线上的 AXP2101 电源管理、PCF85063 RTC、QMI8658 IMU，ES8311/ES7210 音频通路，GPIO18 按键，以及 NVS 持久化的亮度/音量设置与息屏策略。
 
@@ -26,7 +26,7 @@
 - **数字宠物（小夏夏）**：支持触控、倾斜、低电/充电等多状态动态交互与 NVS 状态持久化。
 - **天气与日历（ShowAPI 3540-1 直连 HTTPS）**：`weather_cities.c` 内置 48 座重点城市定位选城，直接解析 `weather`、`temperature`、`humidity` 与 `now.air_quality.pm2_5`（取整显示 `PM2.5`），支持 NVS 缓存恢复与双指切换日历/天气视图（主机 32 项单元测试通过，实机联网验证通过）。
 - **股票行情 MVP（DataBull `/cn/stock/tick` 直连 HTTPS）**：第一阶段默认展示上证指数（`000001`，`tick_type=index`），由固件精准计算涨跌额与涨跌幅（2 位小数），严格采用 A 股红涨绿跌配色、12 种状态模型、前台 5 分钟刷新调度与并发去重，支持 NVS 缓存与断网/错误保留机制；`sdkconfig.defaults` 已启用 TLS 1.3 与交叉签名证书验证（主机 23 项以上单元测试通过，实机联网验证通过）。
-- **语音助手**：UI 框架与本地逻辑已就绪，待后续接入正式后端服务。
+- **语音助手**：V1 文字对话已接入 DeepSeek Chat Completions（`deepseek-flash`，非思考模式，JSON 输出，`safety_check=high`），支持 4 轮 RAM 上下文与屏幕短摘要；ASR、TTS 与麦克风交互留待 V2/V3。
 
 ## 硬件平台
 
@@ -193,6 +193,50 @@ git check-ignore -v anyue-pixel-buddy/main/services/showapi_secrets.h anyue-pixe
 ```
 
 必须确认两份 `*_secrets.h` 均命中 `.gitignore`，且未出现在 `git status` 的待提交列表中。
+
+## 语音助手 V1 — DeepSeek 文字对话
+
+V1 仅打通「文字 → DeepSeek → 屏幕摘要」链路，**不启用麦克风、ASR、TTS 与音频播放**。语音页在 V1 下不显示「按住说话」，改为文字测试提示；V2/V3 沿用同一套 Chat Service。
+
+### 配置
+
+```bash
+cp anyue-pixel-buddy/main/services/deepseek_secrets.example.h \
+   anyue-pixel-buddy/main/services/deepseek_secrets.h
+# 编辑 deepseek_secrets.h，填入 DEEPSEEK_API_KEY
+```
+
+`deepseek_secrets.h` 已被 `.gitignore` 忽略。未配置时固件仍可编译，界面显示 `未配置`，不会伪造回答。
+
+### 开发调试（仅工程验证）
+
+默认 `CONFIG_ANYUE_CHAT_DEV_CONSOLE=y`，UART0 提供：
+
+| 命令 | 作用 |
+|---|---|
+| `chat.send <文本>` | 走正式 Chat Service 提交一次对话 |
+| `chat.clear` | 清空 RAM 中的 4 轮上下文 |
+| `chat.state` | 打印状态、上下文轮数与 token 计数 |
+
+量产固件必须关闭 `CONFIG_ANYUE_CHAT_DEV_CONSOLE`。
+
+### 模块边界
+
+| 文件 | 职责 |
+|---|---|
+| `chat_config.h/.c` | 端点、模型、限额、系统提示词 |
+| `chat_protocol.c` | 请求组装、响应解析、HTTP 映射、UTF-8 截断（纯 C，可主机测试） |
+| `deepseek_client.c` | HTTPS 传输（CA Bundle、45 s 超时、一次有界重试） |
+| `chat_service.c` | 后台任务、4 轮 RAM 上下文、状态机、快照 |
+| `assistant_ui_adapter.c` | 把对话状态映射到既有语音页与头像状态 |
+| `chat_console.c` | 开发串口命令 |
+
+### 已知限制
+
+1. 密钥编入固件，物理提取 Flash 可还原，仅适用于小批量样机；量产须迁移到自建网关。
+2. 上下文仅存 RAM，重启即清空，不写 NVS/Flash。
+3. 非流式响应，单次请求上限 8 KB、响应上限 32 KB。
+4. DeepSeek 的 `safety_check` 不替代运营方自身的内容审核与 AI 服务合规义务。
 
 ## 参考仓库
 
