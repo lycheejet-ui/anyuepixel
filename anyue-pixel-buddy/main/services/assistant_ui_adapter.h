@@ -31,6 +31,15 @@ void assistant_ui_on_leave(void);
 /** @brief 页面轮询（V1：空实现，仅保留调用点） */
 void assistant_ui_tick(void);
 
+/** @brief 按下麦克风（V2：开始录音 / 打断播报；V1 文字模式忽略） */
+void assistant_ui_ptt_press(void);
+
+/** @brief 松开麦克风（V2：结束录音并提交） */
+void assistant_ui_ptt_release(void);
+
+/** @brief 手势丢失（V2：取消当前录音） */
+void assistant_ui_ptt_cancel(void);
+
 #ifdef __cplusplus
 }
 #endif

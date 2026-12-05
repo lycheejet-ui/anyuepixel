@@ -5,6 +5,7 @@
 #if CONFIG_ANYUE_CHAT_DEV_CONSOLE
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "chat_config.h"
@@ -13,6 +14,12 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+
+#if CONFIG_ANYUE_VOICE_V2
+#include "board_audio.h"
+#include "deepseek_tts.h"
+#include "tts_protocol.h"
+#endif
 
 static const char *TAG = "chat_console";
 
@@ -90,8 +97,52 @@ static int cmd_chat_state(int argc, char **argv)
     return 0;
 }
 
-/* 预置问题：终端无法输入中文时的兜底验证入口 */
-static int cmd_chat_demo(int argc, char **argv)
+#if CONFIG_ANYUE_VOICE_V2
+/* 开发用：直接把一段文字合成语音并播放，验证 TTS 与 ES8311 链路 */
+static int cmd_voice_say(int argc, char **argv)
+{
+    if (argc < 2) {
+        printf("用法: voice.say <文本>\n");
+        return 1;
+    }
+
+    char text[TTS_MAX_TEXT_BYTES];
+    size_t used = 0U;
+    text[0] = '\0';
+    for (int i = 1; i < argc; i++) {
+        size_t n = strlen(argv[i]);
+        size_t sep = (i > 1) ? 1U : 0U;
+        if (used + n + sep + 1U >= sizeof(text)) {
+            printf("错误: 文本过长\n");
+            return 1;
+        }
+        if (sep > 0U) {
+            text[used++] = ' ';
+        }
+        memcpy(text + used, argv[i], n);
+        used += n;
+        text[used] = '\0';
+    }
+
+    volatile bool stop = false;
+    int16_t *pcm = NULL;
+    size_t samples = 0U;
+    esp_err_t err = deepseek_tts_synthesize(text, TTS_DEFAULT_VOICE, &pcm, &samples, &stop, NULL);
+    if (err != ESP_OK || pcm == NULL || samples == 0U) {
+        printf("TTS 失败: %s\n", esp_err_to_name(err));
+        free(pcm);
+        return 1;
+    }
+
+    printf("TTS 完成: %u samples @16k，开始播放...\n", (unsigned)samples);
+    esp_err_t play = board_audio_play_pcm_mono(pcm, samples, &stop);
+    free(pcm);
+    printf("播放%s\n", play == ESP_OK ? "完成" : "失败");
+    return play == ESP_OK ? 0 : 1;
+}
+#endif
+
+/* 预置问题：终端无法输入中文时的兜底验证入口 */static int cmd_chat_demo(int argc, char **argv)
 {
     static const char *const k_demo[] = {
         "你好，你叫什么名字？",
@@ -215,14 +266,25 @@ esp_err_t chat_console_init(void)
         .help = "依次提交 4 条预置中文问题（终端无法输入中文时使用）",
         .func = cmd_chat_demo,
     };
+#if CONFIG_ANYUE_VOICE_V2
+    const esp_console_cmd_t say_cmd = {
+        .command = "voice.say",
+        .help = "把一段文字合成为语音并从扬声器播放（验证 TTS/ES8311）",
+        .hint = "<文本>",
+        .func = cmd_voice_say,
+    };
+#endif
 
     ESP_ERROR_CHECK(esp_console_cmd_register(&send_cmd));
     ESP_ERROR_CHECK(esp_console_cmd_register(&clear_cmd));
     ESP_ERROR_CHECK(esp_console_cmd_register(&state_cmd));
     ESP_ERROR_CHECK(esp_console_cmd_register(&demo_cmd));
+#if CONFIG_ANYUE_VOICE_V2
+    ESP_ERROR_CHECK(esp_console_cmd_register(&say_cmd));
+#endif
     ESP_ERROR_CHECK(esp_console_register_help_command());
 
-    if (xTaskCreate(console_reader_task, "chat_con", 6144, NULL, 3, NULL) != pdPASS) {
+    if (xTaskCreate(console_reader_task, "chat_con", 10240, NULL, 3, NULL) != pdPASS) {
         ESP_LOGW(TAG, "控制台任务创建失败");
         return ESP_ERR_NO_MEM;
     }

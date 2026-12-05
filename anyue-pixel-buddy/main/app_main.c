@@ -23,6 +23,7 @@
 #include "time_sync.h"
 #include "ui_hw_baseline.h"
 #include "ui_splash.h"
+#include "voice_pipeline.h"
 #include "voice_service.h"
 #include "weather_service.h"
 #include "wifi_manager.h"
@@ -111,6 +112,9 @@ void app_main(void)
     }
     if (chat_service_init() != ESP_OK) {
         ESP_LOGW(TAG, "DeepSeek 对话服务初始化失败");
+    }
+    if (voice_pipeline_init() != ESP_OK) {
+        ESP_LOGW(TAG, "语音流水线初始化失败");
     }
     if (chat_console_init() != ESP_OK) {
         ESP_LOGW(TAG, "开发控制台未启用");

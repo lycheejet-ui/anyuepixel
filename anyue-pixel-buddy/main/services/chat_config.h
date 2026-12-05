@@ -39,7 +39,7 @@ extern "C" {
 /* 传输上限
  * 说明：ESP-IDF esp_http_client 只提供单一网络超时，无法分别设置连接与读取超时，
  * 因此统一使用 45 s；DNS/TCP 连接阶段同样受该上限约束。 */
-#define CHAT_MAX_REQUEST_BYTES     (8U * 1024U)
+#define CHAT_MAX_REQUEST_BYTES     (12U * 1024U)
 #define CHAT_MAX_RESPONSE_BYTES    (32U * 1024U)
 #define CHAT_RESPONSE_TIMEOUT_MS   45000
 #define CHAT_MAX_TRANSIENT_RETRIES 1U

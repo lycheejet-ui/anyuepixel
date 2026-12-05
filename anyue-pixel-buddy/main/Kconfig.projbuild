@@ -61,4 +61,12 @@ menu "ANYUE Pixel Buddy"
             启用 UART 调试控制台，提供 chat.send / chat.clear / chat.state。
             仅用于工程验证；量产固件必须关闭本选项，避免暴露调试入口。
 
+    config ANYUE_VOICE_V2
+        bool "Enable voice pipeline V2+V3 (ASR + Chat + TTS)"
+        depends on ANYUE_CHAT_V1
+        default y
+        help
+            启用完整语音链路：按住说话 → DeepSeek ASR → V1 Chat → DeepSeek TTS
+            → ES8311 播放。关闭后回退到 V1 文字对话模式。
+
 endmenu

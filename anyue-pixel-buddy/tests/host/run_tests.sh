@@ -25,7 +25,8 @@ BIN_MKT4="$(mktemp /tmp/anyue_test_mkt4.XXXXXX)"
 BIN_VOI5="$(mktemp /tmp/anyue_test_voi5.XXXXXX)"
 BIN_PWR6="$(mktemp /tmp/anyue_test_pwr6.XXXXXX)"
 BIN_CHAT="$(mktemp /tmp/anyue_test_chat.XXXXXX)"
-trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_SHOWAPI}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}" "${BIN_MKT4}" "${BIN_VOI5}" "${BIN_PWR6}" "${BIN_CHAT}"' EXIT
+BIN_V2="$(mktemp /tmp/anyue_test_v2.XXXXXX)"
+trap 'rm -f "${BIN_RTC}" "${BIN_WEATHER}" "${BIN_SHOWAPI}" "${BIN_GESTURE}" "${BIN_MASCOT}" "${BIN_WC3}" "${BIN_MKT4}" "${BIN_VOI5}" "${BIN_PWR6}" "${BIN_CHAT}" "${BIN_V2}"' EXIT
 
 CFLAGS=(-Wall -Wextra -Werror -std=c11 "${OS_DEF}"
     "-I${PROJ_ROOT}/tests/host/stubs"
@@ -124,6 +125,17 @@ cc "${CFLAGS[@]}" \
     "${CJSON_C}" \
     -o "${BIN_CHAT}"
 "${BIN_CHAT}"
+
+echo "[host-tests] 编译并运行 test_voice_v2..."
+cc "${CFLAGS[@]}" \
+    "${PROJ_ROOT}/tests/host/test_voice_v2.c" \
+    "${PROJ_ROOT}/main/services/asr_protocol.c" \
+    "${PROJ_ROOT}/main/services/tts_protocol.c" \
+    "${PROJ_ROOT}/main/services/pcm_resample.c" \
+    "${PROJ_ROOT}/main/services/json_util.c" \
+    "${CJSON_C}" \
+    -lm -o "${BIN_V2}"
+"${BIN_V2}"
 
 echo "[host-tests] 运行 test_font_pipeline_guard..."
 python3 "${PROJ_ROOT}/tests/host/test_font_pipeline_guard.py"

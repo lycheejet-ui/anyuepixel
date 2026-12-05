@@ -1,0 +1,441 @@
+#include "voice_pipeline.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "asr_protocol.h"
+#include "board_audio.h"
+#include "chat_protocol.h"
+#include "chat_service.h"
+#include "deepseek_asr.h"
+#include "deepseek_tts.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "pcm_resample.h"
+#include "tts_protocol.h"
+#include "voice_logic.h"
+#include "wifi_manager.h"
+
+static const char *TAG = "voice_pipe";
+
+#define VP_TASK_STACK        12288U
+#define VP_TASK_PRIO         5U
+#define VP_QUEUE_LEN         4U
+#define VP_MAX_RECORD_SEC    15U
+#define VP_MIN_RECORD_MS     350U
+#define VP_SUCCESS_HOLD_US   (10LL * 1000000LL)
+#define VP_ERROR_HOLD_US     (5LL * 1000000LL)
+#define VP_CHAT_TIMEOUT_US   (55LL * 1000000LL)
+
+typedef enum {
+    VP_CMD_START = 0,
+    VP_CMD_STOP,
+} vp_cmd_t;
+
+typedef struct {
+    vp_cmd_t type;
+    uint32_t gen;
+} vp_msg_t;
+
+static SemaphoreHandle_t s_lock;
+static QueueHandle_t s_queue;
+static bool s_ready;
+static voice_snapshot_t s_snap;
+static int64_t s_state_entered_us;
+
+static volatile bool s_rec_stop;
+static volatile bool s_play_stop;
+static volatile bool s_cancel;
+static volatile uint16_t s_live_rms;
+static volatile uint32_t s_gen;
+
+static void lock(void)
+{
+    if (s_lock != NULL) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+    }
+}
+
+static void unlock(void)
+{
+    if (s_lock != NULL) {
+        xSemaphoreGive(s_lock);
+    }
+}
+
+static void set_state(voice_state_t state, voice_err_t err,
+                      const char *title, const char *summary)
+{
+    lock();
+    s_snap.state = state;
+    s_snap.err = err;
+    s_snap.tts_failed = (err == VOICE_ERR_TTS_UNAVAILABLE);
+    if (title != NULL) {
+        snprintf(s_snap.display_title, sizeof(s_snap.display_title), "%s", title);
+    }
+    if (summary != NULL) {
+        snprintf(s_snap.display_summary, sizeof(s_snap.display_summary), "%s", summary);
+    }
+    s_snap.has_pending_action = false;
+    s_snap.state_seq++;
+    s_state_entered_us = esp_timer_get_time();
+    unlock();
+}
+
+static void enter_error(voice_err_t err)
+{
+    set_state(VOICE_STATE_ERROR, err, voice_friendly_error_text(err), "按住重试");
+}
+
+static void *psram_alloc(size_t size)
+{
+    void *p = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return (p != NULL) ? p : malloc(size);
+}
+
+static bool chat_state_is_terminal(chat_state_t state)
+{
+    switch (state) {
+    case CHAT_STATE_SUCCESS:
+    case CHAT_STATE_ERROR:
+    case CHAT_STATE_RATE_LIMITED:
+    case CHAT_STATE_INSUFFICIENT_BALANCE:
+    case CHAT_STATE_AUTH_ERROR:
+    case CHAT_STATE_PERMISSION_ERROR:
+    case CHAT_STATE_PARSE_ERROR:
+    case CHAT_STATE_CONTENT_FILTERED:
+    case CHAT_STATE_NOT_CONFIGURED:
+    case CHAT_STATE_WAITING_FOR_WIFI:
+    case CHAT_STATE_CANCELLED:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static voice_err_t chat_state_to_voice_err(chat_state_t state)
+{
+    switch (state) {
+    case CHAT_STATE_NOT_CONFIGURED:
+        return VOICE_ERR_UNCONFIGURED;
+    case CHAT_STATE_WAITING_FOR_WIFI:
+        return VOICE_ERR_OFFLINE;
+    default:
+        return VOICE_ERR_NETWORK;
+    }
+}
+
+/* 等待 V1 Chat 完成；返回 true 表示成功，full_answer 写入 out */
+static bool run_chat_and_wait(const char *text, char *full_out, size_t full_cap,
+                              char *summary_out, size_t summary_cap,
+                              voice_err_t *out_err)
+{
+    chat_snapshot_t before;
+    chat_service_get_snapshot(&before);
+    uint32_t seq0 = before.seq;
+
+    esp_err_t err = chat_service_submit_text(text);
+    if (err == ESP_ERR_INVALID_STATE) {
+        *out_err = VOICE_ERR_NETWORK;
+        return false;
+    }
+    if (err != ESP_OK) {
+        *out_err = VOICE_ERR_UNCONFIGURED;
+        return false;
+    }
+
+    int64_t deadline = esp_timer_get_time() + VP_CHAT_TIMEOUT_US;
+    while (esp_timer_get_time() < deadline) {
+        if (s_cancel) {
+            chat_service_cancel();
+            *out_err = VOICE_ERR_NETWORK;
+            return false;
+        }
+        chat_snapshot_t snap;
+        chat_service_get_snapshot(&snap);
+        if (snap.seq != seq0 && !snap.busy && chat_state_is_terminal(snap.state)) {
+            if (snap.state == CHAT_STATE_SUCCESS && snap.full_answer[0] != '\0') {
+                snprintf(full_out, full_cap, "%s", snap.full_answer);
+                snprintf(summary_out, summary_cap, "%s", snap.screen_summary);
+                return true;
+            }
+            *out_err = chat_state_to_voice_err(snap.state);
+            ESP_LOGW(TAG, "Chat 失败: %s", chat_state_name(snap.state));
+            return false;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+
+    ESP_LOGW(TAG, "Chat 超时");
+    chat_service_cancel();
+    *out_err = VOICE_ERR_NETWORK;
+    return false;
+}
+
+static void run_session(uint32_t gen)
+{
+    if (gen != s_gen) {
+        return;
+    }
+    /* 新会话接管：清掉旧中断标记；此后 cancel 会再次置位并递增 gen */
+    s_cancel = false;
+    s_play_stop = false;
+
+    if (!board_audio_is_ready()) {
+        enter_error(VOICE_ERR_MIC_UNAVAILABLE);
+        return;
+    }
+
+    size_t max_samples = (size_t)VP_MAX_RECORD_SEC * VOICE_SAMPLE_RATE;
+    size_t wav_cap = VOICE_WAV_HEADER_BYTES + max_samples * sizeof(int16_t);
+    uint8_t *wav = (uint8_t *)psram_alloc(wav_cap);
+    if (wav == NULL) {
+        enter_error(VOICE_ERR_NETWORK);
+        return;
+    }
+
+    s_live_rms = 0U;
+
+    set_state(VOICE_STATE_LISTENING, VOICE_ERR_NONE, "我在听", "松开结束");
+
+    int16_t *pcm_dst = (int16_t *)(void *)(wav + VOICE_WAV_HEADER_BYTES);
+    size_t captured = 0U;
+    esp_err_t rec = board_audio_record_pcm(pcm_dst, max_samples, &captured,
+                                           &s_rec_stop, &s_live_rms);
+    s_live_rms = 0U;
+
+    if (s_cancel) {
+        free(wav);
+        set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
+        return;
+    }
+    if (rec != ESP_OK) {
+        free(wav);
+        enter_error(VOICE_ERR_MIC_UNAVAILABLE);
+        return;
+    }
+    if (captured * 1000U < (size_t)VOICE_SAMPLE_RATE * VP_MIN_RECORD_MS) {
+        free(wav);
+        enter_error(VOICE_ERR_TOO_SHORT);
+        return;
+    }
+
+    uint32_t pcm_bytes = (uint32_t)(captured * sizeof(int16_t));
+    voice_wav_write_header(wav, VOICE_WAV_HEADER_BYTES, VOICE_SAMPLE_RATE,
+                           VOICE_CHANNELS, VOICE_BITS_PER_SAMPLE, pcm_bytes);
+    size_t wav_len = VOICE_WAV_HEADER_BYTES + pcm_bytes;
+
+    set_state(VOICE_STATE_THINKING, VOICE_ERR_NONE, "想一想...", "正在理解你的意思");
+
+    wifi_mgr_status_t wifi = {0};
+    wifi_manager_get_status(&wifi);
+    if (!wifi.connected) {
+        free(wav);
+        enter_error(VOICE_ERR_OFFLINE);
+        return;
+    }
+
+    asr_result_t asr = {0};
+    asr_http_result_t asr_http = {0};
+    esp_err_t asr_err = deepseek_asr_transcribe(wav, wav_len, &asr, &asr_http);
+    free(wav);
+    wav = NULL;
+
+    if (s_cancel) {
+        set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
+        return;
+    }
+    if (asr_err != ESP_OK || asr.text[0] == '\0') {
+        ESP_LOGW(TAG, "ASR 未取得文本: err=%s http=%d", esp_err_to_name(asr_err),
+                 asr_http.http_status);
+        enter_error((asr_err == ESP_ERR_INVALID_STATE) ? VOICE_ERR_UNCONFIGURED
+                                                       : VOICE_ERR_NETWORK);
+        return;
+    }
+
+    char full_answer[CHAT_MAX_FULL_ANSWER_BYTES];
+    char summary[CHAT_MAX_SUMMARY_BYTES];
+    voice_err_t chat_err = VOICE_ERR_NETWORK;
+    if (!run_chat_and_wait(asr.text, full_answer, sizeof(full_answer),
+                           summary, sizeof(summary), &chat_err)) {
+        if (!s_cancel) {
+            enter_error(chat_err);
+        }
+        return;
+    }
+    if (s_cancel) {
+        set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
+        return;
+    }
+
+    /* 先展示回答，再合成语音；TTS 失败也保留文字结果 */
+    set_state(VOICE_STATE_THINKING, VOICE_ERR_NONE, "笑虾虾", summary);
+
+    chat_utf8_truncate(full_answer, TTS_MAX_TEXT_BYTES - 1U);
+    int16_t *tts_pcm = NULL;
+    size_t tts_samples = 0U;
+    tts_http_result_t tts_http = {0};
+    esp_err_t tts_err = deepseek_tts_synthesize(full_answer, TTS_DEFAULT_VOICE,
+                                                &tts_pcm, &tts_samples,
+                                                &s_play_stop, &tts_http);
+
+    if (s_cancel) {
+        free(tts_pcm);
+        set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
+        return;
+    }
+    if (tts_err != ESP_OK || tts_pcm == NULL || tts_samples == 0U) {
+        ESP_LOGW(TAG, "TTS 失败: err=%s http=%d", esp_err_to_name(tts_err),
+                 tts_http.http_status);
+        free(tts_pcm);
+        lock();
+        s_snap.tts_failed = true;
+        s_snap.err = VOICE_ERR_TTS_UNAVAILABLE;
+        s_snap.state_seq++;
+        unlock();
+        set_state(VOICE_STATE_SUCCESS, VOICE_ERR_TTS_UNAVAILABLE, "笑虾虾", summary);
+        return;
+    }
+
+    set_state(VOICE_STATE_SPEAKING, VOICE_ERR_NONE, "笑虾虾", summary);
+    esp_err_t play = board_audio_play_pcm_mono(tts_pcm, tts_samples, &s_play_stop);
+    free(tts_pcm);
+
+    if (s_cancel || s_play_stop) {
+        set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
+        return;
+    }
+    if (play != ESP_OK) {
+        enter_error(VOICE_ERR_TTS_UNAVAILABLE);
+        return;
+    }
+
+    set_state(VOICE_STATE_SUCCESS, VOICE_ERR_NONE, "笑虾虾", summary);
+}
+
+static void vp_worker(void *arg)
+{
+    (void)arg;
+    vp_msg_t msg;
+    for (;;) {
+        if (xQueueReceive(s_queue, &msg, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        if (msg.type == VP_CMD_START) {
+            run_session(msg.gen);
+        }
+    }
+}
+
+esp_err_t voice_pipeline_init(void)
+{
+    if (s_ready) {
+        return ESP_OK;
+    }
+    s_lock = xSemaphoreCreateMutex();
+    s_queue = xQueueCreate(VP_QUEUE_LEN, sizeof(vp_msg_t));
+    if (s_lock == NULL || s_queue == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+
+    memset(&s_snap, 0, sizeof(s_snap));
+    s_snap.state = VOICE_STATE_IDLE;
+    snprintf(s_snap.display_title, sizeof(s_snap.display_title), "%s", "笑虾虾");
+    snprintf(s_snap.display_summary, sizeof(s_snap.display_summary), "%s", "按住说话");
+    s_snap.state_seq = 1U;
+
+    if (xTaskCreate(vp_worker, "voice_pipe", VP_TASK_STACK, NULL,
+                    VP_TASK_PRIO, NULL) != pdPASS) {
+        return ESP_ERR_NO_MEM;
+    }
+    s_ready = true;
+    ESP_LOGI(TAG, "语音流水线已启动（15 s 录音上限，24k→16k 重采样）");
+    return ESP_OK;
+}
+
+void voice_pipeline_start_listening(void)
+{
+    if (!s_ready) {
+        return;
+    }
+    /* 播报中按下：立即停止播放并作废旧链路，再排队新会话 */
+    s_gen++;
+    uint32_t gen = s_gen;
+    s_play_stop = true;
+    s_rec_stop = false;
+    s_cancel = true;
+
+    vp_msg_t msg = { .type = VP_CMD_START, .gen = gen };
+    (void)xQueueReset(s_queue);
+    (void)xQueueSend(s_queue, &msg, 0);
+}
+
+void voice_pipeline_stop_and_submit(void)
+{
+    if (!s_ready) {
+        return;
+    }
+    s_rec_stop = true;
+}
+
+void voice_pipeline_cancel(void)
+{
+    if (!s_ready) {
+        return;
+    }
+    s_gen++;
+    s_cancel = true;
+    s_rec_stop = true;
+    s_play_stop = true;
+    (void)xQueueReset(s_queue);
+    set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
+}
+
+void voice_pipeline_get_snapshot(voice_snapshot_t *out)
+{
+    if (out == NULL) {
+        return;
+    }
+    if (!s_ready) {
+        memset(out, 0, sizeof(*out));
+        out->state = VOICE_STATE_IDLE;
+        snprintf(out->display_title, sizeof(out->display_title), "%s", "笑虾虾");
+        snprintf(out->display_summary, sizeof(out->display_summary), "%s", "按住说话");
+        return;
+    }
+    lock();
+    *out = s_snap;
+    out->live_rms = s_live_rms;
+    unlock();
+}
+
+void voice_pipeline_tick(void)
+{
+    if (!s_ready) {
+        return;
+    }
+    int64_t now = esp_timer_get_time();
+    lock();
+    if (s_snap.state == VOICE_STATE_SUCCESS || s_snap.state == VOICE_STATE_ERROR) {
+        int64_t hold = (s_snap.state == VOICE_STATE_ERROR) ? VP_ERROR_HOLD_US : VP_SUCCESS_HOLD_US;
+        if (now - s_state_entered_us >= hold) {
+            s_snap.state = VOICE_STATE_IDLE;
+            snprintf(s_snap.display_title, sizeof(s_snap.display_title), "%s", "笑虾虾");
+            snprintf(s_snap.display_summary, sizeof(s_snap.display_summary), "%s", "按住说话");
+            s_snap.tts_failed = false;
+            s_snap.state_seq++;
+        }
+    }
+    unlock();
+}
+
+bool voice_pipeline_is_active(void)
+{
+    return s_ready;
+}

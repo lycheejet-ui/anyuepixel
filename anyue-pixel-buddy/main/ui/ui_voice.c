@@ -280,20 +280,20 @@ static void ptt_event_cb(lv_event_t *e)
     if (code == LV_EVENT_PRESSED) {
         s_ptt_held = true;
         ui_gesture_set_locked(true);
-        voice_service_start_listening();
+        assistant_ui_ptt_press();
         sync_voice_ui(true);
     } else if (code == LV_EVENT_RELEASED) {
         if (s_ptt_held) {
             s_ptt_held = false;
             ui_gesture_set_locked(false);
-            voice_service_stop_and_submit();
+            assistant_ui_ptt_release();
             sync_voice_ui(true);
         }
     } else if (code == LV_EVENT_PRESS_LOST) {
         if (s_ptt_held) {
             s_ptt_held = false;
             ui_gesture_set_locked(false);
-            voice_service_cancel();
+            assistant_ui_ptt_cancel();
             sync_voice_ui(true);
         }
     }

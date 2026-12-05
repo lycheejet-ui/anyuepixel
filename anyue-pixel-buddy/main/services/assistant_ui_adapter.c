@@ -5,7 +5,50 @@
 
 #include "sdkconfig.h"
 
-#if CONFIG_ANYUE_CHAT_V1
+#if CONFIG_ANYUE_VOICE_V2
+
+#include "voice_pipeline.h"
+
+bool assistant_ui_is_text_mode(void)
+{
+    return false;
+}
+
+void assistant_ui_get_snapshot(voice_snapshot_t *out)
+{
+    voice_pipeline_get_snapshot(out);
+}
+
+void assistant_ui_on_enter(void)
+{
+}
+
+void assistant_ui_on_leave(void)
+{
+    voice_pipeline_cancel();
+}
+
+void assistant_ui_tick(void)
+{
+    voice_pipeline_tick();
+}
+
+void assistant_ui_ptt_press(void)
+{
+    voice_pipeline_start_listening();
+}
+
+void assistant_ui_ptt_release(void)
+{
+    voice_pipeline_stop_and_submit();
+}
+
+void assistant_ui_ptt_cancel(void)
+{
+    voice_pipeline_cancel();
+}
+
+#elif CONFIG_ANYUE_CHAT_V1
 
 #include "chat_service.h"
 
@@ -125,6 +168,19 @@ void assistant_ui_tick(void)
 {
 }
 
+/* V1 文字模式：麦克风隐藏，PTT 不生效 */
+void assistant_ui_ptt_press(void)
+{
+}
+
+void assistant_ui_ptt_release(void)
+{
+}
+
+void assistant_ui_ptt_cancel(void)
+{
+}
+
 #else /* !CONFIG_ANYUE_CHAT_V1 */
 
 #include "voice_service.h"
@@ -151,6 +207,21 @@ void assistant_ui_on_leave(void)
 void assistant_ui_tick(void)
 {
     voice_service_tick();
+}
+
+void assistant_ui_ptt_press(void)
+{
+    voice_service_start_listening();
+}
+
+void assistant_ui_ptt_release(void)
+{
+    voice_service_stop_and_submit();
+}
+
+void assistant_ui_ptt_cancel(void)
+{
+    voice_service_cancel();
 }
 
 #endif
