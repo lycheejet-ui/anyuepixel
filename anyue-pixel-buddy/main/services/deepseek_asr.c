@@ -16,6 +16,9 @@
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lwip/netdb.h"
 
 #if defined(__has_include)
 #if __has_include("deepseek_secrets.h")
@@ -52,6 +55,21 @@ static bool key_is_configured(void)
     return true;
 }
 
+
+static bool dns_resolve_ok(void)
+{
+    struct addrinfo hints = {
+        .ai_family = AF_INET,
+        .ai_socktype = SOCK_STREAM,
+    };
+    struct addrinfo *res = NULL;
+    int rc = getaddrinfo("api.deepseek.com", "443", &hints, &res);
+    if (res != NULL) {
+        freeaddrinfo(res);
+    }
+    return rc == 0;
+}
+
 esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
                                   asr_result_t *out, asr_http_result_t *res)
 {
@@ -66,6 +84,17 @@ esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
     }
     if (!key_is_configured()) {
         return ESP_ERR_INVALID_STATE;
+    }
+
+    /* DNS 未就绪时快速失败，避免 TLS 层等 7 秒 */
+    bool resolved = dns_resolve_ok();
+    for (int i = 0; !resolved && i < 3; i++) {
+        vTaskDelay(pdMS_TO_TICKS(500));
+        resolved = dns_resolve_ok();
+    }
+    if (!resolved) {
+        ESP_LOGW(TAG, "DNS 未就绪（3 次重试失败），跳过 ASR 上传");
+        return ESP_ERR_NOT_FOUND;
     }
 
     char head[256];

@@ -496,6 +496,8 @@ static void run_session(uint32_t gen)
 
     wifi_mgr_status_t wifi = {0};
     wifi_manager_get_status(&wifi);
+    ESP_LOGI(TAG, "网络状态: connected=%d ip=%s rssi=%d", wifi.connected ? 1 : 0,
+             wifi.ip, (int)wifi.rssi);
     if (!wifi.connected) {
         free(wav);
         enter_error(VOICE_ERR_OFFLINE);
@@ -519,8 +521,12 @@ static void run_session(uint32_t gen)
     if (asr_err != ESP_OK || asr.text[0] == '\0') {
         ESP_LOGW(TAG, "ASR 未取得文本: err=%s http=%d", esp_err_to_name(asr_err),
                  asr_http.http_status);
-        enter_error((asr_err == ESP_ERR_INVALID_STATE) ? VOICE_ERR_UNCONFIGURED
-                                                       : VOICE_ERR_NETWORK);
+        if (asr_err == ESP_ERR_NOT_FOUND) {
+            enter_error(VOICE_ERR_OFFLINE);
+        } else {
+            enter_error((asr_err == ESP_ERR_INVALID_STATE) ? VOICE_ERR_UNCONFIGURED
+                                                           : VOICE_ERR_NETWORK);
+        }
         return;
     }
 
