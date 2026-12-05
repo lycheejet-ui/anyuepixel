@@ -16,6 +16,7 @@
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lwip/netdb.h"
@@ -143,11 +144,15 @@ esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
 
     ESP_LOGI(TAG, "ASR 上传开始: %u B", (unsigned)wav_len);
 
+    int64_t t_open = esp_timer_get_time();
     if (esp_http_client_open(client, (int)total) != ESP_OK) {
-        ESP_LOGE(TAG, "打开 ASR 上传通道失败");
+        ESP_LOGE(TAG, "打开 ASR 上传通道失败（%.0f ms）",
+                 (double)(esp_timer_get_time() - t_open) / 1000.0);
         esp_http_client_cleanup(client);
         return ESP_FAIL;
     }
+    ESP_LOGI(TAG, "ASR 连接建立 %.0f ms",
+             (double)(esp_timer_get_time() - t_open) / 1000.0);
 
     bool wrote = true;
     if (esp_http_client_write(client, head, (int)head_len) != (int)head_len) {
@@ -167,6 +172,8 @@ esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
     if (wrote && esp_http_client_write(client, tail, (int)tail_len) != (int)tail_len) {
         wrote = false;
     }
+    ESP_LOGI(TAG, "ASR 上传结束 %.0f ms（%u B）",
+             (double)(esp_timer_get_time() - t_open) / 1000.0, (unsigned)total);
 
     if (wrote) {
         if (esp_http_client_fetch_headers(client) >= 0) {

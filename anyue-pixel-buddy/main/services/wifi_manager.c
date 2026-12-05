@@ -564,7 +564,8 @@ static void do_enable(void)
     if (err != ESP_OK && err != ESP_ERR_WIFI_STATE) {
         ESP_LOGW(TAG, "esp_wifi_start 失败: %s", esp_err_to_name(err));
     } else {
-        ESP_LOGI(TAG, "Wi-Fi 已开启");
+        (void)esp_wifi_set_ps(WIFI_PS_NONE);
+        ESP_LOGI(TAG, "Wi-Fi 已开启（省电已关闭）");
     }
 }
 
@@ -708,6 +709,9 @@ esp_err_t wifi_manager_init(void)
     }
 
     err = esp_wifi_start();
+    if (err == ESP_OK) {
+        (void)esp_wifi_set_ps(WIFI_PS_NONE);
+    }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "esp_wifi_start 失败: %s", esp_err_to_name(err));
         return err;
