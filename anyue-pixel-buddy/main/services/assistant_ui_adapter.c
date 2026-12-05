@@ -43,23 +43,23 @@ void assistant_ui_get_snapshot(voice_snapshot_t *out)
     switch (chat.state) {
     case CHAT_STATE_SUCCESS:
         out->state = VOICE_STATE_SUCCESS;
-        set_title(out, "小跃");
+        set_title(out, "笑虾虾");
         set_summary(out, chat.screen_summary);
         break;
     case CHAT_STATE_CONNECTING:
     case CHAT_STATE_THINKING:
         out->state = VOICE_STATE_THINKING;
-        set_title(out, "小跃");
+        set_title(out, "笑虾虾");
         set_summary(out, chat_state_text(chat.state));
         break;
     case CHAT_STATE_IDLE:
         out->state = VOICE_STATE_IDLE;
-        set_title(out, "小跃");
+        set_title(out, "笑虾虾");
         set_summary(out, "准备就绪");
         break;
     case CHAT_STATE_CANCELLED:
         out->state = VOICE_STATE_IDLE;
-        set_title(out, "小跃");
+        set_title(out, "笑虾虾");
         set_summary(out, "已取消");
         break;
     case CHAT_STATE_NOT_CONFIGURED:

@@ -436,7 +436,11 @@ void ui_voice_init(lv_obj_t *parent)
 
     s_summary_lbl = lv_label_create(s_card);
     lv_label_set_text(s_summary_lbl, "按住说话");
-    lv_obj_set_style_text_font(s_summary_lbl, ui_theme_font_body(), LV_PART_MAIN);
+    /*
+     * 使用 22px 全量 GB2312 字体：24/30/32/36px 仅含静态 UI 字符子集，
+     * 模型返回的任意汉字会回退到小字号，造成同一段文字大小不一。
+     */
+    lv_obj_set_style_text_font(s_summary_lbl, ui_theme_font_meta(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_summary_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
     lv_obj_set_width(s_summary_lbl, 412);
     lv_obj_set_style_max_height(s_summary_lbl, 112, LV_PART_MAIN);

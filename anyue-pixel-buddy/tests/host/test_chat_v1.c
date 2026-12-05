@@ -164,7 +164,7 @@ static void test_utf8_truncate(void)
 static const char *k_envelope_ok =
     "{"
     "\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\","
-    "\"content\":\"{\\\"screen_summary\\\":\\\"我叫小跃\\\",\\\"full_answer\\\":\\\"我叫小跃，是你的桌面伙伴。\\\"}\"},"
+    "\"content\":\"{\\\"screen_summary\\\":\\\"我叫笑虾虾\\\",\\\"full_answer\\\":\\\"我叫笑虾虾，是你的桌面伙伴。\\\"}\"},"
     "\"finish_reason\":\"stop\"}],"
     "\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":22,\"total_tokens\":33}"
     "}";
@@ -174,7 +174,7 @@ static void test_parse_success(void)
     chat_result_t out;
     assert(chat_parse_response(k_envelope_ok, strlen(k_envelope_ok), &out));
     assert(out.state == CHAT_STATE_SUCCESS);
-    assert(strcmp(out.screen_summary, "我叫小跃") == 0);
+    assert(strcmp(out.screen_summary, "我叫笑虾虾") == 0);
     assert(strstr(out.full_answer, "桌面伙伴") != NULL);
     assert(!out.summary_derived);
     assert(out.usage.prompt_tokens == 11U);
