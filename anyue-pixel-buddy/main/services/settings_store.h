@@ -15,6 +15,7 @@ extern "C" {
 #define SETTINGS_CITY_ID_MAX            32U
 #define SETTINGS_INSTRUMENT_MAX         16U
 #define SETTINGS_DEFAULT_INSTRUMENT     "SSE:000001"
+#define SETTINGS_DEFAULT_VOICE_LANG     0U  /* 0=粤语，1=普通话 */
 
 /**
  * @brief 系统级持久化设置
@@ -24,6 +25,7 @@ typedef struct {
     uint8_t volume;                     /*!< 扬声器主音量 (0 ~ 100) */
     bool muted;                         /*!< 是否静音 */
     uint16_t screen_timeout_sec;        /*!< 息屏超时秒数 (30/60/120/180/300/600/900) */
+    uint8_t voice_lang;                 /*!< 助手回复语言：0=粤语，1=普通话 */
     char weather_city_id[SETTINGS_CITY_ID_MAX]; /*!< 天气默认城市标识 */
     char market_instrument[SETTINGS_INSTRUMENT_MAX]; /*!< 默认关注股票代码 */
 } app_settings_t;
@@ -82,6 +84,16 @@ bool settings_store_is_valid_market_instrument(const char *instrument);
  * @brief 仅在值发生变化时将关注股票写入 NVS
  */
 esp_err_t settings_store_save_market_instrument(const char *instrument);
+
+/**
+ * @brief 语音回复语言是否合法（0=粤语，1=普通话）
+ */
+bool settings_store_is_valid_voice_lang(uint8_t lang);
+
+/**
+ * @brief 仅在值发生变化时将语音语言写入 NVS
+ */
+esp_err_t settings_store_save_voice_lang(uint8_t lang);
 
 #ifdef __cplusplus
 }

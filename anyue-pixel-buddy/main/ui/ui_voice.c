@@ -19,9 +19,11 @@
 #include <string.h>
 
 #include "assistant_ui_adapter.h"
+#include "chat_config.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "lvgl.h"
+#include "settings_store.h"
 #include "ui_gesture.h"
 #include "ui_theme.h"
 #include "voice_logic.h"
@@ -69,6 +71,8 @@ static lv_obj_t *s_confirm_row;
 static lv_obj_t *s_ptt_btn;
 static lv_obj_t *s_ptt_lbl;
 static lv_obj_t *s_mode_hint;
+static lv_obj_t *s_lang_btn;
+static lv_obj_t *s_lang_lbl;
 static lv_timer_t *s_timer;
 
 static bool s_ptt_held;
@@ -346,6 +350,24 @@ static lv_obj_t *make_small_pill_btn(lv_obj_t *parent,
 /* 公共接口                                                            */
 /* ------------------------------------------------------------------ */
 
+static void lang_btn_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
+        return;
+    }
+    app_settings_t s;
+    settings_store_get(&s);
+    uint8_t next = (s.voice_lang == 0U) ? 1U : 0U;
+    if (settings_store_save_voice_lang(next) != ESP_OK) {
+        ESP_LOGW("ui_voice", "语音语言保存失败");
+        return;
+    }
+    chat_set_language(next == 1U ? CHAT_LANG_MANDARIN : CHAT_LANG_CANTONESE);
+    if (s_lang_lbl != NULL) {
+        lv_label_set_text(s_lang_lbl, next == 1U ? "国语" : "粤语");
+    }
+}
+
 void ui_voice_init(lv_obj_t *parent)
 {
     if (s_view != NULL) {
@@ -490,6 +512,25 @@ void ui_voice_init(lv_obj_t *parent)
     lv_obj_set_style_text_font(s_ptt_lbl, ui_theme_font_label(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_ptt_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
     lv_obj_center(s_ptt_lbl);
+
+    /* 右上角语言切换：粤语 / 国语（默认粤语） */
+    s_lang_btn = lv_button_create(s_card);
+    lv_obj_set_size(s_lang_btn, 78, 34);
+    lv_obj_align(s_lang_btn, LV_ALIGN_TOP_RIGHT, -16, 12);
+    lv_obj_set_style_bg_color(s_lang_btn, lv_color_hex(UI_THEME_COLOR_CARD), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_lang_btn, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_lang_btn, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_lang_btn, lv_color_hex(UI_THEME_COLOR_BORDER), LV_PART_MAIN);
+    lv_obj_set_style_radius(s_lang_btn, 17, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(s_lang_btn, 0, LV_PART_MAIN);
+    lv_obj_add_event_cb(s_lang_btn, lang_btn_cb, LV_EVENT_CLICKED, NULL);
+
+    s_lang_lbl = lv_label_create(s_lang_btn);
+    lv_label_set_text(s_lang_lbl, chat_get_language() == CHAT_LANG_MANDARIN ? "国语" : "粤语");
+    lv_obj_set_style_text_font(s_lang_lbl, ui_theme_font_sub(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_lang_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_MUTED), LV_PART_MAIN);
+    lv_obj_center(s_lang_lbl);
+    lv_obj_set_hidden(s_lang_btn, assistant_ui_is_text_mode());
 
     /* V1 文字模式提示（仅在 CONFIG_ANYUE_CHAT_V1 下显示） */
     s_mode_hint = lv_label_create(s_card);

@@ -16,6 +16,7 @@ static const char *TAG = "settings_store";
 #define KEY_TIMEOUT_SEC         "timeout_s"
 #define KEY_CITY_ID             "city_id"
 #define KEY_MARKET_INST         "mkt_inst"
+#define KEY_VOICE_LANG          "voice_lang"
 #define FALLBACK_CITY_ID        "guangzhou"
 
 static app_settings_t s_cached = {
@@ -23,6 +24,7 @@ static app_settings_t s_cached = {
     .volume = SETTINGS_DEFAULT_VOLUME,
     .muted = SETTINGS_DEFAULT_MUTED,
     .screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC,
+    .voice_lang = SETTINGS_DEFAULT_VOICE_LANG,
     .weather_city_id = FALLBACK_CITY_ID,
     .market_instrument = SETTINGS_DEFAULT_INSTRUMENT,
 };
@@ -85,6 +87,7 @@ esp_err_t settings_store_init(void)
     s_cached.volume = SETTINGS_DEFAULT_VOLUME;
     s_cached.muted = SETTINGS_DEFAULT_MUTED;
     s_cached.screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC;
+    s_cached.voice_lang = SETTINGS_DEFAULT_VOICE_LANG;
     snprintf(s_cached.weather_city_id, sizeof(s_cached.weather_city_id), "%s", default_city_id());
     snprintf(s_cached.market_instrument, sizeof(s_cached.market_instrument), "%s", SETTINGS_DEFAULT_INSTRUMENT);
 
@@ -104,6 +107,10 @@ esp_err_t settings_store_init(void)
         }
         if (nvs_get_u8(handle, KEY_MUTED, &u8_val) == ESP_OK) {
             s_cached.muted = (u8_val != 0U);
+        }
+        if (nvs_get_u8(handle, KEY_VOICE_LANG, &u8_val) == ESP_OK &&
+            settings_store_is_valid_voice_lang(u8_val)) {
+            s_cached.voice_lang = u8_val;
         }
         if (nvs_get_u16(handle, KEY_TIMEOUT_SEC, &u16_val) == ESP_OK &&
             settings_store_is_valid_timeout(u16_val)) {
@@ -201,9 +208,36 @@ esp_err_t settings_store_save_muted(bool muted)
     return ret;
 }
 
-esp_err_t settings_store_save_timeout_sec(uint16_t timeout_sec)
+bool settings_store_is_valid_voice_lang(uint8_t lang)
 {
-    if (!settings_store_is_valid_timeout(timeout_sec)) {
+    return lang == 0U || lang == 1U;
+}
+
+esp_err_t settings_store_save_voice_lang(uint8_t lang)
+{
+    if (!settings_store_is_valid_voice_lang(lang)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (s_cached.voice_lang == lang) {
+        return ESP_OK;
+    }
+    s_cached.voice_lang = lang;
+
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = nvs_set_u8(handle, KEY_VOICE_LANG, lang);
+    if (ret == ESP_OK) {
+        ret = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return ret;
+}
+
+esp_err_t settings_store_save_timeout_sec(uint16_t timeout_sec)
+{    if (!settings_store_is_valid_timeout(timeout_sec)) {
         return ESP_ERR_INVALID_ARG;
     }
     if (s_cached.screen_timeout_sec == timeout_sec) {

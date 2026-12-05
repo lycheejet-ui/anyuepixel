@@ -14,6 +14,7 @@
 #include "board_pmu.h"
 #include "board_rtc.h"
 #include "calendar_service.h"
+#include "chat_config.h"
 #include "chat_console.h"
 #include "chat_service.h"
 #include "market_service.h"
@@ -50,6 +51,7 @@ void app_main(void)
 
     app_settings_t settings;
     settings_store_get(&settings);
+    chat_set_language(settings.voice_lang == 1U ? CHAT_LANG_MANDARIN : CHAT_LANG_CANTONESE);
 
     // 2. 初始化显示、触摸与共享 I2C1 总线（面板保持 DISPOFF 纯黑，等待动画首帧）
     if (board_display_init() == NULL) {

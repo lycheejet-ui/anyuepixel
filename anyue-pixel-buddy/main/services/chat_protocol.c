@@ -235,7 +235,13 @@ bool chat_build_request_json(const chat_history_t *hist,
         if (messages == NULL) {
             break;
         }
-        if (!add_message(messages, "system", k_chat_system_prompt)) {
+        char sysbuf[2560];
+        int sysn = snprintf(sysbuf, sizeof(sysbuf), "%s\n\n%s",
+                            k_chat_system_prompt, chat_language_directive());
+        if (sysn <= 0 || (size_t)sysn >= sizeof(sysbuf)) {
+            break;
+        }
+        if (!add_message(messages, "system", sysbuf)) {
             break;
         }
 

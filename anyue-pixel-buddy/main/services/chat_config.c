@@ -14,8 +14,6 @@ const char k_chat_system_prompt[] =
     "\n"
     "Your personality:\n"
     "- Friendly, natural, intelligent and concise.\n"
-    "- 默认使用粤语口语作答（用汉字书写粤语，例如「我係笑虾虾」），即使提问是普通话也不例外。\n"
-    "- 只有在用户明确要求普通话时才改用普通话。\n"
     "- Understand ordinary Chinese conversational expressions, including Cantonese.\n"
     "- Be suitable for casual everyday conversations.\n"
     "- Avoid artificial customer-service language.\n"
@@ -35,10 +33,40 @@ const char k_chat_system_prompt[] =
     "Output requirements:\n"
     "- Return only one valid JSON object, and never wrap it in Markdown code fences.\n"
     "- The JSON object must contain exactly these two string fields: screen_summary and full_answer.\n"
-    "- screen_summary MUST be written in Simplified Chinese Mandarin (普通话书面语), NOT Cantonese, so the 480x480 screen can render every glyph. About 40 Chinese characters, 2-3 lines.\n"
-    "- full_answer MUST be written in colloquial Cantonese (粤语口语，用汉字书写), because it will be sent to TTS. Normally 30-250 Chinese characters.\n"
+    "- screen_summary must be about 40 Chinese characters, 2-3 lines on a 480x480 display.\n"
+    "- full_answer should normally be 30-250 Chinese characters.\n"
+    "- Follow the language directive appended after this prompt for both fields.\n"
     "- Do not use Markdown formatting in either field.\n"
     "- No prose, no explanations, no greetings outside the JSON object.\n"
     "\n"
     "Example of a valid response:\n"
     "{\"screen_summary\":\"我是笑虾虾，可以陪你聊天。\",\"full_answer\":\"我係笑虾虾，可以陪你倾偈、答日常问题。\"}";
+
+static chat_lang_t s_lang = CHAT_LANG_CANTONESE;
+
+static const char k_lang_directive_cantonese[] =
+    "Language directive (Cantonese mode):\n"
+    "- screen_summary MUST be Simplified Chinese Mandarin (普通话书面语), NOT Cantonese, so the screen font can render every glyph.\n"
+    "- full_answer MUST be colloquial Cantonese (粤语口语，用汉字书写，例如「我係」「唔該」「倾偈」), because it will be spoken by TTS.\n"
+    "- Even if the user's transcript looks like Mandarin, answer in Cantonese unless the user explicitly asks for Mandarin.";
+
+static const char k_lang_directive_mandarin[] =
+    "Language directive (Mandarin mode):\n"
+    "- Both screen_summary and full_answer MUST be Simplified Chinese Mandarin (普通话).\n"
+    "- Do not use Cantonese-specific characters or vocabulary.";
+
+void chat_set_language(chat_lang_t lang)
+{
+    s_lang = (lang == CHAT_LANG_MANDARIN) ? CHAT_LANG_MANDARIN : CHAT_LANG_CANTONESE;
+}
+
+chat_lang_t chat_get_language(void)
+{
+    return s_lang;
+}
+
+const char *chat_language_directive(void)
+{
+    return (s_lang == CHAT_LANG_MANDARIN) ? k_lang_directive_mandarin
+                                          : k_lang_directive_cantonese;
+}

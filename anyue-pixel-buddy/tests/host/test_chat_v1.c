@@ -345,6 +345,25 @@ static void test_history_assistant_is_json(void)
     printf("case 16: assistant history is JSON OK\n");
 }
 
+static void test_language_directive(void)
+{
+    chat_history_t hist;
+    chat_history_init(&hist);
+    char out[CHAT_MAX_REQUEST_BYTES];
+    size_t len = 0U;
+
+    chat_set_language(CHAT_LANG_CANTONESE);
+    assert(chat_build_request_json(&hist, "你好", out, sizeof(out), &len));
+    assert(strstr(out, "Cantonese mode") != NULL);
+
+    chat_set_language(CHAT_LANG_MANDARIN);
+    assert(chat_build_request_json(&hist, "你好", out, sizeof(out), &len));
+    assert(strstr(out, "Mandarin mode") != NULL);
+
+    chat_set_language(CHAT_LANG_CANTONESE);
+    printf("case 17: language directive OK\n");
+}
+
 int main(void)
 {
     test_request_build_basic();
@@ -363,7 +382,8 @@ int main(void)
     test_state_text();
     test_request_size_bound();
     test_history_assistant_is_json();
+    test_language_directive();
 
-    printf("test_chat_v1: ALL 16 CASES PASSED\n");
+    printf("test_chat_v1: ALL 17 CASES PASSED\n");
     return 0;
 }
