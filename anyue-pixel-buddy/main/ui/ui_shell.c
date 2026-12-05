@@ -30,9 +30,7 @@ static void mascot_enter(void)         { ui_mascot_set_active(true); }
 static void mascot_leave(void)         { ui_mascot_set_active(false); }
 static bool mascot_tap(int32_t x, int32_t y)
 {
-    (void)x;
-    (void)y;
-    ui_mascot_on_tap();
+    ui_mascot_on_tap(x, y);
     return true;
 }
 

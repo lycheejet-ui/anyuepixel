@@ -16,6 +16,7 @@ extern "C" {
 #define SETTINGS_INSTRUMENT_MAX         16U
 #define SETTINGS_DEFAULT_INSTRUMENT     "SSE:000001"
 #define SETTINGS_DEFAULT_VOICE_LANG     1U  /* 0=粤语，1=普通话（粤语 TTS 暂不可用） */
+#define SETTINGS_DEFAULT_CLOCK_24H      true
 
 /**
  * @brief 系统级持久化设置
@@ -26,6 +27,7 @@ typedef struct {
     bool muted;                         /*!< 是否静音 */
     uint16_t screen_timeout_sec;        /*!< 息屏超时秒数 (30/60/120/180/300/600/900) */
     uint8_t voice_lang;                 /*!< 助手回复语言：0=粤语，1=普通话 */
+    bool clock_24h;                     /*!< 日历时钟制式：true=24 小时 */
     char weather_city_id[SETTINGS_CITY_ID_MAX]; /*!< 天气默认城市标识 */
     char market_instrument[SETTINGS_INSTRUMENT_MAX]; /*!< 默认关注股票代码 */
 } app_settings_t;
@@ -94,6 +96,9 @@ bool settings_store_is_valid_voice_lang(uint8_t lang);
  * @brief 仅在值发生变化时将语音语言写入 NVS
  */
 esp_err_t settings_store_save_voice_lang(uint8_t lang);
+
+/** 仅在值发生变化时保存 12/24 小时制 */
+esp_err_t settings_store_save_clock_24h(bool clock_24h);
 
 #ifdef __cplusplus
 }

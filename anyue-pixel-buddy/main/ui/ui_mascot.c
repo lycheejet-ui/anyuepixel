@@ -14,6 +14,9 @@
 #include <limits.h>
 #include <math.h>
 #include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
 #include <stdint.h>
 
 #include "board_imu.h"
@@ -25,6 +28,8 @@
 #include "power_manager.h"
 #include "ui_settings.h"
 #include "ui_theme.h"
+#include "time_sync.h"
+#include "weather_service.h"
 #include "xiaoxiaxia_anim_data.h"
 #include "zlib.h"
 
@@ -79,6 +84,18 @@ static uint8_t s_last_level = 0U;
 static mascot_bubble_id_t s_last_bubble = MASCOT_BUBBLE_COUNT;
 static uint32_t s_last_bubble_seq = UINT32_MAX;
 static int64_t s_last_shake_us;
+
+/* 互动引擎：表情覆盖、双击、倾斜、早晚与天气情绪 */
+static xiaoxiaxia_anim_id_t s_override_anim = XIAOXIAXIA_ANIM_IDLE;
+static int64_t s_override_until_us;
+static int64_t s_last_tap_us;
+static int32_t s_last_tap_x;
+static int32_t s_last_tap_y;
+static int64_t s_last_period_check_us;
+static int64_t s_last_weather_us;
+static int s_last_morning_yday = -1;
+static float s_tilt_deg;
+static int64_t s_last_tilt_apply_us;
 
 static xiaoxiaxia_anim_id_t anim_for_state(mascot_state_t state)
 {
@@ -190,6 +207,77 @@ static void sync_bubble(mascot_bubble_id_t bubble, uint32_t bubble_seq)
 /* 定时器                                                              */
 /* ------------------------------------------------------------------ */
 
+
+static void set_override(xiaoxiaxia_anim_id_t anim, uint32_t ms)
+{
+    s_override_anim = anim;
+    s_override_until_us = esp_timer_get_time() + (int64_t)ms * 1000;
+    if (anim != s_anim) {
+        start_anim(anim);
+    }
+}
+
+static void sparkle_del_cb(lv_anim_t *a)
+{
+    lv_obj_delete((lv_obj_t *)a->var);
+}
+
+static void sparkle_y_cb(void *obj, int32_t v)
+{
+    lv_obj_set_y((lv_obj_t *)obj, v);
+}
+
+static void spawn_sparkles(int count)
+{
+    if (s_view == NULL) {
+        return;
+    }
+    static const int32_t dx[6] = { -90, -40, 20, 70, -10, 45 };
+    static const int32_t dy[6] = { -60, -100, -80, -55, -120, -95 };
+    for (int i = 0; i < count && i < 6; i++) {
+        lv_obj_t *dot = lv_obj_create(s_view);
+        lv_obj_remove_style_all(dot);
+        lv_obj_set_size(dot, 10, 10);
+        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(dot, lv_color_hex(i % 2 ? UI_THEME_COLOR_AMBER
+                                                         : UI_THEME_COLOR_BRAND_RED),
+                                  LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_pos(dot, 240 + dx[i], 256 + dy[i]);
+        lv_obj_set_clickable(dot, false);
+
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, dot);
+        lv_anim_set_values(&a, 256 + dy[i], 256 + dy[i] - 36);
+        lv_anim_set_time(&a, 650);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_set_exec_cb(&a, sparkle_y_cb);
+        lv_anim_set_ready_cb(&a, sparkle_del_cb);
+        lv_anim_start(&a);
+    }
+}
+
+static void translate_x_cb(void *obj, int32_t v)
+{
+    lv_obj_set_style_translate_x((lv_obj_t *)obj, v, LV_PART_MAIN);
+}
+
+static void cheek_nudge(int dir)
+{
+    if (s_img == NULL) {
+        return;
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, s_img);
+    lv_anim_set_values(&a, dir * 12, 0);
+    lv_anim_set_time(&a, 320);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_set_exec_cb(&a, translate_x_cb);
+    lv_anim_start(&a);
+}
+
 static void anim_timer_cb(lv_timer_t *timer)
 {
     (void)timer;
@@ -197,13 +285,58 @@ static void anim_timer_cb(lv_timer_t *timer)
     pet_snapshot_t snap;
     pet_state_get(&snap);
 
+    int64_t now_us = esp_timer_get_time();
     xiaoxiaxia_anim_id_t next_anim = anim_for_state(snap.mascot_state);
+    if (snap.mascot_state != MASCOT_STATE_LOW_BATTERY &&
+        now_us < s_override_until_us) {
+        next_anim = s_override_anim;
+    }
     if (snap.seq != s_seq || next_anim != s_anim) {
         s_seq = snap.seq;
         start_anim(next_anim);
     }
 
     sync_bubble(snap.bubble, snap.bubble_seq);
+
+    /* 每 30 秒评估一次早晚与天气情绪 */
+    if (snap.mascot_state != MASCOT_STATE_LOW_BATTERY &&
+        now_us - s_last_period_check_us > 30LL * 1000000LL) {
+        s_last_period_check_us = now_us;
+
+        struct tm local = {0};
+        if (time_sync_get_local(&local) == ESP_OK) {
+            if (local.tm_hour >= 6 && local.tm_hour < 10 &&
+                s_last_morning_yday != local.tm_yday) {
+                s_last_morning_yday = local.tm_yday;
+                set_override(XIAOXIAXIA_ANIM_WAKE_UP, 4000);
+            } else if ((local.tm_hour >= 22 || local.tm_hour < 6) &&
+                       now_us >= s_override_until_us) {
+                set_override(XIAOXIAXIA_ANIM_SLEEPY, 60000);
+            }
+        }
+
+        weather_snapshot_t w = {0};
+        weather_service_get_snapshot(&w);
+        if (w.has_data && !w.stale && now_us - s_last_weather_us > 600LL * 1000000LL) {
+            xiaoxiaxia_anim_id_t mood = XIAOXIAXIA_ANIM_IDLE;
+            const char *t = w.data.weather_text;
+            if (strstr(t, "雷")) {
+                mood = XIAOXIAXIA_ANIM_SURPRISED;
+            } else if (strstr(t, "雨")) {
+                mood = XIAOXIAXIA_ANIM_SLEEPY;
+            } else if (strstr(t, "雪")) {
+                mood = XIAOXIAXIA_ANIM_SURPRISED;
+            } else if (strstr(t, "晴")) {
+                mood = XIAOXIAXIA_ANIM_HAPPY;
+            } else if (strstr(t, "云") || strstr(t, "阴")) {
+                mood = XIAOXIAXIA_ANIM_CURIOUS;
+            }
+            if (mood != XIAOXIAXIA_ANIM_IDLE) {
+                s_last_weather_us = now_us;
+                set_override(mood, 4000);
+            }
+        }
+    }
 
     if (esp_timer_get_time() >= s_frame_end_us) {
         advance_frame();
@@ -243,6 +376,24 @@ static void imu_timer_cb(lv_timer_t *timer)
         return;
     }
 
+    /* 左右倾斜 → 轻微歪头（±10°），低通 + 死区 */
+    float roll = atan2f(sample.accel_x, sample.accel_z) * 57.29578f;
+    s_tilt_deg += (roll - s_tilt_deg) * 0.2f;
+    float target = 0.0f;
+    if (fabsf(s_tilt_deg) > 8.0f) {
+        target = s_tilt_deg * 0.5f;
+        if (target > 10.0f) {
+            target = 10.0f;
+        } else if (target < -10.0f) {
+            target = -10.0f;
+        }
+    }
+    int64_t tilt_now = esp_timer_get_time();
+    if (s_img != NULL && tilt_now - s_last_tilt_apply_us > 100000) {
+        s_last_tilt_apply_us = tilt_now;
+        lv_image_set_rotation(s_img, (int32_t)(target * 10.0f));
+    }
+
     float mag = sqrtf(sample.accel_x * sample.accel_x +
                       sample.accel_y * sample.accel_y +
                       sample.accel_z * sample.accel_z);
@@ -261,8 +412,47 @@ static void imu_timer_cb(lv_timer_t *timer)
 /* 公共接口                                                            */
 /* ------------------------------------------------------------------ */
 
-void ui_mascot_on_tap(void)
+void ui_mascot_on_tap(int32_t x, int32_t y)
 {
+    int64_t now = esp_timer_get_time();
+
+    /* 双击：350ms 内、位移 < 80px */
+    if (s_last_tap_us != 0 && now - s_last_tap_us < 350000LL &&
+        abs((int)(x - s_last_tap_x)) < 80 && abs((int)(y - s_last_tap_y)) < 80) {
+        s_last_tap_us = 0;
+        set_override(XIAOXIAXIA_ANIM_HAPPY, 1600);
+        spawn_sparkles(4);
+        pet_state_on_tap();
+        return;
+    }
+    s_last_tap_us = now;
+    s_last_tap_x = x;
+    s_last_tap_y = y;
+
+    const int32_t img_w = XIAOXIAXIA_FRAME_W;
+    const int32_t img_h = XIAOXIAXIA_FRAME_H;
+    const int32_t x0 = 240 - img_w / 2;
+    const int32_t y0 = 256 - img_h / 2;
+
+    if (x >= x0 && x < x0 + img_w && y >= y0 && y < y0 + img_h) {
+        int32_t rel_y = y - y0;
+        if (rel_y < img_h * 45 / 100) {
+            /* 摸摸头 */
+            set_override(XIAOXIAXIA_ANIM_HAPPY, 1200);
+            spawn_sparkles(2);
+            pet_state_on_tap();
+            return;
+        }
+        if (rel_y < img_h * 72 / 100 && abs((int)(x - 240)) > 40) {
+            /* 戳左脸向右偏，戳右脸向左偏 */
+            int dir = (x < 240) ? 1 : -1;
+            cheek_nudge(dir);
+            set_override(XIAOXIAXIA_ANIM_CURIOUS, 900);
+            pet_state_on_tap();
+            return;
+        }
+    }
+
     pet_state_on_tap();
 }
 

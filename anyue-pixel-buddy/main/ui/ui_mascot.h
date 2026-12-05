@@ -32,7 +32,7 @@ void ui_mascot_set_active(bool active);
 /**
  * @brief 处理全局手势仲裁派发的轻触互动
  */
-void ui_mascot_on_tap(void);
+void ui_mascot_on_tap(int32_t x, int32_t y);
 
 #ifdef __cplusplus
 }

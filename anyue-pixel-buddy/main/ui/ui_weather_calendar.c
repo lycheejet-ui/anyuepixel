@@ -17,6 +17,7 @@
 
 #include "api_client.h"
 #include "calendar_logic.h"
+#include "settings_store.h"
 #include "calendar_service.h"
 #include "esp_log.h"
 #include "time_sync.h"
@@ -90,6 +91,7 @@ static lv_obj_t *s_ico_fx[3];
 /* Calendar 容器与控件 */
 static lv_obj_t *s_cal_card;
 static lv_obj_t *s_c_year_lbl;
+static lv_obj_t *s_c_clock_lbl;
 static lv_obj_t *s_c_month_lbl;
 static lv_obj_t *s_c_day_lbl;
 static lv_obj_t *s_c_date_suffix_m;
@@ -305,6 +307,26 @@ static void refresh_calendar(void)
 {
     struct tm local_tm = {0};
     bool time_valid = (time_sync_get_local(&local_tm) == ESP_OK);
+
+    if (s_c_clock_lbl != NULL) {
+        if (time_valid) {
+            app_settings_t cfg;
+            settings_store_get(&cfg);
+            if (cfg.clock_24h) {
+                lv_label_set_text_fmt(s_c_clock_lbl, "%02d:%02d", local_tm.tm_hour, local_tm.tm_min);
+            } else {
+                int h12 = local_tm.tm_hour % 12;
+                if (h12 == 0) {
+                    h12 = 12;
+                }
+                lv_label_set_text_fmt(s_c_clock_lbl, "%s %d:%02d",
+                                      local_tm.tm_hour < 12 ? "上午" : "下午",
+                                      h12, local_tm.tm_min);
+            }
+        } else {
+            lv_label_set_text(s_c_clock_lbl, "--:--");
+        }
+    }
 
     bool day_changed = (time_valid != s_last_time_valid) ||
                        (time_valid &&
@@ -873,6 +895,13 @@ static void build_calendar_card(void)
     lv_obj_set_style_text_color(s_c_year_lbl, lv_color_hex(0x9FB3BC), LV_PART_MAIN);
     lv_obj_align(s_c_year_lbl, LV_ALIGN_TOP_LEFT, 0, 0);
     make_static_nonclickable(s_c_year_lbl);
+
+    s_c_clock_lbl = lv_label_create(s_cal_card);
+    lv_label_set_text(s_c_clock_lbl, "--:--");
+    lv_obj_set_style_text_font(s_c_clock_lbl, ui_theme_font_label(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_c_clock_lbl, lv_color_hex(UI_THEME_COLOR_ACCENT_MINT), LV_PART_MAIN);
+    lv_obj_align(s_c_clock_lbl, LV_ALIGN_TOP_RIGHT, 0, 0);
+    make_static_nonclickable(s_c_clock_lbl);
 
     /* 公历主日期（96px SemiBold 数字 + 36px SemiBold 月日） */
     lv_obj_t *date_row = lv_obj_create(s_cal_card);

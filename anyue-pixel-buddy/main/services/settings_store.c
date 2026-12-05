@@ -17,6 +17,7 @@ static const char *TAG = "settings_store";
 #define KEY_CITY_ID             "city_id"
 #define KEY_MARKET_INST         "mkt_inst"
 #define KEY_VOICE_LANG          "voice_lang"
+#define KEY_CLOCK_24H           "clock_24h"
 #define FALLBACK_CITY_ID        "guangzhou"
 
 static app_settings_t s_cached = {
@@ -25,6 +26,7 @@ static app_settings_t s_cached = {
     .muted = SETTINGS_DEFAULT_MUTED,
     .screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC,
     .voice_lang = SETTINGS_DEFAULT_VOICE_LANG,
+    .clock_24h = SETTINGS_DEFAULT_CLOCK_24H,
     .weather_city_id = FALLBACK_CITY_ID,
     .market_instrument = SETTINGS_DEFAULT_INSTRUMENT,
 };
@@ -88,6 +90,7 @@ esp_err_t settings_store_init(void)
     s_cached.muted = SETTINGS_DEFAULT_MUTED;
     s_cached.screen_timeout_sec = SETTINGS_DEFAULT_TIMEOUT_SEC;
     s_cached.voice_lang = SETTINGS_DEFAULT_VOICE_LANG;
+    s_cached.clock_24h = SETTINGS_DEFAULT_CLOCK_24H;
     snprintf(s_cached.weather_city_id, sizeof(s_cached.weather_city_id), "%s", default_city_id());
     snprintf(s_cached.market_instrument, sizeof(s_cached.market_instrument), "%s", SETTINGS_DEFAULT_INSTRUMENT);
 
@@ -111,6 +114,9 @@ esp_err_t settings_store_init(void)
         if (nvs_get_u8(handle, KEY_VOICE_LANG, &u8_val) == ESP_OK &&
             settings_store_is_valid_voice_lang(u8_val)) {
             s_cached.voice_lang = u8_val;
+        }
+        if (nvs_get_u8(handle, KEY_CLOCK_24H, &u8_val) == ESP_OK) {
+            s_cached.clock_24h = (u8_val != 0U);
         }
         if (nvs_get_u16(handle, KEY_TIMEOUT_SEC, &u16_val) == ESP_OK &&
             settings_store_is_valid_timeout(u16_val)) {
@@ -229,6 +235,25 @@ esp_err_t settings_store_save_voice_lang(uint8_t lang)
         return ret;
     }
     ret = nvs_set_u8(handle, KEY_VOICE_LANG, lang);
+    if (ret == ESP_OK) {
+        ret = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return ret;
+}
+
+esp_err_t settings_store_save_clock_24h(bool clock_24h)
+{
+    if (s_cached.clock_24h == clock_24h) {
+        return ESP_OK;
+    }
+    s_cached.clock_24h = clock_24h;
+    nvs_handle_t handle;
+    esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+    ret = nvs_set_u8(handle, KEY_CLOCK_24H, clock_24h ? 1U : 0U);
     if (ret == ESP_OK) {
         ret = nvs_commit(handle);
     }

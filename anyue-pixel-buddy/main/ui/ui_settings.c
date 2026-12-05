@@ -61,6 +61,7 @@ static lv_obj_t *s_vol_val_lbl;
 static lv_obj_t *s_batt_val_lbl;
 static lv_obj_t *s_timeout_val_lbl;
 static lv_obj_t *s_city_val_lbl;
+static lv_obj_t *s_clock_val_lbl;
 
 /* 6 个全屏子页容器 */
 static lv_obj_t *s_subpages[7];
@@ -431,6 +432,18 @@ static lv_obj_t *create_wide_action_btn(lv_obj_t *parent,
     lv_obj_set_style_text_color(lbl, lv_color_hex(txt_hex), LV_PART_MAIN);
     lv_obj_center(lbl);
     return btn;
+}
+
+static void on_clock_format_clicked(lv_event_t *e)
+{
+    (void)e;
+    app_settings_t cfg;
+    settings_store_get(&cfg);
+    bool next = !cfg.clock_24h;
+    (void)settings_store_save_clock_24h(next);
+    if (s_clock_val_lbl != NULL) {
+        lv_label_set_text(s_clock_val_lbl, next ? "24 小时" : "12 小时");
+    }
 }
 
 static lv_obj_t *create_main_setting_row(lv_obj_t *parent,
@@ -898,6 +911,8 @@ void ui_settings_init(lv_obj_t *parent)
     create_main_setting_row(s_list, "天气城市", "广州", UI_THEME_COLOR_ACCENT_CYAN,
                             on_open_subpage_clicked, (void *)(intptr_t)SUBPAGE_CITY,
                             &s_city_val_lbl);
+    create_main_setting_row(s_list, "时间制式", "24 小时", UI_THEME_COLOR_ACCENT_CYAN,
+                            on_clock_format_clicked, NULL, &s_clock_val_lbl);
     create_main_setting_row(s_list, "系统与诊断", "查看", UI_THEME_COLOR_TEXT_MUTED,
                             on_open_subpage_clicked, (void *)(intptr_t)SUBPAGE_SYSINFO,
                             NULL);
@@ -1036,6 +1051,9 @@ void ui_settings_refresh(const power_snapshot_t *snap)
     settings_store_get(&cfg);
     if (s_city_val_lbl != NULL) {
         lv_label_set_text(s_city_val_lbl, power_city_zh_name(cfg.weather_city_id));
+    }
+    if (s_clock_val_lbl != NULL) {
+        lv_label_set_text(s_clock_val_lbl, cfg.clock_24h ? "24 小时" : "12 小时");
     }
     int city_idx = 0;
     for (int i = 0; i < CITY_OPT_COUNT; i++) {
