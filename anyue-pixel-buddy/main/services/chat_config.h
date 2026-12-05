@@ -50,6 +50,9 @@ extern "C" {
 /* 系统提示词：集中维护，修改人格只需改此处 */
 extern const char k_chat_system_prompt[];
 
+/* 语音流式路径的纯文本提示词（不要求 JSON） */
+extern const char k_chat_voice_stream_prompt[];
+
 typedef enum {
     CHAT_LANG_CANTONESE = 0,
     CHAT_LANG_MANDARIN = 1,

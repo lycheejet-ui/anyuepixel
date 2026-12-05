@@ -25,6 +25,15 @@ typedef struct {
     bool bad_content_type;
 } tts_http_result_t;
 
+typedef esp_err_t (*tts_pcm_sink_t)(const int16_t *pcm16k, size_t samples, void *ctx);
+
+/**
+ * @brief 流式合成：边下载边重采样，把 16 kHz PCM 交给 sink（不整段缓冲）
+ */
+esp_err_t deepseek_tts_stream(const char *text, const char *voice_id,
+                              tts_pcm_sink_t sink, void *sink_ctx,
+                              volatile bool *stop_flag, tts_http_result_t *res);
+
 /**
  * @brief 合成语音并输出 16 kHz 单声道 PCM
  *

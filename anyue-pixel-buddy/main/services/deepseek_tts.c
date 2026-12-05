@@ -291,3 +291,169 @@ cleanup:
              (unsigned)received, (unsigned)produced);
     return ESP_OK;
 }
+
+esp_err_t deepseek_tts_stream(const char *text, const char *voice_id,
+                              tts_pcm_sink_t sink, void *sink_ctx,
+                              volatile bool *stop_flag, tts_http_result_t *res)
+{
+    if (res != NULL) {
+        memset(res, 0, sizeof(*res));
+    }
+    if (text == NULL || text[0] == '\0' || sink == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!key_is_configured()) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    char *json = (char *)heap_caps_malloc(TTS_MAX_JSON_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (json == NULL) {
+        json = (char *)malloc(TTS_MAX_JSON_BYTES);
+    }
+    if (json == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    size_t json_len = 0U;
+    if (!tts_build_request_json(text, voice_id, json, TTS_MAX_JSON_BYTES, &json_len)) {
+        free(json);
+        return ESP_ERR_INVALID_SIZE;
+    }
+
+    char auth[TTS_AUTH_MAX];
+    int n = snprintf(auth, sizeof(auth), "Bearer %s", DEEPSEEK_API_KEY);
+    if (n <= 0 || (size_t)n >= sizeof(auth)) {
+        memset(auth, 0, sizeof(auth));
+        free(json);
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    tts_rx_ctx_t ctx = {0};
+    esp_http_client_config_t cfg = {
+        .url = TTS_URL,
+        .method = HTTP_METHOD_POST,
+        .timeout_ms = TTS_TIMEOUT_MS,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .event_handler = tts_event_handler,
+        .user_data = &ctx,
+        .keep_alive_enable = false,
+        .disable_auto_redirect = true,
+        .buffer_size_tx = 4096,
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&cfg);
+    if (client == NULL) {
+        memset(auth, 0, sizeof(auth));
+        free(json);
+        return ESP_FAIL;
+    }
+    esp_http_client_set_header(client, "Authorization", auth);
+    memset(auth, 0, sizeof(auth));
+    esp_http_client_set_header(client, "Content-Type", "application/json");
+    esp_http_client_set_header(client, "Accept", "audio/pcm");
+
+    uint8_t *chunk = (uint8_t *)heap_caps_malloc(TTS_READ_CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (chunk == NULL) {
+        chunk = (uint8_t *)malloc(TTS_READ_CHUNK);
+    }
+    if (chunk == NULL) {
+        esp_http_client_cleanup(client);
+        free(json);
+        return ESP_ERR_NO_MEM;
+    }
+
+    esp_err_t err = ESP_FAIL;
+    int status = 0;
+    size_t received = 0U;
+    size_t produced_total = 0U;
+    pcm_rs_t rs;
+    pcm_rs_init(&rs);
+    int16_t out[4096];
+
+    if (esp_http_client_open(client, (int)json_len) != ESP_OK) {
+        err = ESP_FAIL;
+        goto stream_cleanup;
+    }
+    if (esp_http_client_write(client, json, (int)json_len) != (int)json_len) {
+        err = ESP_FAIL;
+        goto stream_cleanup;
+    }
+    free(json);
+    json = NULL;
+
+    int content_length = esp_http_client_fetch_headers(client);
+    status = esp_http_client_get_status_code(client);
+    if (res != NULL) {
+        res->http_status = status;
+    }
+    ESP_LOGI(TAG, "TTS 流响应头: http=%d len=%d ct=%s", status, content_length,
+             ctx.has_content_type ? ctx.content_type : "(none)");
+    if (status < 200 || status >= 300) {
+        err = ESP_ERR_INVALID_RESPONSE;
+        goto stream_cleanup;
+    }
+    if (ctx.has_content_type && !tts_content_type_is_pcm(ctx.content_type)) {
+        if (res != NULL) {
+            res->bad_content_type = true;
+        }
+        err = ESP_ERR_INVALID_RESPONSE;
+        goto stream_cleanup;
+    }
+
+    for (;;) {
+        if (stop_flag != NULL && *stop_flag) {
+            err = ESP_ERR_INVALID_STATE;
+            goto stream_cleanup;
+        }
+        int r = esp_http_client_read(client, (char *)chunk, (int)TTS_READ_CHUNK);
+        if (r < 0) {
+            err = ESP_FAIL;
+            goto stream_cleanup;
+        }
+        if (r == 0) {
+            break;
+        }
+        received += (size_t)r;
+        size_t samples = (size_t)r / sizeof(int16_t);
+        if (samples == 0U) {
+            continue;
+        }
+        size_t got = pcm_rs_24k_to_16k(&rs, (const int16_t *)(const void *)chunk,
+                                       samples, out, sizeof(out) / sizeof(out[0]));
+        if (got > 0U) {
+            produced_total += got;
+            esp_err_t sink_err = sink(out, got, sink_ctx);
+            if (sink_err != ESP_OK) {
+                err = sink_err;
+                goto stream_cleanup;
+            }
+        }
+    }
+
+    if (content_length > 0 && received != (size_t)content_length) {
+        if (res != NULL) {
+            res->truncated = true;
+        }
+        err = ESP_ERR_INVALID_SIZE;
+        goto stream_cleanup;
+    }
+    if (!esp_http_client_is_complete_data_received(client)) {
+        if (res != NULL) {
+            res->truncated = true;
+        }
+        err = ESP_ERR_INVALID_SIZE;
+        goto stream_cleanup;
+    }
+    err = (produced_total > 0U) ? ESP_OK : ESP_ERR_INVALID_SIZE;
+
+stream_cleanup:
+    if (res != NULL) {
+        res->pcm_bytes_received = received;
+    }
+    if (json != NULL) {
+        free(json);
+    }
+    free(chunk);
+    esp_http_client_close(client);
+    esp_http_client_cleanup(client);
+    return err;
+}

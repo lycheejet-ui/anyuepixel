@@ -342,6 +342,203 @@ void chat_service_clear_conversation(void)
     (void)xQueueSend(s_queue, &cmd, 0);
 }
 
+/* ---------------- 流式语音路径 ---------------- */
+
+typedef struct {
+    const chat_stream_cb_t *user;
+    void *user_ctx;
+    char partial[CHAT_MAX_FULL_ANSWER_BYTES];
+    size_t len;
+} chat_stream_wrap_t;
+
+static void copy_first_chars(const char *src, char *dst, size_t cap, size_t max_chars)
+{
+    size_t out = 0U;
+    size_t chars = 0U;
+    const char *p = src;
+    while (*p != '\0' && chars < max_chars && out + 1U < cap) {
+        unsigned char c = (unsigned char)*p;
+        size_t seq = 1U;
+        if ((c & 0x80U) == 0U) {
+            seq = 1U;
+        } else if ((c & 0xE0U) == 0xC0U) {
+            seq = 2U;
+        } else if ((c & 0xF0U) == 0xE0U) {
+            seq = 3U;
+        } else if ((c & 0xF8U) == 0xF0U) {
+            seq = 4U;
+        }
+        if (out + seq >= cap) {
+            break;
+        }
+        memcpy(dst + out, p, seq);
+        out += seq;
+        p += seq;
+        chars++;
+    }
+    dst[out] = '\0';
+}
+
+static void derive_summary(const char *text, char *out, size_t cap)
+{
+    size_t end = 0U;
+    size_t bytes = strlen(text);
+    for (size_t i = 0U; i < bytes; i++) {
+        if (strncmp(text + i, "。", 3U) == 0 || strncmp(text + i, "！", 3U) == 0 ||
+            strncmp(text + i, "？", 3U) == 0 || text[i] == '!' || text[i] == '?' ||
+            text[i] == '.') {
+            end = i + ((text[i] == '!' || text[i] == '?' || text[i] == '.') ? 1U : 3U);
+            break;
+        }
+    }
+    if (end == 0U || end > 160U) {
+        end = bytes;
+    }
+    char tmp[CHAT_MAX_SUMMARY_BYTES];
+    size_t n = (end < sizeof(tmp)) ? end : sizeof(tmp) - 1U;
+    memcpy(tmp, text, n);
+    tmp[n] = '\0';
+    copy_first_chars(tmp, out, cap, 40U);
+}
+
+static void stream_delta_cb(const char *text, size_t len, void *ctx)
+{
+    chat_stream_wrap_t *w = (chat_stream_wrap_t *)ctx;
+    if (w == NULL) {
+        return;
+    }
+    size_t room = sizeof(w->partial) - w->len - 1U;
+    if (len > room) {
+        len = room;
+    }
+    if (len > 0U) {
+        memcpy(w->partial + w->len, text, len);
+        w->len += len;
+        w->partial[w->len] = '\0';
+    }
+
+    char summary[CHAT_MAX_SUMMARY_BYTES];
+    derive_summary(w->partial, summary, sizeof(summary));
+
+    lock();
+    s_snap.state = CHAT_STATE_THINKING;
+    snprintf(s_snap.screen_summary, sizeof(s_snap.screen_summary), "%s", summary);
+    s_snap.seq++;
+    unlock();
+
+    if (w->user != NULL && w->user->on_delta != NULL) {
+        w->user->on_delta(text, len, w->user_ctx);
+    }
+}
+
+esp_err_t chat_service_send_streaming(const char *text, const chat_stream_cb_t *cb,
+                                      void *ctx, volatile bool *stop)
+{
+    if (!s_ready || text == NULL || text[0] == '\0') {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!deepseek_client_is_configured()) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    wifi_mgr_status_t wifi = {0};
+    wifi_manager_get_status(&wifi);
+    if (!wifi.connected) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    lock();
+    if (s_snap.busy) {
+        unlock();
+        return ESP_ERR_INVALID_STATE;
+    }
+    s_snap.busy = true;
+    s_snap.state = CHAT_STATE_CONNECTING;
+    s_snap.seq++;
+    unlock();
+
+    char *request = (char *)heap_caps_malloc(CHAT_MAX_REQUEST_BYTES,
+                                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (request == NULL) {
+        request = (char *)malloc(CHAT_MAX_REQUEST_BYTES);
+    }
+    if (request == NULL) {
+        lock();
+        s_snap.busy = false;
+        s_snap.state = CHAT_STATE_ERROR;
+        s_snap.seq++;
+        unlock();
+        return ESP_ERR_NO_MEM;
+    }
+
+    char sysbuf[2560];
+    int sysn = snprintf(sysbuf, sizeof(sysbuf), "%s\n\n%s",
+                        k_chat_voice_stream_prompt, chat_language_directive());
+    size_t req_len = 0U;
+    bool built = sysn > 0 && (size_t)sysn < sizeof(sysbuf) &&
+                 chat_build_stream_request_json(&s_hist, text, sysbuf, 512U,
+                                                request, CHAT_MAX_REQUEST_BYTES, &req_len);
+    if (!built) {
+        free(request);
+        lock();
+        s_snap.busy = false;
+        s_snap.state = CHAT_STATE_ERROR;
+        s_snap.seq++;
+        unlock();
+        return ESP_ERR_INVALID_SIZE;
+    }
+
+    chat_stream_wrap_t wrap = { .user = cb, .user_ctx = ctx };
+    chat_stream_cb_t cbs = { .on_delta = stream_delta_cb };
+
+    char full[CHAT_MAX_FULL_ANSWER_BYTES];
+    size_t full_len = 0U;
+    int http_status = 0;
+
+    esp_err_t err = deepseek_chat_stream(request, req_len, &cbs, &wrap, stop,
+                                         full, sizeof(full), &full_len, &http_status);
+    free(request);
+
+    bool cancelled = (stop != NULL && *stop);
+    if (err == ESP_OK && full_len > 0U && !cancelled) {
+        char summary[CHAT_MAX_SUMMARY_BYTES];
+        derive_summary(full, summary, sizeof(summary));
+        if (!chat_history_append_ex(&s_hist, text, summary, full)) {
+            ESP_LOGW(TAG, "流式上下文追加失败");
+        }
+
+        lock();
+        snprintf(s_snap.screen_summary, sizeof(s_snap.screen_summary), "%s", summary);
+        snprintf(s_snap.full_answer, sizeof(s_snap.full_answer), "%s", full);
+        snprintf(s_snap.last_summary, sizeof(s_snap.last_summary), "%s", summary);
+        s_snap.history_turns = (uint8_t)s_hist.count;
+        s_snap.state = CHAT_STATE_SUCCESS;
+        s_snap.http_status = http_status;
+        s_snap.busy = false;
+        s_snap.seq++;
+        unlock();
+
+        ESP_LOGI(TAG, "流式回答完成: %u chars history=%u", (unsigned)full_len,
+                 (unsigned)s_hist.count);
+        if (cb != NULL && cb->on_done != NULL) {
+            cb->on_done(full, full_len, ctx);
+        }
+        return ESP_OK;
+    }
+
+    lock();
+    s_snap.busy = false;
+    s_snap.state = cancelled ? CHAT_STATE_CANCELLED : CHAT_STATE_ERROR;
+    s_snap.http_status = http_status;
+    s_snap.seq++;
+    unlock();
+
+    if (cb != NULL && cb->on_error != NULL) {
+        cb->on_error(http_status, ctx);
+    }
+    return cancelled ? ESP_ERR_INVALID_STATE : ESP_FAIL;
+}
+
 void chat_service_get_snapshot(chat_snapshot_t *out)
 {
     if (out == NULL) {

@@ -334,3 +334,67 @@ esp_err_t board_audio_play_pcm_mono(const int16_t *mono_pcm,
     xSemaphoreGive(s_audio_mutex);
     return (rc == ESP_CODEC_DEV_OK) ? ESP_OK : ESP_FAIL;
 }
+
+/* ---------------- 流式播放（供 TTS 边收边播） ---------------- */
+
+static bool s_stream_active = false;
+
+esp_err_t board_audio_play_stream_begin(void)
+{
+    if (!s_audio_ready || s_spk_dev == NULL || s_audio_mutex == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (s_stream_active) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    xSemaphoreTake(s_audio_mutex, portMAX_DELAY);
+    s_stream_active = true;
+    return ESP_OK;
+}
+
+esp_err_t board_audio_play_stream_write(const int16_t *mono_pcm, size_t sample_count,
+                                        volatile bool *stop_flag)
+{
+    if (!s_stream_active || mono_pcm == NULL || sample_count == 0U) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    int16_t stereo_chunk[AUDIO_TONE_CHUNK_FRAMES * AUDIO_CHANNELS];
+    size_t played = 0U;
+    int rc = ESP_CODEC_DEV_OK;
+
+    while (played < sample_count) {
+        if (stop_flag != NULL && *stop_flag) {
+            return ESP_ERR_INVALID_STATE;
+        }
+        size_t remain = sample_count - played;
+        size_t frames = (remain < AUDIO_TONE_CHUNK_FRAMES) ? remain : AUDIO_TONE_CHUNK_FRAMES;
+        for (size_t i = 0; i < frames; i++) {
+            int16_t s = mono_pcm[played + i];
+            stereo_chunk[i * 2U] = s;
+            stereo_chunk[i * 2U + 1U] = s;
+        }
+        if (frames < AUDIO_TONE_CHUNK_FRAMES) {
+            memset(&stereo_chunk[frames * AUDIO_CHANNELS], 0,
+                   (AUDIO_TONE_CHUNK_FRAMES - frames) * AUDIO_CHANNELS * sizeof(int16_t));
+        }
+        rc = esp_codec_dev_write(s_spk_dev, stereo_chunk, sizeof(stereo_chunk));
+        if (rc != ESP_CODEC_DEV_OK) {
+            return ESP_FAIL;
+        }
+        played += frames;
+    }
+    return ESP_OK;
+}
+
+esp_err_t board_audio_play_stream_end(void)
+{
+    if (!s_stream_active) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    int16_t silence[AUDIO_TONE_CHUNK_FRAMES * AUDIO_CHANNELS] = {0};
+    (void)esp_codec_dev_write(s_spk_dev, silence, sizeof(silence));
+    s_stream_active = false;
+    xSemaphoreGive(s_audio_mutex);
+    return ESP_OK;
+}

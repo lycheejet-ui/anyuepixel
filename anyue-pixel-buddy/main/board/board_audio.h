@@ -72,6 +72,16 @@ esp_err_t board_audio_play_pcm_mono(const int16_t *mono_pcm,
                                     size_t sample_count,
                                     volatile bool *stop_flag);
 
+/**
+ * @brief 流式播放：begin 获取音频所有权，write 可多次写入，end 释放。
+ *
+ * 与 record/play 互斥；write 在 stop_flag 置位时返回 ESP_ERR_INVALID_STATE。
+ */
+esp_err_t board_audio_play_stream_begin(void);
+esp_err_t board_audio_play_stream_write(const int16_t *mono_pcm, size_t sample_count,
+                                        volatile bool *stop_flag);
+esp_err_t board_audio_play_stream_end(void);
+
 #ifdef __cplusplus
 }
 #endif

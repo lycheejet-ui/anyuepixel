@@ -97,6 +97,15 @@ bool chat_build_request_json(const chat_history_t *hist,
                              const char *user_text,
                              char *out, size_t out_cap, size_t *out_len);
 
+/**
+ * @brief 语音流式请求：stream=true、纯文本输出、显式关闭思考模式。
+ *
+ * 历史 assistant 以纯文本回填（流式输出不是 JSON，避免模型模仿 JSON）。
+ */
+bool chat_build_stream_request_json(const chat_history_t *hist, const char *user_text,
+                                    const char *system_prompt, uint32_t max_tokens,
+                                    char *out, size_t out_cap, size_t *out_len);
+
 /* ---------------- 响应解析 ---------------- */
 
 /**

@@ -132,6 +132,9 @@ cc "${CFLAGS[@]}" \
     "${PROJ_ROOT}/main/services/asr_protocol.c" \
     "${PROJ_ROOT}/main/services/tts_protocol.c" \
     "${PROJ_ROOT}/main/services/pcm_resample.c" \
+    "${PROJ_ROOT}/main/services/sse_parser.c" \
+    "${PROJ_ROOT}/main/services/chat_protocol.c" \
+    "${PROJ_ROOT}/main/services/chat_config.c" \
     "${PROJ_ROOT}/main/services/json_util.c" \
     "${CJSON_C}" \
     -lm -o "${BIN_V2}"

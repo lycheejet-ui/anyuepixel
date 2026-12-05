@@ -314,8 +314,82 @@ bool chat_build_request_json(const chat_history_t *hist,
     return ok;
 }
 
-/* ------------------------------------------------------------------ */
-/* 响应解析                                                            */
+bool chat_build_stream_request_json(const chat_history_t *hist, const char *user_text,
+                                    const char *system_prompt, uint32_t max_tokens,
+                                    char *out, size_t out_cap, size_t *out_len)
+{
+    if (hist == NULL || user_text == NULL || user_text[0] == '\0' ||
+        system_prompt == NULL || out == NULL || out_cap == 0U) {
+        return false;
+    }
+    if (strlen(user_text) >= CHAT_MAX_USER_BYTES || max_tokens == 0U) {
+        return false;
+    }
+
+    bool ok = false;
+    cJSON *root = cJSON_CreateObject();
+    cJSON *messages = NULL;
+    cJSON *thinking = NULL;
+    cJSON *safety = NULL;
+    char *printed = NULL;
+
+    do {
+        if (root == NULL) {
+            break;
+        }
+        if (cJSON_AddStringToObject(root, "model", CHAT_MODEL) == NULL ||
+            cJSON_AddBoolToObject(root, "stream", true) == NULL ||
+            cJSON_AddNumberToObject(root, "max_tokens", (double)max_tokens) == NULL) {
+            break;
+        }
+
+        thinking = cJSON_AddObjectToObject(root, "thinking");
+        if (thinking == NULL || cJSON_AddStringToObject(thinking, "type", "disabled") == NULL) {
+            break;
+        }
+        safety = cJSON_AddObjectToObject(root, "safety_check");
+        if (safety == NULL || cJSON_AddStringToObject(safety, "level", "high") == NULL) {
+            break;
+        }
+
+        messages = cJSON_AddArrayToObject(root, "messages");
+        if (messages == NULL || !add_message(messages, "system", system_prompt)) {
+            break;
+        }
+        size_t turns = (hist->count > CHAT_HISTORY_TURNS) ? CHAT_HISTORY_TURNS : hist->count;
+        bool hist_ok = true;
+        for (size_t i = 0U; i < turns; i++) {
+            if (!add_message(messages, "user", hist->turns[i].user) ||
+                !add_message(messages, "assistant", hist->turns[i].assistant)) {
+                hist_ok = false;
+                break;
+            }
+        }
+        if (!hist_ok || !add_message(messages, "user", user_text)) {
+            break;
+        }
+
+        printed = cJSON_PrintUnformatted(root);
+        if (printed == NULL) {
+            break;
+        }
+        size_t len = strlen(printed);
+        if (len + 1U > out_cap) {
+            break;
+        }
+        memcpy(out, printed, len + 1U);
+        if (out_len != NULL) {
+            *out_len = len;
+        }
+        ok = true;
+    } while (0);
+
+    if (printed != NULL) {
+        cJSON_free(printed);
+    }
+    cJSON_Delete(root);
+    return ok;
+}
 /* ------------------------------------------------------------------ */
 
 static void set_parse_error(chat_result_t *out)

@@ -10,7 +10,9 @@
 #include "asr_protocol.h"
 #include "cJSON.h"
 #include "pcm_resample.h"
+#include "sse_parser.h"
 #include "tts_protocol.h"
+#include "chat_protocol.h"
 
 static void test_resample_dc(void)
 {
@@ -157,6 +159,63 @@ static void test_tts_status(void)
     printf("case 9: TTS status mapping OK\n");
 }
 
+
+static int s_sse_count;
+static char s_sse_last[256];
+static void sse_cb(const char *data, size_t len, void *ctx)
+{
+    (void)ctx;
+    s_sse_count++;
+    size_t n = (len < sizeof(s_sse_last) - 1U) ? len : sizeof(s_sse_last) - 1U;
+    memcpy(s_sse_last, data, n);
+    s_sse_last[n] = '\0';
+}
+
+static void test_sse(void)
+{
+    sse_parser_t p;
+    s_sse_count = 0;
+    sse_parser_init(&p, sse_cb, NULL);
+
+    const char *a = "data: {\"x\":1}\n\n";
+    sse_parser_feed(&p, a, strlen(a));
+    assert(s_sse_count == 1 && strcmp(s_sse_last, "{\"x\":1}") == 0);
+
+    /* 分片 + CRLF + 多条事件 */
+    const char *b1 = "data: {\"y\":2}\r";
+    const char *b2 = "\n\r\ndata: [DONE]\n\n";
+    sse_parser_feed(&p, b1, strlen(b1));
+    sse_parser_feed(&p, b2, strlen(b2));
+    assert(s_sse_count == 3);
+    assert(strcmp(s_sse_last, "[DONE]") == 0);
+    printf("case 10: SSE parser OK\n");
+}
+
+static void test_stream_request(void)
+{
+    chat_history_t hist;
+    chat_history_init(&hist);
+    assert(chat_history_append_ex(&hist, "上一问", "上一摘要", "上一回答"));
+
+    char out[CHAT_MAX_REQUEST_BYTES];
+    size_t len = 0U;
+    assert(chat_build_stream_request_json(&hist, "新问题", "SYS", 512U, out, sizeof(out), &len));
+    cJSON *root = cJSON_Parse(out);
+    assert(root != NULL);
+    assert(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "stream")));
+    const cJSON *thinking = cJSON_GetObjectItemCaseSensitive(root, "thinking");
+    assert(strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(thinking, "type")),
+                  "disabled") == 0);
+    assert(cJSON_GetObjectItemCaseSensitive(root, "response_format") == NULL);
+    const cJSON *msgs = cJSON_GetObjectItemCaseSensitive(root, "messages");
+    assert(cJSON_GetArraySize(msgs) == 4);
+    const cJSON *asst = cJSON_GetArrayItem(msgs, 2);
+    assert(strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(asst, "content")),
+                  "上一回答") == 0);
+    cJSON_Delete(root);
+    printf("case 11: stream request OK\n");
+}
+
 int main(void)
 {
     test_resample_dc();
@@ -168,6 +227,8 @@ int main(void)
     test_tts_json();
     test_tts_content_type();
     test_tts_status();
-    printf("test_voice_v2: ALL 9 CASES PASSED\n");
+    test_sse();
+    test_stream_request();
+    printf("test_voice_v2: ALL 11 CASES PASSED\n");
     return 0;
 }

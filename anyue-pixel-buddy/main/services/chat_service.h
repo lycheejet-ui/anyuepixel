@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "chat_protocol.h"
+#include "deepseek_chat_stream.h"
 #include "esp_err.h"
 
 #ifdef __cplusplus
@@ -42,6 +43,14 @@ esp_err_t chat_service_init(void);
  *         ESP_ERR_INVALID_ARG 文本为空/超长；ESP_ERR_NO_MEM 队列满。
  */
 esp_err_t chat_service_submit_text(const char *text);
+
+/**
+ * @brief 流式提交（语音路径）：SSE 增量回调，成功后一次性提交历史。
+ *
+ * 阻塞直到完成/失败/取消；调用方应在后台任务使用。
+ */
+esp_err_t chat_service_send_streaming(const char *text, const chat_stream_cb_t *cb,
+                                      void *ctx, volatile bool *stop);
 
 /** @brief 取消当前请求（丢弃结果，清空待处理队列） */
 void chat_service_cancel(void);
