@@ -36,6 +36,9 @@ void voice_pipeline_tick(void);
 
 bool voice_pipeline_is_active(void);
 
+/** 打印最近一次交互的阶段时间线（录音/ASR/Chat/TTS/播放） */
+void voice_pipeline_dump_trace(void);
+
 #ifdef __cplusplus
 }
 #endif

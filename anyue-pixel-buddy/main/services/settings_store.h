@@ -15,7 +15,7 @@ extern "C" {
 #define SETTINGS_CITY_ID_MAX            32U
 #define SETTINGS_INSTRUMENT_MAX         16U
 #define SETTINGS_DEFAULT_INSTRUMENT     "SSE:000001"
-#define SETTINGS_DEFAULT_VOICE_LANG     0U  /* 0=粤语，1=普通话 */
+#define SETTINGS_DEFAULT_VOICE_LANG     1U  /* 0=粤语，1=普通话（粤语 TTS 暂不可用） */
 
 /**
  * @brief 系统级持久化设置

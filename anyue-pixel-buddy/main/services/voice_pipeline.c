@@ -55,6 +55,75 @@ static volatile bool s_cancel;
 static volatile uint16_t s_live_rms;
 static volatile uint32_t s_gen;
 
+/* 最近一次交互的阶段时间线，便于定位卡点 */
+typedef enum {
+    VP_TR_REC_START = 0,
+    VP_TR_REC_DONE,
+    VP_TR_ASR_START,
+    VP_TR_ASR_DONE,
+    VP_TR_CHAT_START,
+    VP_TR_CHAT_DONE,
+    VP_TR_TTS_START,
+    VP_TR_TTS_DONE,
+    VP_TR_PLAY_START,
+    VP_TR_PLAY_DONE,
+    VP_TR_ERROR,
+    VP_TR_CANCEL,
+    VP_TR_COUNT,
+} vp_trace_stage_t;
+
+typedef struct {
+    uint32_t ms;
+    uint8_t stage;
+    int32_t detail;
+} vp_trace_item_t;
+
+#define VP_TRACE_N 24U
+static vp_trace_item_t s_trace[VP_TRACE_N];
+static size_t s_trace_pos;
+static size_t s_trace_count;
+static portMUX_TYPE s_trace_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static const char *const k_trace_names[VP_TR_COUNT] = {
+    "REC_START", "REC_DONE", "ASR_START", "ASR_DONE", "CHAT_START",
+    "CHAT_DONE", "TTS_START", "TTS_DONE", "PLAY_START", "PLAY_DONE",
+    "ERROR", "CANCEL",
+};
+
+static void trace_add(vp_trace_stage_t stage, int32_t detail)
+{
+    taskENTER_CRITICAL(&s_trace_mux);
+    s_trace[s_trace_pos].ms = (uint32_t)(esp_timer_get_time() / 1000);
+    s_trace[s_trace_pos].stage = (uint8_t)stage;
+    s_trace[s_trace_pos].detail = detail;
+    s_trace_pos = (s_trace_pos + 1U) % VP_TRACE_N;
+    if (s_trace_count < VP_TRACE_N) {
+        s_trace_count++;
+    }
+    taskEXIT_CRITICAL(&s_trace_mux);
+}
+
+void voice_pipeline_dump_trace(void)
+{
+    vp_trace_item_t copy[VP_TRACE_N];
+    size_t count;
+    size_t start;
+
+    taskENTER_CRITICAL(&s_trace_mux);
+    count = s_trace_count;
+    start = (s_trace_pos + VP_TRACE_N - count) % VP_TRACE_N;
+    for (size_t i = 0; i < count; i++) {
+        copy[i] = s_trace[(start + i) % VP_TRACE_N];
+    }
+    taskEXIT_CRITICAL(&s_trace_mux);
+
+    printf("voice trace (%u events):\n", (unsigned)count);
+    for (size_t i = 0; i < count; i++) {
+        const char *name = (copy[i].stage < VP_TR_COUNT) ? k_trace_names[copy[i].stage] : "?";
+        printf("  %8ums  %-11s %d\n", (unsigned)copy[i].ms, name, (int)copy[i].detail);
+    }
+}
+
 static void lock(void)
 {
     if (s_lock != NULL) {
@@ -90,6 +159,7 @@ static void set_state(voice_state_t state, voice_err_t err,
 
 static void enter_error(voice_err_t err)
 {
+    trace_add(VP_TR_ERROR, (int32_t)err);
     set_state(VOICE_STATE_ERROR, err, voice_friendly_error_text(err), "按住重试");
 }
 
@@ -201,6 +271,7 @@ static void run_session(uint32_t gen)
     }
 
     s_live_rms = 0U;
+    trace_add(VP_TR_REC_START, (int32_t)max_samples);
 
     set_state(VOICE_STATE_LISTENING, VOICE_ERR_NONE, "我在听", "松开结束");
 
@@ -215,6 +286,7 @@ static void run_session(uint32_t gen)
         set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
         return;
     }
+    trace_add(VP_TR_REC_DONE, (int32_t)captured);
     if (rec != ESP_OK) {
         free(wav);
         enter_error(VOICE_ERR_MIC_UNAVAILABLE);
@@ -244,7 +316,9 @@ static void run_session(uint32_t gen)
     asr_result_t asr = {0};
     asr_http_result_t asr_http = {0};
     int64_t t_asr = esp_timer_get_time();
+    trace_add(VP_TR_ASR_START, (int32_t)wav_len);
     esp_err_t asr_err = deepseek_asr_transcribe(wav, wav_len, &asr, &asr_http);
+    trace_add(VP_TR_ASR_DONE, (int32_t)((esp_timer_get_time() - t_asr) / 1000));
     ESP_LOGI(TAG, "ASR 阶段耗时 %lld ms", (long long)((esp_timer_get_time() - t_asr) / 1000));
     free(wav);
     wav = NULL;
@@ -264,13 +338,16 @@ static void run_session(uint32_t gen)
     char full_answer[CHAT_MAX_FULL_ANSWER_BYTES];
     char summary[CHAT_MAX_SUMMARY_BYTES];
     voice_err_t chat_err = VOICE_ERR_NETWORK;
+    trace_add(VP_TR_CHAT_START, 0);
     if (!run_chat_and_wait(asr.text, full_answer, sizeof(full_answer),
                            summary, sizeof(summary), &chat_err)) {
+        trace_add(VP_TR_CHAT_DONE, 0);
         if (!s_cancel) {
             enter_error(chat_err);
         }
         return;
     }
+    trace_add(VP_TR_CHAT_DONE, 1);
     if (s_cancel) {
         set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
         return;
@@ -281,12 +358,14 @@ static void run_session(uint32_t gen)
 
     chat_utf8_truncate(full_answer, TTS_MAX_TEXT_BYTES - 1U);
     int64_t t_tts = esp_timer_get_time();
+    trace_add(VP_TR_TTS_START, (int32_t)strlen(full_answer));
     int16_t *tts_pcm = NULL;
     size_t tts_samples = 0U;
     tts_http_result_t tts_http = {0};
     esp_err_t tts_err = deepseek_tts_synthesize(full_answer, TTS_DEFAULT_VOICE,
                                                 &tts_pcm, &tts_samples,
                                                 &s_play_stop, &tts_http);
+    trace_add(VP_TR_TTS_DONE, (int32_t)tts_samples);
     ESP_LOGI(TAG, "TTS 阶段耗时 %lld ms，样本 %u", (long long)((esp_timer_get_time() - t_tts) / 1000),
              (unsigned)tts_samples);
 
@@ -309,8 +388,10 @@ static void run_session(uint32_t gen)
     }
 
     set_state(VOICE_STATE_SPEAKING, VOICE_ERR_NONE, "笑虾虾", summary);
+    trace_add(VP_TR_PLAY_START, (int32_t)tts_samples);
     esp_err_t play = board_audio_play_pcm_mono(tts_pcm, tts_samples, &s_play_stop);
     free(tts_pcm);
+    trace_add(VP_TR_PLAY_DONE, (int32_t)play);
 
     if (s_cancel || s_play_stop) {
         set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");
@@ -395,6 +476,7 @@ void voice_pipeline_cancel(void)
         return;
     }
     s_gen++;
+    trace_add(VP_TR_CANCEL, 0);
     s_cancel = true;
     s_rec_stop = true;
     s_play_stop = true;

@@ -530,7 +530,8 @@ void ui_voice_init(lv_obj_t *parent)
     lv_obj_set_style_text_font(s_lang_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_lang_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_MUTED), LV_PART_MAIN);
     lv_obj_center(s_lang_lbl);
-    lv_obj_set_hidden(s_lang_btn, assistant_ui_is_text_mode());
+    /* 粤语 TTS 暂不可用（实测按国语发音），先隐藏语言切换 */
+    lv_obj_set_hidden(s_lang_btn, true);
 
     /* V1 文字模式提示（仅在 CONFIG_ANYUE_CHAT_V1 下显示） */
     s_mode_hint = lv_label_create(s_card);

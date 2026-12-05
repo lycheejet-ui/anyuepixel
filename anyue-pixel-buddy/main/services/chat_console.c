@@ -19,6 +19,7 @@
 #include "board_audio.h"
 #include "deepseek_tts.h"
 #include "tts_protocol.h"
+#include "voice_pipeline.h"
 #endif
 
 static const char *TAG = "chat_console";
@@ -141,6 +142,14 @@ static int cmd_voice_say(int argc, char **argv)
     return play == ESP_OK ? 0 : 1;
 }
 #endif
+
+static int cmd_voice_trace(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    voice_pipeline_dump_trace();
+    return 0;
+}
 
 /* 预置问题：终端无法输入中文时的兜底验证入口 */static int cmd_chat_demo(int argc, char **argv)
 {
@@ -273,6 +282,11 @@ esp_err_t chat_console_init(void)
         .hint = "<文本>",
         .func = cmd_voice_say,
     };
+    const esp_console_cmd_t trace_cmd = {
+        .command = "voice.trace",
+        .help = "打印最近一次语音交互的阶段时间线",
+        .func = cmd_voice_trace,
+    };
 #endif
 
     ESP_ERROR_CHECK(esp_console_cmd_register(&send_cmd));
@@ -281,6 +295,7 @@ esp_err_t chat_console_init(void)
     ESP_ERROR_CHECK(esp_console_cmd_register(&demo_cmd));
 #if CONFIG_ANYUE_VOICE_V2
     ESP_ERROR_CHECK(esp_console_cmd_register(&say_cmd));
+    ESP_ERROR_CHECK(esp_console_cmd_register(&trace_cmd));
 #endif
     ESP_ERROR_CHECK(esp_console_register_help_command());
 
