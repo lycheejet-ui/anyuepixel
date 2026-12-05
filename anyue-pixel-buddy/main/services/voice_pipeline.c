@@ -395,12 +395,54 @@ static void tts_worker_task(void *arg)
             xSemaphoreGive(s_tts_done);
             break;
         }
+
+        /*
+         * 合并窗口：Chat 通常几十毫秒内结束，把相邻句子合成一次 TTS 请求，
+         * 避免每句一次 TLS 握手（实测每次约 2.3 s）。
+         */
+        char merged[768];
+        size_t mlen = 0U;
+        int parts = 0;
+        bool saw_finish = false;
+        while (text != NULL && mlen + strlen(text) + 1U < sizeof(merged)) {
+            size_t n = strlen(text);
+            memcpy(merged + mlen, text, n);
+            mlen += n;
+            merged[mlen] = '\0';
+            parts++;
+            free(text);
+            text = NULL;
+
+            char *more = NULL;
+            if (xQueueReceive(s_tts_q, &more, pdMS_TO_TICKS(120)) != pdTRUE) {
+                break;
+            }
+            if (more == NULL) {
+                saw_finish = true;
+                break;
+            }
+            text = more;
+        }
+        if (mlen == 0U) {
+            if (saw_finish) {
+                pcm_ring_set_eof(&s_ring, true);
+                xSemaphoreGive(s_tts_done);
+                break;
+            }
+            continue;
+        }
+
+        ESP_LOGI(TAG, "TTS 合并 %d 段 / %u 字", parts, (unsigned)mlen);
         tts_http_result_t res = {0};
-        esp_err_t err = deepseek_tts_stream(text, TTS_DEFAULT_VOICE, ring_sink, NULL,
+        esp_err_t err = deepseek_tts_stream(merged, TTS_DEFAULT_VOICE, ring_sink, NULL,
                                             &s_cancel, &res);
-        free(text);
         if (err != ESP_OK) {
             s_tts_err = err;
+            pcm_ring_set_eof(&s_ring, true);
+            xSemaphoreGive(s_tts_done);
+            break;
+        }
+        if (saw_finish) {
             pcm_ring_set_eof(&s_ring, true);
             xSemaphoreGive(s_tts_done);
             break;

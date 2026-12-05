@@ -18,6 +18,7 @@
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "pcm_resample.h"
 
 #if defined(__has_include)
@@ -365,6 +366,8 @@ esp_err_t deepseek_tts_stream(const char *text, const char *voice_id,
     int status = 0;
     size_t received = 0U;
     size_t produced_total = 0U;
+    int64_t t_start = esp_timer_get_time();
+    bool first_audio_logged = false;
     pcm_rs_t rs;
     pcm_rs_init(&rs);
     /* 8 KB 栈缓冲会压垮调用任务栈，改放 PSRAM */
@@ -424,6 +427,11 @@ esp_err_t deepseek_tts_stream(const char *text, const char *voice_id,
             break;
         }
         received += (size_t)r;
+        if (!first_audio_logged) {
+            first_audio_logged = true;
+            ESP_LOGI(TAG, "TTS 首音频 %.0f ms",
+                     (double)(esp_timer_get_time() - t_start) / 1000.0);
+        }
         size_t samples = (size_t)r / sizeof(int16_t);
         if (samples == 0U) {
             continue;
