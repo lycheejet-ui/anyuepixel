@@ -94,11 +94,21 @@ esp_err_t chat_console_init(void)
     repl_cfg.task_stack_size = 8192;
     repl_cfg.task_priority = 3;
 
-    esp_console_dev_uart_config_t uart_cfg = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
+    esp_err_t err;
+#if defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG) && CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    /* 板载原生 USB-Serial-JTAG：与日志同一端口，monitor 内可直接输入 */
+    esp_console_dev_usb_serial_jtag_config_t dev_cfg =
+        ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
+    err = esp_console_new_repl_usb_serial_jtag(&dev_cfg, &repl_cfg, &repl);
+    const char *backend = "USB-Serial-JTAG";
+#else
+    esp_console_dev_uart_config_t dev_cfg = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
+    err = esp_console_new_repl_uart(&dev_cfg, &repl_cfg, &repl);
+    const char *backend = "UART";
+#endif
 
-    esp_err_t err = esp_console_new_repl_uart(&uart_cfg, &repl_cfg, &repl);
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "控制台初始化失败: %s", esp_err_to_name(err));
+        ESP_LOGW(TAG, "控制台初始化失败(%s): %s", backend, esp_err_to_name(err));
         return err;
     }
 
@@ -130,7 +140,7 @@ esp_err_t chat_console_init(void)
         return err;
     }
 
-    ESP_LOGI(TAG, "开发控制台就绪：chat.send / chat.clear / chat.state");
+    ESP_LOGI(TAG, "开发控制台就绪(%s)：chat.send / chat.clear / chat.state", backend);
     return ESP_OK;
 }
 
