@@ -92,6 +92,9 @@ static lv_obj_t *s_ico_fx[3];
 static lv_obj_t *s_cal_card;
 static lv_obj_t *s_c_year_lbl;
 static lv_obj_t *s_c_clock_lbl;
+static lv_obj_t *s_c_ampm_lbl;
+static lv_obj_t *s_c_date_lbl;
+static lv_obj_t *s_c_date_row;
 static lv_obj_t *s_c_month_lbl;
 static lv_obj_t *s_c_day_lbl;
 static lv_obj_t *s_c_date_suffix_m;
@@ -312,19 +315,34 @@ static void refresh_calendar(void)
         if (time_valid) {
             app_settings_t cfg;
             settings_store_get(&cfg);
+            int h12 = local_tm.tm_hour % 12;
+            if (h12 == 0) {
+                h12 = 12;
+            }
             if (cfg.clock_24h) {
                 lv_label_set_text_fmt(s_c_clock_lbl, "%02d:%02d", local_tm.tm_hour, local_tm.tm_min);
-            } else {
-                int h12 = local_tm.tm_hour % 12;
-                if (h12 == 0) {
-                    h12 = 12;
+                if (s_c_ampm_lbl != NULL) {
+                    lv_obj_set_hidden(s_c_ampm_lbl, true);
                 }
-                lv_label_set_text_fmt(s_c_clock_lbl, "%s %d:%02d",
-                                      local_tm.tm_hour < 12 ? "上午" : "下午",
-                                      h12, local_tm.tm_min);
+            } else {
+                lv_label_set_text_fmt(s_c_clock_lbl, "%d:%02d", h12, local_tm.tm_min);
+                if (s_c_ampm_lbl != NULL) {
+                    lv_label_set_text(s_c_ampm_lbl, local_tm.tm_hour < 12 ? "上午" : "下午");
+                    lv_obj_set_hidden(s_c_ampm_lbl, false);
+                }
+            }
+            if (s_c_date_lbl != NULL) {
+                lv_label_set_text_fmt(s_c_date_lbl, "%04d年%d月%d日",
+                                      local_tm.tm_year + 1900, local_tm.tm_mon + 1, local_tm.tm_mday);
             }
         } else {
             lv_label_set_text(s_c_clock_lbl, "--:--");
+            if (s_c_date_lbl != NULL) {
+                lv_label_set_text(s_c_date_lbl, "----年--月--日");
+            }
+            if (s_c_ampm_lbl != NULL) {
+                lv_obj_set_hidden(s_c_ampm_lbl, true);
+            }
         }
     }
 
@@ -895,16 +913,44 @@ static void build_calendar_card(void)
     lv_obj_set_style_text_color(s_c_year_lbl, lv_color_hex(0x9FB3BC), LV_PART_MAIN);
     lv_obj_align(s_c_year_lbl, LV_ALIGN_TOP_LEFT, 0, 0);
     make_static_nonclickable(s_c_year_lbl);
+    lv_obj_set_hidden(s_c_year_lbl, true);
 
+    /* 第一视觉中心：96px 时间 */
     s_c_clock_lbl = lv_label_create(s_cal_card);
     lv_label_set_text(s_c_clock_lbl, "--:--");
-    lv_obj_set_style_text_font(s_c_clock_lbl, ui_theme_font_label(), LV_PART_MAIN);
-    lv_obj_set_style_text_color(s_c_clock_lbl, lv_color_hex(UI_THEME_COLOR_ACCENT_MINT), LV_PART_MAIN);
-    lv_obj_align(s_c_clock_lbl, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_set_style_text_font(s_c_clock_lbl, ui_theme_font_num_lg(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_c_clock_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
+    lv_obj_set_style_text_letter_space(s_c_clock_lbl, 2, LV_PART_MAIN);
+    lv_obj_align(s_c_clock_lbl, LV_ALIGN_TOP_MID, 0, 34);
     make_static_nonclickable(s_c_clock_lbl);
+
+    s_c_ampm_lbl = lv_label_create(s_cal_card);
+    lv_label_set_text(s_c_ampm_lbl, "");
+    lv_obj_set_style_text_font(s_c_ampm_lbl, ui_theme_font_sub(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_c_ampm_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_MUTED), LV_PART_MAIN);
+    lv_obj_align(s_c_ampm_lbl, LV_ALIGN_TOP_MID, 132, 52);
+    make_static_nonclickable(s_c_ampm_lbl);
+    lv_obj_set_hidden(s_c_ampm_lbl, true);
+
+    /* 第二层级：公历日期 */
+    s_c_date_lbl = lv_label_create(s_cal_card);
+    lv_label_set_text(s_c_date_lbl, "----年--月--日");
+    lv_obj_set_style_text_font(s_c_date_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_c_date_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
+    lv_obj_align(s_c_date_lbl, LV_ALIGN_TOP_MID, 0, 168);
+    make_static_nonclickable(s_c_date_lbl);
+
+    lv_obj_t *accent = lv_obj_create(s_cal_card);
+    lv_obj_remove_style_all(accent);
+    lv_obj_set_size(accent, 96, 2);
+    lv_obj_set_style_bg_color(accent, lv_color_hex(UI_THEME_COLOR_AMBER), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(accent, LV_OPA_60, LV_PART_MAIN);
+    lv_obj_align(accent, LV_ALIGN_TOP_MID, 0, 220);
+    make_static_nonclickable(accent);
 
     /* 公历主日期（96px SemiBold 数字 + 36px SemiBold 月日） */
     lv_obj_t *date_row = lv_obj_create(s_cal_card);
+    s_c_date_row = date_row;
     lv_obj_remove_style_all(date_row);
     make_static_nonclickable(date_row);
     lv_obj_set_size(date_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -944,7 +990,8 @@ static void build_calendar_card(void)
     lv_label_set_text(s_c_week_lbl, "等待校时");
     lv_obj_set_style_text_font(s_c_week_lbl, ui_theme_font_page_title(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_c_week_lbl, lv_color_hex(0xE2C68D), LV_PART_MAIN);
-    lv_obj_align(s_c_week_lbl, LV_ALIGN_TOP_LEFT, 0, 152);
+    lv_obj_align(s_c_week_lbl, LV_ALIGN_TOP_MID, 0, 236);
+    lv_obj_set_style_text_font(s_c_week_lbl, ui_theme_font_body(), LV_PART_MAIN);
     make_static_nonclickable(s_c_week_lbl);
 
     /* 农历日期（30px Medium 象牙灰） */
@@ -954,7 +1001,8 @@ static void build_calendar_card(void)
     lv_obj_set_style_text_color(s_c_lunar_lbl, lv_color_hex(0xD8D2C5), LV_PART_MAIN);
     lv_obj_set_width(s_c_lunar_lbl, 404);
     lv_label_set_long_mode(s_c_lunar_lbl, LV_LABEL_LONG_DOT);
-    lv_obj_align(s_c_lunar_lbl, LV_ALIGN_TOP_LEFT, 0, 202);
+    lv_obj_align(s_c_lunar_lbl, LV_ALIGN_TOP_MID, 0, 286);
+    lv_obj_set_style_text_font(s_c_lunar_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     make_static_nonclickable(s_c_lunar_lbl);
 
     /* 细分隔线 */
@@ -970,6 +1018,8 @@ static void build_calendar_card(void)
                       &s_c_yi_row, &s_c_yi_lbl);
     build_almanac_row(s_cal_card, -16, "忌", 0x3A2122, 0x763C39, 0xE0877B, 0xEFE5E3,
                       &s_c_ji_row, &s_c_ji_lbl);
+
+    lv_obj_set_hidden(s_c_date_row, true);
 
     s_c_fallback_lbl = lv_label_create(s_cal_card);
     lv_label_set_text(s_c_fallback_lbl, "宜忌暂未同步");

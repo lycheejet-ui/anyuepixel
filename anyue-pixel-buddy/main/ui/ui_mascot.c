@@ -94,8 +94,6 @@ static int32_t s_last_tap_y;
 static int64_t s_last_period_check_us;
 static int64_t s_last_weather_us;
 static int s_last_morning_yday = -1;
-static float s_tilt_deg;
-static int64_t s_last_tilt_apply_us;
 
 static xiaoxiaxia_anim_id_t anim_for_state(mascot_state_t state)
 {
@@ -374,24 +372,6 @@ static void imu_timer_cb(lv_timer_t *timer)
     board_imu_sample_t sample;
     if (board_imu_read(&sample) != ESP_OK) {
         return;
-    }
-
-    /* 左右倾斜 → 轻微歪头（±10°），低通 + 死区 */
-    float roll = atan2f(sample.accel_x, sample.accel_z) * 57.29578f;
-    s_tilt_deg += (roll - s_tilt_deg) * 0.2f;
-    float target = 0.0f;
-    if (fabsf(s_tilt_deg) > 8.0f) {
-        target = s_tilt_deg * 0.5f;
-        if (target > 10.0f) {
-            target = 10.0f;
-        } else if (target < -10.0f) {
-            target = -10.0f;
-        }
-    }
-    int64_t tilt_now = esp_timer_get_time();
-    if (s_img != NULL && tilt_now - s_last_tilt_apply_us > 100000) {
-        s_last_tilt_apply_us = tilt_now;
-        lv_image_set_rotation(s_img, (int32_t)(target * 10.0f));
     }
 
     float mag = sqrtf(sample.accel_x * sample.accel_x +
