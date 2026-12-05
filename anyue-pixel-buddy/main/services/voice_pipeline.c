@@ -25,7 +25,7 @@
 
 static const char *TAG = "voice_pipe";
 
-#define VP_TASK_STACK        12288U
+#define VP_TASK_STACK        16384U
 #define VP_TASK_PRIO         5U
 #define VP_QUEUE_LEN         4U
 #define VP_MAX_RECORD_SEC    15U
@@ -378,7 +378,7 @@ static void run_session(uint32_t gen)
 
     int64_t t_tts = esp_timer_get_time();
     trace_add(VP_TR_TTS_START, (int32_t)strlen(full_answer));
-    if (xTaskCreate(playback_task, "tts_play", 4096, NULL, 6, NULL) != pdPASS) {
+    if (xTaskCreate(playback_task, "tts_play", 6144, NULL, 6, NULL) != pdPASS) {
         vSemaphoreDelete(s_play_done);
         pcm_ring_deinit(&s_ring);
         enter_error(VOICE_ERR_TTS_UNAVAILABLE);
@@ -392,13 +392,22 @@ static void run_session(uint32_t gen)
     ESP_LOGI(TAG, "TTS 流完成: err=%s http=%d bytes=%u", esp_err_to_name(tts_err),
              tts_http.http_status, (unsigned)tts_http.pcm_bytes_received);
 
+    if (tts_err != ESP_OK) {
+        s_play_stop = true;
+    }
     pcm_ring_set_eof(&s_ring, true);
+    bool play_stopped = false;
     if (s_play_done != NULL) {
-        (void)xSemaphoreTake(s_play_done, pdMS_TO_TICKS(30000));
+        play_stopped = (xSemaphoreTake(s_play_done, pdMS_TO_TICKS(30000)) == pdTRUE);
         vSemaphoreDelete(s_play_done);
         s_play_done = NULL;
     }
-    pcm_ring_deinit(&s_ring);
+    if (play_stopped) {
+        pcm_ring_deinit(&s_ring);
+    } else {
+        /* 播放任务仍未退出：宁可泄漏缓冲，也不要在其使用期间释放 */
+        ESP_LOGW(TAG, "播放任务未在超时内退出，保留环形缓冲");
+    }
 
     if (s_cancel || s_play_stop) {
         set_state(VOICE_STATE_IDLE, VOICE_ERR_NONE, "笑虾虾", "按住说话");

@@ -367,7 +367,18 @@ esp_err_t deepseek_tts_stream(const char *text, const char *voice_id,
     size_t produced_total = 0U;
     pcm_rs_t rs;
     pcm_rs_init(&rs);
-    int16_t out[4096];
+    /* 8 KB 栈缓冲会压垮调用任务栈，改放 PSRAM */
+    int16_t *out = (int16_t *)heap_caps_malloc(2048U * sizeof(int16_t),
+                                               MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (out == NULL) {
+        out = (int16_t *)malloc(2048U * sizeof(int16_t));
+    }
+    if (out == NULL) {
+        esp_http_client_cleanup(client);
+        free(chunk);
+        free(json);
+        return ESP_ERR_NO_MEM;
+    }
 
     if (esp_http_client_open(client, (int)json_len) != ESP_OK) {
         err = ESP_FAIL;
@@ -418,7 +429,7 @@ esp_err_t deepseek_tts_stream(const char *text, const char *voice_id,
             continue;
         }
         size_t got = pcm_rs_24k_to_16k(&rs, (const int16_t *)(const void *)chunk,
-                                       samples, out, sizeof(out) / sizeof(out[0]));
+                                       samples, out, 2048U);
         if (got > 0U) {
             produced_total += got;
             esp_err_t sink_err = sink(out, got, sink_ctx);
@@ -453,6 +464,7 @@ stream_cleanup:
         free(json);
     }
     free(chunk);
+    free(out);
     esp_http_client_close(client);
     esp_http_client_cleanup(client);
     return err;
