@@ -11,8 +11,13 @@
 #include "chat_service.h"
 #include "esp_console.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *TAG = "chat_console";
+
+#define CONSOLE_LINE_MAX 512U
+#define CONSOLE_PROMPT   "anyue> "
 
 static int cmd_chat_send(int argc, char **argv)
 {
@@ -85,30 +90,107 @@ static int cmd_chat_state(int argc, char **argv)
     return 0;
 }
 
+/* 预置问题：终端无法输入中文时的兜底验证入口 */
+static int cmd_chat_demo(int argc, char **argv)
+{
+    static const char *const k_demo[] = {
+        "你好，你叫什么名字？",
+        "你能做什么？",
+        "刚才你说的功能里面，哪一个不需要联网？",
+        "那你叫什么名字？",
+    };
+    static size_t s_index;
+    (void)argc;
+    (void)argv;
+
+    const char *text = k_demo[s_index % (sizeof(k_demo) / sizeof(k_demo[0]))];
+    s_index++;
+    esp_err_t err = chat_service_submit_text(text);
+    if (err == ESP_OK) {
+        printf("已提交第 %u 条预置问题\n", (unsigned)s_index);
+        return 0;
+    }
+    printf("提交失败: %s\n", esp_err_to_name(err));
+    return 1;
+}
+
+/*
+ * 自建行读取循环。
+ *
+ * 不使用 linenoise：其粘贴/按键分支在部分终端下会丢弃多字节 UTF-8，
+ * 导致 chat.send 只收到命令名。这里按字节累积，>=0x20 的字节原样入行，
+ * 中文可正常送达；Ctrl+U 清行，Ctrl+C 忽略。
+ */
+static void console_reader_task(void *arg)
+{
+    (void)arg;
+    char line[CONSOLE_LINE_MAX];
+    size_t len = 0U;
+
+    printf("\n" CONSOLE_PROMPT);
+    fflush(stdout);
+
+    for (;;) {
+        int c = fgetc(stdin);
+        if (c == EOF) {
+            clearerr(stdin);
+            vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
+
+        if (c == '\r' || c == '\n') {
+            if (len > 0U) {
+                line[len] = '\0';
+                printf("\n");
+                fflush(stdout);
+                int ret = 0;
+                esp_err_t err = esp_console_run(line, &ret);
+                if (err == ESP_ERR_NOT_FOUND) {
+                    printf("Unrecognized command\n");
+                } else if (err != ESP_OK) {
+                    printf("命令执行失败: %s\n", esp_err_to_name(err));
+                }
+                len = 0U;
+            }
+            printf(CONSOLE_PROMPT);
+            fflush(stdout);
+            continue;
+        }
+
+        if (c == 0x15) { /* Ctrl+U：清空当前行 */
+            len = 0U;
+            printf("\r\x1b[K" CONSOLE_PROMPT);
+            fflush(stdout);
+            continue;
+        }
+
+        if (c == 0x08 || c == 0x7F) {
+            if (len > 0U) {
+                len--;
+                printf("\b \b");
+                fflush(stdout);
+            }
+            continue;
+        }
+
+        if (c >= 0x20 && len + 1U < sizeof(line)) {
+            line[len++] = (char)c;
+            fputc(c, stdout);
+            fflush(stdout);
+        }
+    }
+}
+
 esp_err_t chat_console_init(void)
 {
-    esp_console_repl_t *repl = NULL;
-    esp_console_repl_config_t repl_cfg = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
-    repl_cfg.prompt = "anyue>";
-    repl_cfg.max_cmdline_length = 512; /* 留足 UTF-8 文本空间（chat.send 上限 383 字节） */
-    repl_cfg.task_stack_size = 8192;
-    repl_cfg.task_priority = 3;
+    esp_console_config_t cfg = ESP_CONSOLE_CONFIG_DEFAULT();
+    cfg.max_cmdline_length = CONSOLE_LINE_MAX;
+    cfg.max_cmdline_args = 12;
+    cfg.hint_color = 39;
 
-    esp_err_t err;
-#if defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG) && CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
-    /* 板载原生 USB-Serial-JTAG：与日志同一端口，monitor 内可直接输入 */
-    esp_console_dev_usb_serial_jtag_config_t dev_cfg =
-        ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
-    err = esp_console_new_repl_usb_serial_jtag(&dev_cfg, &repl_cfg, &repl);
-    const char *backend = "USB-Serial-JTAG";
-#else
-    esp_console_dev_uart_config_t dev_cfg = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
-    err = esp_console_new_repl_uart(&dev_cfg, &repl_cfg, &repl);
-    const char *backend = "UART";
-#endif
-
+    esp_err_t err = esp_console_init(&cfg);
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "控制台初始化失败(%s): %s", backend, esp_err_to_name(err));
+        ESP_LOGW(TAG, "控制台初始化失败: %s", esp_err_to_name(err));
         return err;
     }
 
@@ -128,19 +210,24 @@ esp_err_t chat_console_init(void)
         .help = "打印对话状态与 token 计数",
         .func = cmd_chat_state,
     };
+    const esp_console_cmd_t demo_cmd = {
+        .command = "chat.demo",
+        .help = "依次提交 4 条预置中文问题（终端无法输入中文时使用）",
+        .func = cmd_chat_demo,
+    };
 
     ESP_ERROR_CHECK(esp_console_cmd_register(&send_cmd));
     ESP_ERROR_CHECK(esp_console_cmd_register(&clear_cmd));
     ESP_ERROR_CHECK(esp_console_cmd_register(&state_cmd));
+    ESP_ERROR_CHECK(esp_console_cmd_register(&demo_cmd));
     ESP_ERROR_CHECK(esp_console_register_help_command());
 
-    err = esp_console_start_repl(repl);
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "控制台启动失败: %s", esp_err_to_name(err));
-        return err;
+    if (xTaskCreate(console_reader_task, "chat_con", 6144, NULL, 3, NULL) != pdPASS) {
+        ESP_LOGW(TAG, "控制台任务创建失败");
+        return ESP_ERR_NO_MEM;
     }
 
-    ESP_LOGI(TAG, "开发控制台就绪(%s)：chat.send / chat.clear / chat.state", backend);
+    ESP_LOGI(TAG, "开发控制台就绪：chat.send / chat.demo / chat.clear / chat.state");
     return ESP_OK;
 }
 
