@@ -187,6 +187,8 @@ static pcm_ring_t s_ring;
 static SemaphoreHandle_t s_play_done;
 static char s_play_summary[CHAT_MAX_SUMMARY_BYTES];
 static volatile bool s_playback_started;
+static int64_t s_session_start_us;
+static bool s_first_delta_logged;
 
 static esp_err_t ring_sink(const int16_t *pcm, size_t samples, void *ctx)
 {
@@ -199,7 +201,7 @@ static esp_err_t ring_sink(const int16_t *pcm, size_t samples, void *ctx)
 static void playback_task(void *arg)
 {
     (void)arg;
-    const size_t prebuffer_bytes = 9600U; /* 300 ms @16k/16bit */
+    const size_t prebuffer_bytes = 4800U; /* 150 ms @16k/16bit */
     while (!pcm_ring_is_eof(&s_ring) && pcm_ring_used(&s_ring) < prebuffer_bytes) {
         if (s_cancel || s_play_stop) {
             break;
@@ -348,6 +350,8 @@ static void feed_tts_text(const char *text, size_t len)
             if (strncmp(tail, "。", 3U) == 0 || strncmp(tail, "！", 3U) == 0 ||
                 strncmp(tail, "？", 3U) == 0 || strncmp(tail, "；", 3U) == 0) {
                 boundary = true;
+            } else if (strncmp(tail, "，", 3U) == 0 && s_chunk_len >= 20U) {
+                boundary = true;
             }
         }
         if (s_chunk_len >= 1U) {
@@ -423,6 +427,11 @@ static void chat_delta_cb(const char *text, size_t len, void *ctx)
             s_snap.state_seq++;
             unlock();
         }
+    }
+    if (!s_first_delta_logged) {
+        s_first_delta_logged = true;
+        ESP_LOGI(TAG, "首字延迟 %.0f ms",
+                 (double)(esp_timer_get_time() - s_session_start_us) / 1000.0);
     }
     feed_tts_text(text, len);
 }
@@ -522,6 +531,8 @@ static void run_session(uint32_t gen)
     s_chunk[0] = '\0';
     s_tts_err = ESP_OK;
     s_playback_started = false;
+    s_first_delta_logged = false;
+    s_session_start_us = esp_timer_get_time();
     s_tts_q = xQueueCreate(VP_TTS_Q_LEN, sizeof(char *));
     s_tts_done = xSemaphoreCreateBinary();
     s_play_done = xSemaphoreCreateBinary();
