@@ -245,7 +245,11 @@ esp_err_t deepseek_tts_synthesize(const char *text, const char *voice_id,
         }
     }
 
-    if (content_length >= 0 && received != (size_t)content_length) {
+    /*
+     * chunked 响应时 fetch_headers 返回 0（并非 -1），不能当作真实长度；
+     * 仅当明确大于 0 时才做字节数比对，否则以 HTTP 客户端完成标志为准。
+     */
+    if (content_length > 0 && received != (size_t)content_length) {
         ESP_LOGW(TAG, "TTS 响应不完整: %u/%d", (unsigned)received, content_length);
         if (res != NULL) {
             res->truncated = true;
@@ -253,7 +257,10 @@ esp_err_t deepseek_tts_synthesize(const char *text, const char *voice_id,
         err = ESP_ERR_INVALID_SIZE;
         goto cleanup;
     }
-    if (!esp_http_client_is_complete_data_received(client)) {
+    bool complete = esp_http_client_is_complete_data_received(client);
+    ESP_LOGI(TAG, "TTS 读取结束: received=%u produced=%u complete=%d",
+             (unsigned)received, (unsigned)produced, complete ? 1 : 0);
+    if (!complete) {
         ESP_LOGW(TAG, "TTS 响应未正常结束: received=%u produced=%u", (unsigned)received,
                  (unsigned)produced);
         if (res != NULL) {
