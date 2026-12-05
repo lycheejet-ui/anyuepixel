@@ -243,7 +243,9 @@ static void run_session(uint32_t gen)
 
     asr_result_t asr = {0};
     asr_http_result_t asr_http = {0};
+    int64_t t_asr = esp_timer_get_time();
     esp_err_t asr_err = deepseek_asr_transcribe(wav, wav_len, &asr, &asr_http);
+    ESP_LOGI(TAG, "ASR 阶段耗时 %lld ms", (long long)((esp_timer_get_time() - t_asr) / 1000));
     free(wav);
     wav = NULL;
 
@@ -278,12 +280,15 @@ static void run_session(uint32_t gen)
     set_state(VOICE_STATE_THINKING, VOICE_ERR_NONE, "笑虾虾", summary);
 
     chat_utf8_truncate(full_answer, TTS_MAX_TEXT_BYTES - 1U);
+    int64_t t_tts = esp_timer_get_time();
     int16_t *tts_pcm = NULL;
     size_t tts_samples = 0U;
     tts_http_result_t tts_http = {0};
     esp_err_t tts_err = deepseek_tts_synthesize(full_answer, TTS_DEFAULT_VOICE,
                                                 &tts_pcm, &tts_samples,
                                                 &s_play_stop, &tts_http);
+    ESP_LOGI(TAG, "TTS 阶段耗时 %lld ms，样本 %u", (long long)((esp_timer_get_time() - t_tts) / 1000),
+             (unsigned)tts_samples);
 
     if (s_cancel) {
         free(tts_pcm);

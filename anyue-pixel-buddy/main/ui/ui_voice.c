@@ -205,7 +205,7 @@ static void apply_ptt_style(voice_state_t state)
     }
 
     lv_obj_set_hidden(s_ptt_btn, false);
-    lv_obj_set_size(s_ptt_btn, 272, 80);
+    lv_obj_set_size(s_ptt_btn, 272, 76);
     lv_obj_set_style_radius(s_ptt_btn, 40, LV_PART_MAIN);
     if (state == VOICE_STATE_LISTENING) {
         lv_obj_set_style_bg_color(s_ptt_btn, lv_color_hex(0xD92B34), LV_PART_MAIN);
@@ -258,6 +258,10 @@ static void sync_voice_ui(bool force)
     lv_obj_set_hidden(s_confirm_row, !snap.has_pending_action);
 
     apply_ptt_style(snap.state);
+    if (snap.tts_failed && snap.state == VOICE_STATE_SUCCESS) {
+        /* TTS 失败时并没有在播报，按钮不应显示“按住打断” */
+        lv_label_set_text(s_ptt_lbl, "按住说话");
+    }
 }
 
 static void timer_cb(lv_timer_t *timer)
@@ -443,7 +447,7 @@ void ui_voice_init(lv_obj_t *parent)
     lv_obj_set_style_text_font(s_summary_lbl, ui_theme_font_meta(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_summary_lbl, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
     lv_obj_set_width(s_summary_lbl, 412);
-    lv_obj_set_style_max_height(s_summary_lbl, 112, LV_PART_MAIN);
+    lv_obj_set_style_max_height(s_summary_lbl, 96, LV_PART_MAIN);
     lv_obj_set_style_text_align(s_summary_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(s_summary_lbl, LV_LABEL_LONG_DOT);
     lv_obj_align(s_summary_lbl, LV_ALIGN_TOP_MID, 0, 210);
@@ -453,7 +457,7 @@ void ui_voice_init(lv_obj_t *parent)
     lv_label_set_text(s_tts_warn_lbl, "语音播报不可用");
     lv_obj_set_style_text_font(s_tts_warn_lbl, ui_theme_font_sub(), LV_PART_MAIN);
     lv_obj_set_style_text_color(s_tts_warn_lbl, lv_color_hex(UI_THEME_COLOR_AMBER), LV_PART_MAIN);
-    lv_obj_align(s_tts_warn_lbl, LV_ALIGN_TOP_MID, 0, 322);
+    lv_obj_align(s_tts_warn_lbl, LV_ALIGN_TOP_MID, 0, 304);
     lv_obj_set_hidden(s_tts_warn_lbl, true);
     make_static_nonclickable(s_tts_warn_lbl);
 
@@ -471,8 +475,8 @@ void ui_voice_init(lv_obj_t *parent)
 
     /* 底部超大按住说话 / 打断热区（272×80 px） */
     s_ptt_btn = lv_button_create(s_card);
-    lv_obj_set_size(s_ptt_btn, 272, 80);
-    lv_obj_align(s_ptt_btn, LV_ALIGN_BOTTOM_MID, 0, -14);
+    lv_obj_set_size(s_ptt_btn, 272, 76);
+    lv_obj_align(s_ptt_btn, LV_ALIGN_BOTTOM_MID, 0, -10);
     lv_obj_set_style_bg_color(s_ptt_btn, lv_color_hex(UI_THEME_COLOR_BRAND_RED), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s_ptt_btn, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(s_ptt_btn, 1, LV_PART_MAIN);

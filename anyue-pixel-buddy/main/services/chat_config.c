@@ -35,10 +35,10 @@ const char k_chat_system_prompt[] =
     "Output requirements:\n"
     "- Return only one valid JSON object, and never wrap it in Markdown code fences.\n"
     "- The JSON object must contain exactly these two string fields: screen_summary and full_answer.\n"
-    "- screen_summary must be short enough for 2-3 lines on a 480x480 display (about 40 Chinese characters).\n"
-    "- full_answer should normally be 30-250 Chinese characters.\n"
+    "- screen_summary MUST be written in Simplified Chinese Mandarin (普通话书面语), NOT Cantonese, so the 480x480 screen can render every glyph. About 40 Chinese characters, 2-3 lines.\n"
+    "- full_answer MUST be written in colloquial Cantonese (粤语口语，用汉字书写), because it will be sent to TTS. Normally 30-250 Chinese characters.\n"
     "- Do not use Markdown formatting in either field.\n"
     "- No prose, no explanations, no greetings outside the JSON object.\n"
     "\n"
     "Example of a valid response:\n"
-    "{\"screen_summary\":\"我係笑虾虾，可以陪你倾偈。\",\"full_answer\":\"我係笑虾虾，可以陪你倾偈、答日常问题。\"}";
+    "{\"screen_summary\":\"我是笑虾虾，可以陪你聊天。\",\"full_answer\":\"我係笑虾虾，可以陪你倾偈、答日常问题。\"}";

@@ -111,6 +111,8 @@ esp_err_t deepseek_tts_synthesize(const char *text, const char *voice_id,
         free(json);
         return ESP_ERR_INVALID_SIZE;
     }
+    ESP_LOGI(TAG, "TTS 请求开始: text_len=%u voice=%s", (unsigned)strlen(text),
+             (voice_id != NULL) ? voice_id : TTS_DEFAULT_VOICE);
 
     int16_t *pcm = (int16_t *)heap_caps_malloc(TTS_MAX_OUT_SAMPLES * sizeof(int16_t),
                                                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -196,6 +198,8 @@ esp_err_t deepseek_tts_synthesize(const char *text, const char *voice_id,
     if (res != NULL) {
         res->http_status = status;
     }
+    ESP_LOGI(TAG, "TTS 响应头: http=%d len=%d ct=%s", status, content_length,
+             ctx.has_content_type ? ctx.content_type : "(none)");
 
     if (status < 200 || status >= 300) {
         ESP_LOGW(TAG, "TTS HTTP %d", status);
@@ -250,7 +254,8 @@ esp_err_t deepseek_tts_synthesize(const char *text, const char *voice_id,
         goto cleanup;
     }
     if (!esp_http_client_is_complete_data_received(client)) {
-        ESP_LOGW(TAG, "TTS 响应未正常结束");
+        ESP_LOGW(TAG, "TTS 响应未正常结束: received=%u produced=%u", (unsigned)received,
+                 (unsigned)produced);
         if (res != NULL) {
             res->truncated = true;
         }

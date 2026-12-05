@@ -112,6 +112,8 @@ esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
     esp_err_t err = ESP_FAIL;
     int status = 0;
 
+    ESP_LOGI(TAG, "ASR 上传开始: %u B", (unsigned)wav_len);
+
     if (esp_http_client_open(client, (int)total) != ESP_OK) {
         ESP_LOGE(TAG, "打开 ASR 上传通道失败");
         esp_http_client_cleanup(client);
@@ -140,6 +142,7 @@ esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
     if (wrote) {
         if (esp_http_client_fetch_headers(client) >= 0) {
             status = esp_http_client_get_status_code(client);
+            ESP_LOGI(TAG, "ASR 响应头: http=%d", status);
             char *body = (char *)heap_caps_malloc(ASR_MAX_RESPONSE + 1U,
                                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
             if (body == NULL) {
@@ -181,8 +184,8 @@ esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
     }
 
     if (err == ESP_OK) {
-        ESP_LOGI(TAG, "ASR 完成: http=%d duration=%ums", status,
-                 (unsigned)out->duration_ms);
+        ESP_LOGI(TAG, "ASR 完成: http=%d duration=%ums text_len=%u", status,
+                 (unsigned)out->duration_ms, (unsigned)strlen(out->text));
     } else {
         ESP_LOGW(TAG, "ASR 失败: http=%d", status);
     }
