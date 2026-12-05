@@ -230,7 +230,7 @@ bool chat_build_request_json(const chat_history_t *hist,
 
         response_format = cJSON_AddObjectToObject(root, "response_format");
         if (response_format == NULL ||
-            cJSON_AddStringToObject(response_format, "type", "json_object") == NULL) {
+            cJSON_AddStringToObject(response_format, "type", CHAT_RESPONSE_FORMAT) == NULL) {
             break;
         }
 

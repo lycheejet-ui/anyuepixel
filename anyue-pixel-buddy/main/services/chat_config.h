@@ -20,6 +20,15 @@ extern "C" {
 #define CHAT_MODEL                 "deepseek-flash"
 #define CHAT_MAX_TOKENS            384
 
+/*
+ * 关于 response_format 的重要约束（2026-12-05 实测）：
+ * DeepSeek 官方 API 不允许 json_object 与 safety_check 同时出现，否则返回
+ * 400: "response_format: only `text` is supported together with ... safety_check"。
+ * 本工程优先满足内容安全要求，固定 safety_check=high，response_format 使用 text；
+ * JSON 结构由系统提示词强约束，解析层仍严格校验并拒绝非 JSON 输出。
+ */
+#define CHAT_RESPONSE_FORMAT       "text"
+
 /* 多轮上下文：最多 4 组 user/assistant 对，仅存 RAM */
 #define CHAT_HISTORY_TURNS         4U
 #define CHAT_MAX_USER_BYTES        384U    /* 约 128 个汉字 */

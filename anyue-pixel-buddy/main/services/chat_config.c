@@ -5,7 +5,8 @@
  *
  * 注意：
  *  - 这是唯一的人格配置位置，请勿在其他源文件散落额外人格指令。
- *  - 必须保留 "JSON" 字样：DeepSeek 的 response_format=json_object 要求提示词中出现该词。
+ *  - 必须保留 "JSON" 字样：模型据此按 JSON 结构作答（V1 使用 response_format=text，
+ *    因为官方 API 不允许 json_object 与 safety_check 同时出现）。
  */
 const char k_chat_system_prompt[] =
     "You are XiaoYue (小跃), the intelligent assistant inside the ANYUE Pixel Buddy device.\n"
@@ -34,4 +35,8 @@ const char k_chat_system_prompt[] =
     "- The JSON object must contain exactly these two string fields: screen_summary and full_answer.\n"
     "- screen_summary must be short enough for 2-3 lines on a 480x480 display (about 40 Chinese characters).\n"
     "- full_answer should normally be 30-250 Chinese characters.\n"
-    "- Do not use Markdown formatting in either field.";
+    "- Do not use Markdown formatting in either field.\n"
+    "- No prose, no explanations, no greetings outside the JSON object.\n"
+    "\n"
+    "Example of a valid response:\n"
+    "{\"screen_summary\":\"我是小跃，可以陪你聊天。\",\"full_answer\":\"我是小跃，可以陪你聊天、回答日常问题。\"}";

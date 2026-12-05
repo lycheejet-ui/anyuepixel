@@ -42,8 +42,9 @@ static void test_request_build_basic(void)
 
     const cJSON *fmt = cJSON_GetObjectItemCaseSensitive(root, "response_format");
     assert(cJSON_IsObject(fmt));
+    /* 官方 API 不允许 json_object 与 safety_check 共存，V1 固定 text + 提示词约束 JSON */
     assert(strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(fmt, "type")),
-                  "json_object") == 0);
+                  "text") == 0);
 
     const cJSON *safety = cJSON_GetObjectItemCaseSensitive(root, "safety_check");
     assert(cJSON_IsObject(safety));

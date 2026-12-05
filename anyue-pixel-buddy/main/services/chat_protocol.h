@@ -79,7 +79,7 @@ bool chat_history_append(chat_history_t *hist, const char *user, const char *ass
  * @brief 组装完整请求体（system + 历史 + 本次 user）。
  *
  * 输出包含 model / messages / stream=false / thinking.disabled /
- * response_format.json_object / safety_check.high / max_tokens。
+ * response_format.text / safety_check.high / max_tokens。
  * 任何字符串均经 cJSON 转义，禁止手工拼接。
  *
  * @return 成功 true 并写入 out_len；超出 out_cap 返回 false。

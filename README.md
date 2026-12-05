@@ -26,7 +26,7 @@
 - **数字宠物（小夏夏）**：支持触控、倾斜、低电/充电等多状态动态交互与 NVS 状态持久化。
 - **天气与日历（ShowAPI 3540-1 直连 HTTPS）**：`weather_cities.c` 内置 48 座重点城市定位选城，直接解析 `weather`、`temperature`、`humidity` 与 `now.air_quality.pm2_5`（取整显示 `PM2.5`），支持 NVS 缓存恢复与双指切换日历/天气视图（主机 32 项单元测试通过，实机联网验证通过）。
 - **股票行情 MVP（DataBull `/cn/stock/tick` 直连 HTTPS）**：第一阶段默认展示上证指数（`000001`，`tick_type=index`），由固件精准计算涨跌额与涨跌幅（2 位小数），严格采用 A 股红涨绿跌配色、12 种状态模型、前台 5 分钟刷新调度与并发去重，支持 NVS 缓存与断网/错误保留机制；`sdkconfig.defaults` 已启用 TLS 1.3 与交叉签名证书验证（主机 23 项以上单元测试通过，实机联网验证通过）。
-- **语音助手**：V1 文字对话已接入 DeepSeek Chat Completions（`deepseek-flash`，非思考模式，JSON 输出，`safety_check=high`），支持 4 轮 RAM 上下文与屏幕短摘要；ASR、TTS 与麦克风交互留待 V2/V3。
+- **语音助手**：V1 文字对话已接入 DeepSeek Chat Completions（`deepseek-flash`，非思考模式，`safety_check=high`，JSON 结构由系统提示词约束），支持 4 轮 RAM 上下文与屏幕短摘要；ASR、TTS 与麦克风交互留待 V2/V3。
 
 ## 硬件平台
 
@@ -237,6 +237,7 @@ cp anyue-pixel-buddy/main/services/deepseek_secrets.example.h \
 2. 上下文仅存 RAM，重启即清空，不写 NVS/Flash。
 3. 非流式响应，单次请求上限 8 KB、响应上限 32 KB。
 4. DeepSeek 的 `safety_check` 不替代运营方自身的内容审核与 AI 服务合规义务。
+5. 官方 API 不允许 `response_format=json_object` 与 `safety_check` 同时出现；V1 固定 `safety_check=high` + `response_format=text`，JSON 结构由系统提示词约束，解析失败时报 `回答格式异常` 而不展示原文。
 
 ## 参考仓库
 
