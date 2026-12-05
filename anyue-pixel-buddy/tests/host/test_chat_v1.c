@@ -313,6 +313,38 @@ static void test_request_size_bound(void)
            (unsigned)len, (unsigned)CHAT_MAX_REQUEST_BYTES);
 }
 
+static void test_history_assistant_is_json(void)
+{
+    chat_history_t hist;
+    chat_history_init(&hist);
+    assert(chat_history_append_ex(&hist, "问题", "屏幕摘要", "完整回答内容"));
+
+    char out[CHAT_MAX_REQUEST_BYTES];
+    size_t len = 0U;
+    assert(chat_build_request_json(&hist, "下一问", out, sizeof(out), &len));
+
+    cJSON *root = cJSON_Parse(out);
+    assert(root != NULL);
+    const cJSON *messages = cJSON_GetObjectItemCaseSensitive(root, "messages");
+    assert(cJSON_GetArraySize(messages) == 4); /* system + user + assistant + user */
+
+    const cJSON *asst = cJSON_GetArrayItem(messages, 2);
+    assert(strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(asst, "role")),
+                  "assistant") == 0);
+    const char *content = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(asst, "content"));
+    assert(content != NULL);
+
+    cJSON *inner = cJSON_Parse(content);
+    assert(inner != NULL);
+    assert(strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(inner, "screen_summary")),
+                  "屏幕摘要") == 0);
+    assert(strcmp(cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(inner, "full_answer")),
+                  "完整回答内容") == 0);
+    cJSON_Delete(inner);
+    cJSON_Delete(root);
+    printf("case 16: assistant history is JSON OK\n");
+}
+
 int main(void)
 {
     test_request_build_basic();
@@ -330,7 +362,8 @@ int main(void)
     test_http_mapping();
     test_state_text();
     test_request_size_bound();
+    test_history_assistant_is_json();
 
-    printf("test_chat_v1: ALL 15 CASES PASSED\n");
+    printf("test_chat_v1: ALL 16 CASES PASSED\n");
     return 0;
 }

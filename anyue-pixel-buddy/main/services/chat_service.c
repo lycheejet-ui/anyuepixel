@@ -188,7 +188,8 @@ static void run_chat_turn(const char *user_text)
     response = NULL;
 
     if (ok) {
-        if (!chat_history_append(&s_hist, user_text, parsed.full_answer)) {
+        if (!chat_history_append_ex(&s_hist, user_text, parsed.screen_summary,
+                                    parsed.full_answer)) {
             ESP_LOGW(TAG, "上下文追加失败，本轮不进入历史");
         }
         lock();

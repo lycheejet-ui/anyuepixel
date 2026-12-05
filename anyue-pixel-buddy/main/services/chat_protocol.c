@@ -117,7 +117,8 @@ void chat_history_clear(chat_history_t *hist)
     chat_history_init(hist);
 }
 
-bool chat_history_append(chat_history_t *hist, const char *user, const char *assistant)
+bool chat_history_append_ex(chat_history_t *hist, const char *user,
+                            const char *summary, const char *assistant)
 {
     if (hist == NULL || user == NULL || assistant == NULL) {
         return false;
@@ -125,7 +126,11 @@ bool chat_history_append(chat_history_t *hist, const char *user, const char *ass
     if (user[0] == '\0' || assistant[0] == '\0') {
         return false;
     }
-    if (strlen(user) >= CHAT_MAX_USER_BYTES || strlen(assistant) >= CHAT_MAX_FULL_ANSWER_BYTES) {
+    if (strlen(user) >= CHAT_MAX_USER_BYTES ||
+        strlen(assistant) >= CHAT_MAX_FULL_ANSWER_BYTES) {
+        return false;
+    }
+    if (summary != NULL && strlen(summary) >= CHAT_MAX_SUMMARY_BYTES) {
         return false;
     }
 
@@ -139,8 +144,20 @@ bool chat_history_append(chat_history_t *hist, const char *user, const char *ass
     memset(slot, 0, sizeof(*slot));
     memcpy(slot->user, user, strlen(user) + 1U);
     memcpy(slot->assistant, assistant, strlen(assistant) + 1U);
+    if (summary != NULL && summary[0] != '\0') {
+        memcpy(slot->summary, summary, strlen(summary) + 1U);
+    } else {
+        /* 摘要缺省时用回答开头代替，保证回填 JSON 结构完整 */
+        copy_truncated_chars(assistant, slot->summary, sizeof(slot->summary),
+                             CHAT_SUMMARY_TARGET_CHARS);
+    }
     hist->count++;
     return true;
+}
+
+bool chat_history_append(chat_history_t *hist, const char *user, const char *assistant)
+{
+    return chat_history_append_ex(hist, user, NULL, assistant);
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,6 +177,30 @@ static bool add_message(cJSON *messages, const char *role, const char *content)
     }
     cJSON_AddItemToArray(messages, msg);
     return true;
+}
+
+/*
+ * 历史 assistant 消息必须以 JSON 字符串回填。
+ * 若直接放 full_answer 纯文本，模型会在第 3 轮左右模仿纯文本、放弃 JSON 输出。
+ */
+static bool add_assistant_turn(cJSON *messages, const chat_turn_t *turn)
+{
+    cJSON *obj = cJSON_CreateObject();
+    if (obj == NULL) {
+        return false;
+    }
+
+    bool ok = cJSON_AddStringToObject(obj, "screen_summary", turn->summary) != NULL &&
+              cJSON_AddStringToObject(obj, "full_answer", turn->assistant) != NULL;
+    char *printed = ok ? cJSON_PrintUnformatted(obj) : NULL;
+    if (printed != NULL) {
+        ok = add_message(messages, "assistant", printed);
+        cJSON_free(printed);
+    } else {
+        ok = false;
+    }
+    cJSON_Delete(obj);
+    return ok;
 }
 
 bool chat_build_request_json(const chat_history_t *hist,
@@ -205,7 +246,7 @@ bool chat_build_request_json(const chat_history_t *hist,
         bool hist_ok = true;
         for (size_t i = 0U; i < turns; i++) {
             if (!add_message(messages, "user", hist->turns[i].user) ||
-                !add_message(messages, "assistant", hist->turns[i].assistant)) {
+                !add_assistant_turn(messages, &hist->turns[i])) {
                 hist_ok = false;
                 break;
             }

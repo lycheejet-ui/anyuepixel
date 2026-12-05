@@ -47,6 +47,7 @@ typedef struct {
 
 typedef struct {
     char user[CHAT_MAX_USER_BYTES];
+    char summary[CHAT_MAX_SUMMARY_BYTES];
     char assistant[CHAT_MAX_FULL_ANSWER_BYTES];
 } chat_turn_t;
 
@@ -70,8 +71,16 @@ void chat_history_init(chat_history_t *hist);
 void chat_history_clear(chat_history_t *hist);
 
 /**
- * @brief 追加一轮问答；满 4 轮时丢弃最旧一轮。
- * @return 成功 true；参数非法或文本超出单轮上限返回 false（不写入）。
+ * @brief 追加一轮问答（含屏幕摘要），满 4 轮时丢弃最旧一轮。
+ *
+ * 历史中的 assistant 消息会以 JSON 结构回填，避免模型在多轮后模仿纯文本、
+ * 放弃 JSON 输出（实测纯文本历史第 3 轮起必失败）。
+ */
+bool chat_history_append_ex(chat_history_t *hist, const char *user,
+                            const char *summary, const char *assistant);
+
+/**
+ * @brief 兼容入口：摘要缺省时由 assistant 文本代替。
  */
 bool chat_history_append(chat_history_t *hist, const char *user, const char *assistant);
 
