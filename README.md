@@ -5,7 +5,7 @@
 - 硬件：**ESP32-S3-Touch-AMOLED-2.16**
 - 角色：**笑虾虾**（唯一角色，已全面替换历史名称）
 - 四个全屏模块：笑虾虾 / 天气与日历 / 股票行情 / 语音助手
-- 当前固件：`v0.1.0-test`（客户测试版）
+- 当前固件：`v0.1.1-test`（客户测试版）
 
 ---
 
@@ -13,7 +13,7 @@
 
 ### 客户 / 产品
 
-- **固件下载**：[v0.1.0-test](https://github.com/lycheejet-ui/anyuepixel/releases/tag/v0.1.0-test)（空 Key 构建）
+- **固件下载**：[v0.1.1-test](https://github.com/lycheejet-ui/anyuepixel/releases/tag/v0.1.1-test)（空 Key 构建）
 - [用户手册](USER_MANUAL.md)
 - [硬件采购与烧录](FIRMWARE_INSTALLATION.md)
 - [API 配置与维护](API_MAINTENANCE.md)
@@ -108,7 +108,7 @@ anyuepixel/
 │   └── partitions.csv
 ├── docs/                       # 开发/架构/API/发布/API 管理文档
 ├── customer-delivery/          # 客户交付文档
-├── release/v0.1.0-test/        # 客户测试版发布包
+├── release/v0.1.1-test/        # 客户测试版发布包
 ├── USER_MANUAL.md
 ├── FIRMWARE_INSTALLATION.md
 ├── API_MAINTENANCE.md

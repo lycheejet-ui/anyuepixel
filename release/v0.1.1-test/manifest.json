@@ -1,0 +1,14 @@
+{
+  "version": "v0.1.1-test",
+  "target": "esp32s3",
+  "board": "ESP32-S3-Touch-AMOLED-2.16",
+  "flash_size": "16MB",
+  "flash_mode": "dio",
+  "flash_freq": "80m",
+  "files": {
+    "0x0": "bootloader.bin",
+    "0x8000": "partition-table.bin",
+    "0x10000": "anyue_pixel_buddy.bin"
+  },
+  "notes": "Public test build, empty API keys. Configure via Settings > API."
+}
