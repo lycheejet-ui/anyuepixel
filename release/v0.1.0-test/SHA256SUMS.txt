@@ -1,0 +1,3 @@
+c92ffa6e1bd296ce4f59f84903d84dbe10aa63b416ca5e6832cdca43d8136650  anyue_pixel_buddy.bin
+ed6a97776fe537f54e03d24ced15d69bec87aa68975f65c0ec8009bf6e9bdeda  bootloader.bin
+d3e6663d9cbd407623c82f215df58a5c9bd1e353fd937ad519018c06fd9298fb  partition-table.bin
