@@ -12,6 +12,8 @@
 
 ### 客户 / 产品
 
+- **固件下载：[v0.1.0-test 客户测试版](https://github.com/lycheejet-ui/anyuepixel/releases/tag/v0.1.0-test)**（空 Key，需在设备 API 设置中填写）
+
 - [用户手册](USER_MANUAL.md)
 - [硬件采购与烧录](FIRMWARE_INSTALLATION.md)
 - [API 配置与维护](API_MAINTENANCE.md)

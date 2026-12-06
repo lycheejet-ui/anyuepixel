@@ -23,6 +23,10 @@
 
 ## 2. 获取固件
 
+客户测试版：https://github.com/lycheejet-ui/anyuepixel/releases/tag/v0.1.0-test
+
+该版本为空 Key 构建，首次使用需在「设置 → API 设置」中填写五项服务 Key。
+
 从 GitHub Releases 下载：
 
 - `anyue_pixel_buddy.bin`
