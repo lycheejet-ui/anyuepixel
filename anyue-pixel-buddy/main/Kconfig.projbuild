@@ -70,3 +70,10 @@ menu "ANYUE Pixel Buddy"
             → ES8311 播放。关闭后回退到 V1 文字对话模式。
 
 endmenu
+
+    config ANYUE_PUBLIC_BUILD
+        bool "Public release build (no embedded API keys)"
+        default n
+        help
+            开启后忽略本地 *_secrets.h，所有 API Key 默认为空，
+            由客户通过设备 API 配置页写入 NVS。

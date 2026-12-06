@@ -71,6 +71,7 @@ static void defaults(api_svc_t svc, api_cfg_t *c)
     snprintf(c->endpoint, sizeof(c->endpoint), "%s", k_endpoints[svc]);
     snprintf(c->model, sizeof(c->model), "%s", k_models[svc]);
     const char *key = "";
+#if !CONFIG_ANYUE_PUBLIC_BUILD
     if (svc == API_SVC_WEATHER) {
         key = SHOWAPI_APP_KEY;
     } else if (svc == API_SVC_STOCK) {
@@ -78,6 +79,7 @@ static void defaults(api_svc_t svc, api_cfg_t *c)
     } else {
         key = DEEPSEEK_API_KEY;
     }
+#endif
     snprintf(c->key, sizeof(c->key), "%s", key);
     c->generation = 1U;
     c->crc = cfg_crc(c);
