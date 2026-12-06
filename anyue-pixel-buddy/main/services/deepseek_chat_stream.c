@@ -13,6 +13,7 @@
 #if defined(__has_include)
 #if __has_include("deepseek_secrets.h")
 #include "deepseek_secrets.h"
+#include "api_config.h"
 #endif
 #endif
 
@@ -39,8 +40,10 @@ typedef struct {
 
 static bool key_ok(void)
 {
-    const char *key = DEEPSEEK_API_KEY;
-    size_t len = (key != NULL) ? strnlen(key, 512U) : 0U;
+    api_cfg_t cfg;
+    api_config_get(API_SVC_CHAT, &cfg);
+    const char *key = cfg.key;
+    size_t len = (key != NULL) ? strnlen(key, API_CFG_KEY_MAX) : 0U;
     return len >= 8U && len < 512U;
 }
 
@@ -102,15 +105,17 @@ esp_err_t deepseek_chat_stream(const char *json_body, size_t body_len,
         *http_status = 0;
     }
 
+    api_cfg_t ccfg;
+    api_config_get(API_SVC_CHAT, &ccfg);
     char auth[AUTH_MAX];
-    int n = snprintf(auth, sizeof(auth), "Bearer %s", DEEPSEEK_API_KEY);
+    int n = snprintf(auth, sizeof(auth), "Bearer %s", ccfg.key);
     if (n <= 0 || (size_t)n >= sizeof(auth)) {
         memset(auth, 0, sizeof(auth));
         return ESP_ERR_INVALID_ARG;
     }
 
     esp_http_client_config_t cfg = {
-        .url = CHAT_URL,
+        .url = ccfg.endpoint,
         .method = HTTP_METHOD_POST,
         .timeout_ms = CHAT_TIMEOUT_MS,
         .crt_bundle_attach = esp_crt_bundle_attach,

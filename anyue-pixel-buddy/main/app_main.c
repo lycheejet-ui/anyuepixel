@@ -14,6 +14,7 @@
 #include "board_pmu.h"
 #include "board_rtc.h"
 #include "calendar_service.h"
+#include "api_config.h"
 #include "chat_config.h"
 #include "chat_console.h"
 #include "chat_service.h"
@@ -51,6 +52,10 @@ void app_main(void)
 
     app_settings_t settings;
     settings_store_get(&settings);
+    ESP_ERROR_CHECK(api_config_init());
+    api_cfg_t chat_cfg;
+    api_config_get(API_SVC_CHAT, &chat_cfg);
+    chat_set_model(chat_cfg.model);
     /* DeepSeek TTS 实测不支持粤语发音（粤语字按国语读），暂时固定国语 */
     chat_set_language(CHAT_LANG_MANDARIN);
 

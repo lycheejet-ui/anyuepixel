@@ -24,12 +24,22 @@
 #include "freertos/task.h"
 #include "nvs.h"
 #include "settings_store.h"
+#include "api_config.h"
 #include "showapi_config.h"
 #include "showapi_http.h"
 #include "time_sync.h"
 #include "wifi_manager.h"
 
 static const char *TAG = "weather_svc";
+
+static const char *api_cfg_weather_key(void)
+{
+    static char key[API_CFG_KEY_MAX];
+    api_cfg_t cfg;
+    api_config_get(API_SVC_WEATHER, &cfg);
+    snprintf(key, sizeof(key), "%s", cfg.key);
+    return key;
+}
 
 #define WEATHER_TASK_STACK          8192U
 #define WEATHER_TASK_PRIO           4U
@@ -168,7 +178,7 @@ static void execute_weather_fetch(weather_trigger_kind_t trig, const char *slot_
     (void)get_valid_utc(&now_utc);
     int64_t now_mono = esp_timer_get_time();
 
-    if (!showapi_app_key_is_valid(SHOWAPI_APP_KEY)) {
+    if (!showapi_app_key_is_valid(api_cfg_weather_key())) {
         lock();
         weather_snapshot_apply_fetch(&s_snap, NULL, WEATHER_FETCH_UNCONFIGURED, 0, NULL, now_utc, now_mono);
         unlock();
@@ -218,7 +228,7 @@ static void execute_weather_fetch(weather_trigger_kind_t trig, const char *slot_
 
     showapi_http_result_t http_res = {0};
     size_t json_len = 0U;
-    esp_err_t err = showapi_http_fetch_current(SHOWAPI_APP_KEY,
+    esp_err_t err = showapi_http_fetch_current(api_cfg_weather_key(),
                                                city->lon,
                                                city->lat,
                                                json_buf,
@@ -283,7 +293,7 @@ static void weather_worker(void *arg)
 
     for (;;) {
         BaseType_t got = xQueueReceive(s_queue, &cmd, pdMS_TO_TICKS(WEATHER_LOOP_POLL_MS));
-        bool configured = showapi_app_key_is_valid(SHOWAPI_APP_KEY);
+        bool configured = showapi_app_key_is_valid(api_cfg_weather_key());
         bool wifi_ok = is_wifi_connected_now();
         int64_t now_utc = 0;
         bool time_ok = get_valid_utc(&now_utc);
@@ -348,7 +358,7 @@ esp_err_t weather_service_init(void)
     uint32_t stagger_sec = weather_compute_stagger_sec(mac);
     memset(mac, 0, sizeof(mac));
 
-    bool configured = showapi_app_key_is_valid(SHOWAPI_APP_KEY);
+    bool configured = showapi_app_key_is_valid(api_cfg_weather_key());
     weather_snapshot_init(&s_snap, city->id, configured);
 
     showapi_weather_data_t restored = {0};

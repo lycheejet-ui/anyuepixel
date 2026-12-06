@@ -24,6 +24,7 @@
 #if defined(__has_include)
 #if __has_include("deepseek_secrets.h")
 #include "deepseek_secrets.h"
+#include "api_config.h"
 #endif
 #endif
 
@@ -39,11 +40,13 @@ static const char *TAG = "deepseek_asr";
 
 static bool key_is_configured(void)
 {
-    const char *key = DEEPSEEK_API_KEY;
+    api_cfg_t cfg;
+    api_config_get(API_SVC_ASR, &cfg);
+    const char *key = cfg.key;
     if (key == NULL) {
         return false;
     }
-    size_t len = strnlen(key, 512U);
+    size_t len = strnlen(key, API_CFG_KEY_MAX);
     if (len < 8U || len >= 512U) {
         return false;
     }
@@ -107,8 +110,10 @@ esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
     }
     size_t total = head_len + wav_len + tail_len;
 
+    api_cfg_t acfg;
+    api_config_get(API_SVC_ASR, &acfg);
     char auth[ASR_AUTH_MAX];
-    int n = snprintf(auth, sizeof(auth), "Bearer %s", DEEPSEEK_API_KEY);
+    int n = snprintf(auth, sizeof(auth), "Bearer %s", acfg.key);
     if (n <= 0 || (size_t)n >= sizeof(auth)) {
         memset(auth, 0, sizeof(auth));
         return ESP_ERR_INVALID_ARG;
@@ -119,7 +124,7 @@ esp_err_t deepseek_asr_transcribe(const uint8_t *wav, size_t wav_len,
              "multipart/form-data; boundary=%s", ASR_BOUNDARY);
 
     esp_http_client_config_t cfg = {
-        .url = ASR_URL,
+        .url = acfg.endpoint,
         .method = HTTP_METHOD_POST,
         .timeout_ms = ASR_TIMEOUT_MS,
         .crt_bundle_attach = esp_crt_bundle_attach,

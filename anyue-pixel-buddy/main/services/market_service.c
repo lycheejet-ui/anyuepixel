@@ -3,6 +3,7 @@
  */
 
 #include "market_service.h"
+#include "api_config.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,15 @@
 #include "wifi_manager.h"
 
 static const char *TAG = "market_svc";
+
+static const char *api_cfg_stock_token(void)
+{
+    static char token[API_CFG_KEY_MAX];
+    api_cfg_t cfg;
+    api_config_get(API_SVC_STOCK, &cfg);
+    snprintf(token, sizeof(token), "%s", cfg.key);
+    return token;
+}
 
 #define MARKET_TASK_STACK       8192U
 #define MARKET_TASK_PRIO        4U
@@ -166,7 +176,7 @@ static void perform_tick_fetch(void)
 
     databull_http_result_t res = {0};
     size_t body_len = 0U;
-    esp_err_t err = databull_http_fetch_tick(DATABULL_API_TOKEN,
+    esp_err_t err = databull_http_fetch_tick(api_cfg_stock_token(),
                                              DATABULL_DEFAULT_SYMBOL,
                                              DATABULL_DEFAULT_TICK_TYPE,
                                              body, buf_cap, &body_len, &res);
@@ -263,7 +273,7 @@ esp_err_t market_service_init(void)
         return ESP_ERR_NO_MEM;
     }
 
-    bool configured = databull_token_is_valid(DATABULL_API_TOKEN);
+    bool configured = databull_token_is_valid(api_cfg_stock_token());
     bool wifi_ok = query_wifi_connected();
     market_snapshot_init(&s_snap, configured, wifi_ok);
     market_scheduler_init(&s_sched, configured);
@@ -302,7 +312,7 @@ void market_service_get_snapshot(market_snapshot_t *out)
         return;
     }
     if (!s_ready) {
-        market_snapshot_init(out, databull_token_is_valid(DATABULL_API_TOKEN), false);
+        market_snapshot_init(out, databull_token_is_valid(api_cfg_stock_token()), false);
         return;
     }
 

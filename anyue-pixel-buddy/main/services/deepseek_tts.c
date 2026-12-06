@@ -24,6 +24,7 @@
 #if defined(__has_include)
 #if __has_include("deepseek_secrets.h")
 #include "deepseek_secrets.h"
+#include "api_config.h"
 #endif
 #endif
 
@@ -46,11 +47,13 @@ typedef struct {
 
 static bool key_is_configured(void)
 {
-    const char *key = DEEPSEEK_API_KEY;
+    api_cfg_t cfg;
+    api_config_get(API_SVC_TTS, &cfg);
+    const char *key = cfg.key;
     if (key == NULL) {
         return false;
     }
-    size_t len = strnlen(key, 512U);
+    size_t len = strnlen(key, API_CFG_KEY_MAX);
     if (len < 8U || len >= 512U) {
         return false;
     }
@@ -131,8 +134,10 @@ esp_err_t deepseek_tts_synthesize(const char *text, const char *voice_id,
         return ESP_ERR_NO_MEM;
     }
 
+    api_cfg_t tcfg;
+    api_config_get(API_SVC_TTS, &tcfg);
     char auth[TTS_AUTH_MAX];
-    int n = snprintf(auth, sizeof(auth), "Bearer %s", DEEPSEEK_API_KEY);
+    int n = snprintf(auth, sizeof(auth), "Bearer %s", tcfg.key);
     if (n <= 0 || (size_t)n >= sizeof(auth)) {
         memset(auth, 0, sizeof(auth));
         free(json);
@@ -143,7 +148,7 @@ esp_err_t deepseek_tts_synthesize(const char *text, const char *voice_id,
 
     tts_rx_ctx_t ctx = {0};
     esp_http_client_config_t cfg = {
-        .url = TTS_URL,
+        .url = tcfg.endpoint,
         .method = HTTP_METHOD_POST,
         .timeout_ms = TTS_TIMEOUT_MS,
         .crt_bundle_attach = esp_crt_bundle_attach,
@@ -320,8 +325,10 @@ esp_err_t deepseek_tts_stream(const char *text, const char *voice_id,
         return ESP_ERR_INVALID_SIZE;
     }
 
+    api_cfg_t tcfg;
+    api_config_get(API_SVC_TTS, &tcfg);
     char auth[TTS_AUTH_MAX];
-    int n = snprintf(auth, sizeof(auth), "Bearer %s", DEEPSEEK_API_KEY);
+    int n = snprintf(auth, sizeof(auth), "Bearer %s", tcfg.key);
     if (n <= 0 || (size_t)n >= sizeof(auth)) {
         memset(auth, 0, sizeof(auth));
         free(json);
@@ -330,7 +337,7 @@ esp_err_t deepseek_tts_stream(const char *text, const char *voice_id,
 
     tts_rx_ctx_t ctx = {0};
     esp_http_client_config_t cfg = {
-        .url = TTS_URL,
+        .url = tcfg.endpoint,
         .method = HTTP_METHOD_POST,
         .timeout_ms = TTS_TIMEOUT_MS,
         .crt_bundle_attach = esp_crt_bundle_attach,

@@ -7,6 +7,8 @@ idf_component_register(
         "board/board_keys.c"
         "board/board_pmu.cpp"
         "board/board_rtc.c"
+        "services/api_config.c"
+        "services/api_portal.c"
         "services/api_client.c"
         "services/asr_protocol.c"
         "services/assistant_ui_adapter.c"

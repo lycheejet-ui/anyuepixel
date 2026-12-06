@@ -10,6 +10,7 @@
 #include "chat_service.h"
 #include "deepseek_asr.h"
 #include "deepseek_tts.h"
+#include "api_config.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"

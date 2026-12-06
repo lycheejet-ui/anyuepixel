@@ -24,6 +24,7 @@
 #if defined(__has_include)
 #if __has_include("deepseek_secrets.h")
 #include "deepseek_secrets.h"
+#include "api_config.h"
 #endif
 #endif
 
@@ -63,11 +64,13 @@ static bool ascii_ieq(const char *a, const char *b)
 
 bool deepseek_client_is_configured(void)
 {
-    const char *key = DEEPSEEK_API_KEY;
+    api_cfg_t cfg;
+    api_config_get(API_SVC_CHAT, &cfg);
+    const char *key = cfg.key;
     if (key == NULL) {
         return false;
     }
-    size_t len = strnlen(key, 512U);
+    size_t len = strnlen(key, API_CFG_KEY_MAX);
     if (len < 8U || len >= 512U) {
         return false;
     }
@@ -183,7 +186,9 @@ esp_err_t deepseek_client_post_chat(const char *request_json,
     }
 
     char auth_hdr[DEEPSEEK_AUTH_HDR_MAX];
-    int n = snprintf(auth_hdr, sizeof(auth_hdr), "Bearer %s", DEEPSEEK_API_KEY);
+    api_cfg_t ccfg;
+    api_config_get(API_SVC_CHAT, &ccfg);
+    int n = snprintf(auth_hdr, sizeof(auth_hdr), "Bearer %s", ccfg.key);
     if (n <= 0 || (size_t)n >= sizeof(auth_hdr)) {
         memset(auth_hdr, 0, sizeof(auth_hdr));
         return ESP_ERR_INVALID_ARG;

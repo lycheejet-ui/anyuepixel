@@ -1,4 +1,5 @@
 #include "chat_protocol.h"
+#include "chat_config.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -227,7 +228,7 @@ bool chat_build_request_json(const chat_history_t *hist,
     char *printed = NULL;
 
     do {
-        if (cJSON_AddStringToObject(root, "model", CHAT_MODEL) == NULL) {
+        if (cJSON_AddStringToObject(root, "model", chat_get_model()) == NULL) {
             break;
         }
 
@@ -337,7 +338,7 @@ bool chat_build_stream_request_json(const chat_history_t *hist, const char *user
         if (root == NULL) {
             break;
         }
-        if (cJSON_AddStringToObject(root, "model", CHAT_MODEL) == NULL ||
+        if (cJSON_AddStringToObject(root, "model", chat_get_model()) == NULL ||
             cJSON_AddBoolToObject(root, "stream", true) == NULL ||
             cJSON_AddNumberToObject(root, "max_tokens", (double)max_tokens) == NULL) {
             break;

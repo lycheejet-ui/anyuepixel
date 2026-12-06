@@ -9,6 +9,7 @@
  */
 
 #include "ui_settings.h"
+#include "api_portal.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -444,6 +445,55 @@ static void on_clock_format_clicked(lv_event_t *e)
     if (s_clock_val_lbl != NULL) {
         lv_label_set_text(s_clock_val_lbl, next ? "24 小时" : "12 小时");
     }
+}
+
+static void on_api_exit_clicked(lv_event_t *e)
+{
+    lv_obj_t *ov = (lv_obj_t *)lv_event_get_user_data(e);
+    api_portal_stop();
+    if (ov != NULL) {
+        lv_obj_delete(ov);
+    }
+}
+
+static void on_api_portal_clicked(lv_event_t *e)
+{
+    (void)e;
+    if (api_portal_start() != ESP_OK) {
+        return;
+    }
+    lv_obj_t *ov = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(ov, 440, 300);
+    lv_obj_center(ov);
+    lv_obj_set_style_bg_color(ov, lv_color_hex(UI_THEME_COLOR_CARD), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(ov, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(ov, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(ov, lv_color_hex(UI_THEME_COLOR_BORDER), LV_PART_MAIN);
+    lv_obj_set_style_radius(ov, 24, LV_PART_MAIN);
+
+    lv_obj_t *title = lv_label_create(ov);
+    lv_label_set_text(title, "API 设置");
+    lv_obj_set_style_text_font(title, ui_theme_font_label(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(title, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 10);
+
+    lv_obj_t *info = lv_label_create(ov);
+    lv_label_set_text_fmt(info, "SSID: %s\nPASS: %s\nURL:  %s",
+                          api_portal_ssid(), api_portal_password(), api_portal_url());
+    lv_obj_set_style_text_font(info, ui_theme_font_body(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(info, lv_color_hex(UI_THEME_COLOR_TEXT_SUB), LV_PART_MAIN);
+    lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
+    lv_obj_align(info, LV_ALIGN_TOP_LEFT, 24, 64);
+
+    lv_obj_t *btn = lv_button_create(ov);
+    lv_obj_set_size(btn, 160, 56);
+    lv_obj_align(btn, LV_ALIGN_BOTTOM_MID, 0, -18);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(UI_THEME_COLOR_BRAND_RED), LV_PART_MAIN);
+    lv_obj_t *bl = lv_label_create(btn);
+    lv_label_set_text(bl, "退出");
+    lv_obj_set_style_text_font(bl, ui_theme_font_label(), LV_PART_MAIN);
+    lv_obj_center(bl);
+    lv_obj_add_event_cb(btn, on_api_exit_clicked, LV_EVENT_CLICKED, ov);
 }
 
 static lv_obj_t *create_main_setting_row(lv_obj_t *parent,
@@ -913,6 +963,8 @@ void ui_settings_init(lv_obj_t *parent)
                             &s_city_val_lbl);
     create_main_setting_row(s_list, "时间制式", "24 小时", UI_THEME_COLOR_ACCENT_CYAN,
                             on_clock_format_clicked, NULL, &s_clock_val_lbl);
+    create_main_setting_row(s_list, "API 设置", "配置", UI_THEME_COLOR_ACCENT_CYAN,
+                            on_api_portal_clicked, NULL, NULL);
     create_main_setting_row(s_list, "系统与诊断", "查看", UI_THEME_COLOR_TEXT_MUTED,
                             on_open_subpage_clicked, (void *)(intptr_t)SUBPAGE_SYSINFO,
                             NULL);

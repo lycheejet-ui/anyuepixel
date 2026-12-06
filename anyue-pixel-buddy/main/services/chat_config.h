@@ -65,6 +65,9 @@ chat_lang_t chat_get_language(void);
 /** 当前语言对应的 system prompt 追加指令 */
 const char *chat_language_directive(void);
 
+void chat_set_model(const char *model);
+const char *chat_get_model(void);
+
 #ifdef __cplusplus
 }
 #endif
