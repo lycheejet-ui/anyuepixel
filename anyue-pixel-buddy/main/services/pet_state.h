@@ -19,7 +19,7 @@ extern "C" {
  * @brief 吉祥物状态快照
  */
 typedef struct {
-    pet_anim_id_t anim;          /*!< 兼容旧版小悦精灵表的动画 ID */
+    pet_anim_id_t anim;          /*!< 兼容旧版精灵表的动画 ID */
     mascot_state_t mascot_state; /*!< 笑虾虾吉祥物情绪动画状态 */
     uint32_t seq;                /*!< 动画序号，变化即表示需要从头播放 */
     mascot_bubble_id_t bubble;   /*!< 当前短句对话气泡 ID */

@@ -85,7 +85,7 @@ static mascot_bubble_id_t s_last_bubble = MASCOT_BUBBLE_COUNT;
 static uint32_t s_last_bubble_seq = UINT32_MAX;
 static int64_t s_last_shake_us;
 
-/* 互动引擎：表情覆盖、双击、倾斜、早晚与天气情绪 */
+/* 互动引擎：表情覆盖、双击、早晚与天气情绪 */
 static xiaoxiaxia_anim_id_t s_override_anim = XIAOXIAXIA_ANIM_IDLE;
 static int64_t s_override_until_us;
 static int64_t s_last_tap_us;
