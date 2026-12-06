@@ -151,7 +151,7 @@ static esp_err_t do_request(esp_http_client_method_t method, const char *path,
         .event_handler = http_event_handler,
         .user_data = &ctx,
         .keep_alive_enable = false,
-        .disable_auto_redirect = false,
+        .disable_auto_redirect = true,
     };
 
     esp_http_client_handle_t client = esp_http_client_init(&http_cfg);
@@ -366,7 +366,7 @@ esp_err_t api_client_post_binary(const char *path, const char *content_type,
         .event_handler = http_event_handler,
         .user_data = &ctx,
         .keep_alive_enable = false,
-        .disable_auto_redirect = false,
+        .disable_auto_redirect = true,
     };
 
     esp_http_client_handle_t client = esp_http_client_init(&http_cfg);
@@ -424,7 +424,7 @@ esp_err_t api_client_download_url(const char *https_url,
         .event_handler = http_event_handler,
         .user_data = &ctx,
         .keep_alive_enable = false,
-        .disable_auto_redirect = false,
+        .disable_auto_redirect = true,
     };
 
     esp_http_client_handle_t client = esp_http_client_init(&http_cfg);

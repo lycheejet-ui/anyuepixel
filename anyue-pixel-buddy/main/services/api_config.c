@@ -58,7 +58,9 @@ const char *api_config_default_model(api_svc_t svc)
 
 static uint32_t cfg_crc(const api_cfg_t *c)
 {
-    api_cfg_t tmp = *c;
+    api_cfg_t tmp;
+    memset(&tmp, 0, sizeof(tmp));
+    memcpy(&tmp, c, sizeof(tmp));
     tmp.crc = 0U;
     return esp_rom_crc32_le(0U, (const uint8_t *)&tmp, sizeof(tmp));
 }

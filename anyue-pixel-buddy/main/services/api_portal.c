@@ -66,13 +66,13 @@ static const char k_html[] =
 "</style></head><body><h1>ANYUE Pixel Buddy API</h1>"
 "<div class='s'>连接测试可能产生少量 API 费用；Key 不会回显。</div><div id='list'></div>"
 "<script>const TOKEN='__TOKEN__';const SVC=['weather','stock','asr','chat','tts'];"
-"const NAME={weather:'天气 Weather',stock:'股票 Stock',asr:'语音识别 ASR',chat:'对话 Chat',tts:'语音合成 TTS'};"
-"async function load(){const r=await fetch('/api/status');const j=await r.json();"
+"const NAME={weather:'天气 Weather',stock:'股票 Stock',asr:'语音识别 ASR',chat:'对话 Chat',tts:'语音合成 TTS'};function esc(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\x22/g,'&quot;').replace(/\x27/g,'&#39;');}"
+"async function load(){const r=await fetch('/api/status',{headers:{'X-Token':TOKEN}});const j=await r.json();"
 "document.getElementById('list').innerHTML=j.map((x,i)=>`<div class='c'><div class='n'>${NAME[x.name]}</div>"
-"<div class='s'>${x.configured?'已配置 '+x.last4:'未配置'} · ${x.endpoint}</div>"
+"<div class='s'>${x.configured?'已配置':'未配置'} · ${esc(x.endpoint)}</div>"
 "<input id='k${i}' placeholder='新 API Key（留空保持不变）'>"
-"<input id='e${i}' value='${x.endpoint}' placeholder='Endpoint'>"
-"<input id='m${i}' value='${x.model}' placeholder='Model（可留空）'>"
+"<input id='e${i}' value='${esc(x.endpoint)}' placeholder='Endpoint'>"
+"<input id='m${i}' value='${esc(x.model)}' placeholder='Model（可留空）'>"
 "<button onclick='save(${i})'>测试并保存</button>"
 "<div class='msg' id='r${i}'></div></div>`).join('');}"
 "async function save(i){const r=document.getElementById('r'+i);r.textContent='测试中…';"
@@ -230,18 +230,21 @@ static bool test_service(api_svc_t svc, const api_cfg_t *cfg, char *err, size_t 
 
 static esp_err_t h_status(httpd_req_t *req)
 {
+    if (!token_ok(req)) {
+        httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "token");
+        return ESP_FAIL;
+    }
     char json[1536];
     size_t used = 0U;
     used += snprintf(json + used, sizeof(json) - used, "[");
     for (int i = 0; i < API_SVC_COUNT; i++) {
         api_cfg_t c;
         api_config_get((api_svc_t)i, &c);
-        const char *last4 = (strlen(c.key) >= 4U) ? c.key + strlen(c.key) - 4U : "";
         used += snprintf(json + used, sizeof(json) - used,
-                         "%s{\"name\":\"%s\",\"configured\":%s,\"last4\":\"%s\","
+                         "%s{\"name\":\"%s\",\"configured\":%s,"
                          "\"endpoint\":\"%s\",\"model\":\"%s\"}",
                          i ? "," : "", api_config_service_name((api_svc_t)i),
-                         c.key[0] ? "true" : "false", last4, c.endpoint, c.model);
+                         c.key[0] ? "true" : "false", c.endpoint, c.model);
         if (used >= sizeof(json) - 8U) break;
     }
     snprintf(json + used, sizeof(json) - used, "]");
@@ -255,11 +258,15 @@ static void url_decode(char *s)
     for (char *p = s; *p; p++) {
         if (*p == '%' && p[1] && p[2]) {
             char h[3] = {p[1], p[2], 0};
-            *o++ = (char)strtol(h, NULL, 16);
+            char *end = NULL;
+            long v = strtol(h, &end, 16);
+            if (end == h + 2 && v >= 0x20 && v != 0x7F) {
+                *o++ = (char)v;
+            }
             p += 2;
         } else if (*p == '+') {
             *o++ = ' ';
-        } else {
+        } else if ((unsigned char)*p >= 0x20 && (unsigned char)*p != 0x7F) {
             *o++ = *p;
         }
     }
@@ -304,12 +311,20 @@ static esp_err_t h_save(httpd_req_t *req)
         return ESP_FAIL;
     }
     char body[1024];
-    int n = httpd_req_recv(req, body, sizeof(body) - 1);
-    if (n <= 0) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "body");
+    if (req->content_len >= sizeof(body)) {
+        httpd_resp_send_err(req, HTTPD_413_CONTENT_TOO_LARGE, "body");
         return ESP_FAIL;
     }
-    body[n] = '\0';
+    size_t received = 0U;
+    while (received < req->content_len) {
+        int n = httpd_req_recv(req, body + received, req->content_len - received);
+        if (n <= 0) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "body");
+            return ESP_FAIL;
+        }
+        received += (size_t)n;
+    }
+    body[received] = '\0';
 
     api_cfg_t cfg;
     api_config_get((api_svc_t)svc, &cfg);
@@ -386,6 +401,10 @@ static void portal_stop_task(void *arg)
 
 static esp_err_t h_exit(httpd_req_t *req)
 {
+    if (!token_ok(req)) {
+        httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "token");
+        return ESP_FAIL;
+    }
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, "{\"ok\":true}");
     xTaskCreate(portal_stop_task, "api_stop", 3072, NULL, 4, NULL);

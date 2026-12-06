@@ -188,6 +188,8 @@ static pcm_ring_t s_ring;
 static SemaphoreHandle_t s_play_done;
 static char s_play_summary[CHAT_MAX_SUMMARY_BYTES];
 static volatile bool s_playback_started;
+static volatile bool s_tts_task_alive;
+static volatile bool s_play_task_alive;
 static int64_t s_session_start_us;
 static bool s_first_delta_logged;
 
@@ -246,6 +248,7 @@ static void playback_task(void *arg)
     }
     board_audio_play_stream_end();
     trace_add(VP_TR_PLAY_DONE, started ? 0 : -1);
+    s_play_task_alive = false;
     xSemaphoreGive(s_play_done);
     vTaskDelete(NULL);
 }
@@ -284,7 +287,7 @@ static void tts_finish(void)
         return;
     }
     char *sentinel = NULL;
-    (void)xQueueSend(s_tts_q, &sentinel, pdMS_TO_TICKS(1000));
+    (void)xQueueSend(s_tts_q, &sentinel, pdMS_TO_TICKS(10000));
 }
 
 static void tts_release_ipc(void)
@@ -449,14 +452,16 @@ static void tts_worker_task(void *arg)
             break;
         }
     }
+    s_tts_task_alive = false;
     vTaskDelete(NULL);
 }
 
 static void chat_delta_cb(const char *text, size_t len, void *ctx)
 {
-    (void)text;
-    (void)len;
     (void)ctx;
+    if (s_ui_gen != s_gen) {
+        return;
+    }
     chat_snapshot_t cs;
     chat_service_get_snapshot(&cs);
     if (cs.screen_summary[0] != '\0') {
@@ -489,6 +494,16 @@ static void run_session(uint32_t gen)
     s_cancel = false;
     s_play_stop = false;
 
+    /* 上一轮任务若未退出，必须先等它释放 s_ring，绝不能 memset 活指针 */
+    for (int i = 0; (s_tts_task_alive || s_play_task_alive) && i < 600; i++) {
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    if (s_tts_task_alive || s_play_task_alive) {
+        ESP_LOGE(TAG, "上一轮 TTS/播放任务仍未退出，拒绝新会话");
+        enter_error(VOICE_ERR_NETWORK);
+        return;
+    }
+
     if (!board_audio_is_ready()) {
         enter_error(VOICE_ERR_MIC_UNAVAILABLE);
         return;
@@ -505,6 +520,7 @@ static void run_session(uint32_t gen)
     s_live_rms = 0U;
     trace_add(VP_TR_REC_START, (int32_t)max_samples);
 
+    s_rec_stop = false;
     set_state(VOICE_STATE_LISTENING, VOICE_ERR_NONE, "我在听", "松开结束");
 
     int16_t *pcm_dst = (int16_t *)(void *)(wav + VOICE_WAV_HEADER_BYTES);
@@ -586,17 +602,36 @@ static void run_session(uint32_t gen)
     s_tts_done = xSemaphoreCreateBinary();
     s_play_done = xSemaphoreCreateBinary();
     if (s_tts_q == NULL || s_tts_done == NULL || s_play_done == NULL) {
+        tts_release_ipc();
         enter_error(VOICE_ERR_TTS_UNAVAILABLE);
         return;
     }
     if (pcm_ring_init(&s_ring, 192U * 1024U) != ESP_OK) {
+        tts_release_ipc();
         enter_error(VOICE_ERR_TTS_UNAVAILABLE);
         return;
     }
     pcm_ring_reset(&s_ring);
 
-    if (xTaskCreate(playback_task, "tts_play", 6144, NULL, 6, NULL) != pdPASS ||
-        xTaskCreate(tts_worker_task, "tts_prod", 12288, NULL, 5, NULL) != pdPASS) {
+    s_play_task_alive = true;
+    if (xTaskCreate(playback_task, "tts_play", 6144, NULL, 6, NULL) != pdPASS) {
+        s_play_task_alive = false;
+        pcm_ring_deinit(&s_ring);
+        tts_release_ipc();
+        enter_error(VOICE_ERR_TTS_UNAVAILABLE);
+        return;
+    }
+    s_tts_task_alive = true;
+    if (xTaskCreate(tts_worker_task, "tts_prod", 12288, NULL, 5, NULL) != pdPASS) {
+        s_tts_task_alive = false;
+        s_cancel = true;
+        s_play_stop = true;
+        pcm_ring_set_eof(&s_ring, true);
+        bool pd = (xSemaphoreTake(s_play_done, pdMS_TO_TICKS(5000)) == pdTRUE);
+        if (pd) {
+            pcm_ring_deinit(&s_ring);
+            tts_release_ipc();
+        }
         enter_error(VOICE_ERR_TTS_UNAVAILABLE);
         return;
     }
@@ -716,7 +751,6 @@ void voice_pipeline_start_listening(void)
     s_gen++;
     uint32_t gen = s_gen;
     s_play_stop = true;
-    s_rec_stop = false;
     s_cancel = true;
 
     vp_msg_t msg = { .type = VP_CMD_START, .gen = gen };

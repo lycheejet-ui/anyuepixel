@@ -1,4 +1,6 @@
 #include "settings_store.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include <stdio.h>
 #include <string.h>
 #include "nvs.h"
@@ -31,6 +33,7 @@ static app_settings_t s_cached = {
     .market_instrument = SETTINGS_DEFAULT_INSTRUMENT,
 };
 static bool s_initialized = false;
+static SemaphoreHandle_t s_lock;
 
 static uint8_t sanitize_brightness(uint8_t val)
 {
@@ -137,6 +140,7 @@ esp_err_t settings_store_init(void)
         ESP_LOGW(TAG, "打开 NVS 失败，使用默认设置: %s", esp_err_to_name(ret));
     }
 
+    s_lock = xSemaphoreCreateMutex();
     s_initialized = true;
     ESP_LOGI(TAG, "设置加载完成: 亮度=%u%%, 音量=%u%%, 静音=%d, 超时=%us, 城市=%s",
              (unsigned)s_cached.brightness, (unsigned)s_cached.volume,
@@ -158,7 +162,9 @@ esp_err_t settings_store_save_brightness(uint8_t brightness)
     if (s_cached.brightness == clean) {
         return ESP_OK;
     }
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
     s_cached.brightness = clean;
+    if (s_lock) xSemaphoreGive(s_lock);
 
     nvs_handle_t handle;
     esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
@@ -179,7 +185,9 @@ esp_err_t settings_store_save_volume(uint8_t volume)
     if (s_cached.volume == clean) {
         return ESP_OK;
     }
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
     s_cached.volume = clean;
+    if (s_lock) xSemaphoreGive(s_lock);
 
     nvs_handle_t handle;
     esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
@@ -199,7 +207,9 @@ esp_err_t settings_store_save_muted(bool muted)
     if (s_cached.muted == muted) {
         return ESP_OK;
     }
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
     s_cached.muted = muted;
+    if (s_lock) xSemaphoreGive(s_lock);
 
     nvs_handle_t handle;
     esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
@@ -227,7 +237,9 @@ esp_err_t settings_store_save_voice_lang(uint8_t lang)
     if (s_cached.voice_lang == lang) {
         return ESP_OK;
     }
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
     s_cached.voice_lang = lang;
+    if (s_lock) xSemaphoreGive(s_lock);
 
     nvs_handle_t handle;
     esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
@@ -247,7 +259,9 @@ esp_err_t settings_store_save_clock_24h(bool clock_24h)
     if (s_cached.clock_24h == clock_24h) {
         return ESP_OK;
     }
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
     s_cached.clock_24h = clock_24h;
+    if (s_lock) xSemaphoreGive(s_lock);
     nvs_handle_t handle;
     esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);
     if (ret != ESP_OK) {
@@ -268,7 +282,9 @@ esp_err_t settings_store_save_timeout_sec(uint16_t timeout_sec)
     if (s_cached.screen_timeout_sec == timeout_sec) {
         return ESP_OK;
     }
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
     s_cached.screen_timeout_sec = timeout_sec;
+    if (s_lock) xSemaphoreGive(s_lock);
 
     nvs_handle_t handle;
     esp_err_t ret = nvs_open(SETTINGS_NVS_NAMESPACE, NVS_READWRITE, &handle);

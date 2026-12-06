@@ -36,6 +36,7 @@ typedef struct {
     size_t len;
     bool done;
     bool overflow;
+    volatile bool *stop;
 } stream_ctx_t;
 
 static bool key_ok(void)
@@ -50,6 +51,9 @@ static bool key_ok(void)
 static void handle_event(const char *data, size_t len, void *ctx)
 {
     stream_ctx_t *s = (stream_ctx_t *)ctx;
+    if (s->stop != NULL && *s->stop) {
+        return;
+    }
     if (len >= 6U && strncmp(data, "[DONE]", 6U) == 0) {
         s->done = true;
         return;
@@ -166,6 +170,7 @@ esp_err_t deepseek_chat_stream(const char *json_body, size_t body_len,
         .ctx = ctx,
         .full = full,
         .cap = full_cap,
+        .stop = stop,
     };
     sse_parser_t parser;
     sse_parser_init(&parser, handle_event, &sctx);

@@ -475,9 +475,11 @@ esp_err_t chat_service_send_streaming(const char *text, const chat_stream_cb_t *
     int sysn = snprintf(sysbuf, sizeof(sysbuf), "%s\n\n%s",
                         k_chat_voice_stream_prompt, chat_language_directive());
     size_t req_len = 0U;
+    lock();
     bool built = sysn > 0 && (size_t)sysn < sizeof(sysbuf) &&
                  chat_build_stream_request_json(&s_hist, text, sysbuf, 512U,
                                                 request, CHAT_MAX_REQUEST_BYTES, &req_len);
+    unlock();
     if (!built) {
         free(request);
         lock();

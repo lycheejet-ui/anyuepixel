@@ -137,8 +137,10 @@ static esp_err_t perform_once(const char *body, size_t body_len,
                               const char *auth_hdr,
                               int *out_status)
 {
+    api_cfg_t ccfg;
+    api_config_get(API_SVC_CHAT, &ccfg);
     esp_http_client_config_t cfg = {
-        .url = CHAT_ENDPOINT,
+        .url = ccfg.endpoint,
         .method = HTTP_METHOD_POST,
         .timeout_ms = CHAT_RESPONSE_TIMEOUT_MS,
         .crt_bundle_attach = esp_crt_bundle_attach,
