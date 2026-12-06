@@ -1,3 +1,5 @@
+> **历史归档文档**：文中角色名称、功能与实现可能已过时。当前产品与代码以根目录 `README.md` 为准；角色统一为**笑虾虾**。
+
 # ESP32-S3-Touch-AMOLED-2.16 官方仓库源代码资产审计报告
 
 > **审计对象**：本地参考仓库 `ESP32-S3-Touch-AMOLED-2.16/`（Git 提交 `e8e5d13`）及已解析托管组件 `anyue-pixel-buddy/managed_components/`  

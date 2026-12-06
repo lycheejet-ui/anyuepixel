@@ -1,3 +1,5 @@
+> **历史归档文档**：文中角色名称、功能与实现可能已过时。当前产品与代码以根目录 `README.md` 为准；角色统一为**笑虾虾**。
+
 # 交接说明（HANDOFF）
 
 > 给接手的开发者 / AI：先读本文件，再读 `AGENTS.md`、`PRODUCT_SPEC.md`、`REFACTOR_BASELINE.md` 与 `FIRMWARE_REFACTOR_MIGRATION.md`。

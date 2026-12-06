@@ -1,3 +1,5 @@
+> **历史归档文档**：文中角色名称、功能与实现可能已过时。当前产品与代码以根目录 `README.md` 为准；角色统一为**笑虾虾**。
+
 # ANYUE Pixel Buddy — 固件重构基线核查报告（REFACTOR_BASELINE）
 
 > **基线分支**：`refactor/xiaoxiaxia-product-v1`（基于 `feat/brand-anim-v2` @ `572e975`）  

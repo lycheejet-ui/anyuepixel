@@ -1,3 +1,5 @@
+> **历史归档文档**：文中角色名称、功能与实现可能已过时。当前产品与代码以根目录 `README.md` 为准；角色统一为**笑虾虾**。
+
 # ANYUE Pixel Buddy — 固件重构主迁移方案（FIRMWARE_REFACTOR_MIGRATION）
 
 > **项目代号**：ANYUE Pixel Buddy — Xiaoxiaxia Edition  
