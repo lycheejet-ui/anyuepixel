@@ -36,6 +36,9 @@ void market_service_set_active_polling(bool active);
  */
 void market_service_on_wifi_connected(void);
 
+/** 配置变更后立即刷新当前股票代码 */
+void market_service_request_refresh(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -23,6 +23,7 @@
 #include "nvs_flash.h"
 #include "time_sync.h"
 #include "wifi_manager.h"
+#include "settings_store.h"
 
 static const char *TAG = "market_svc";
 
@@ -46,6 +47,7 @@ typedef enum {
     CMD_ENTER = 0,
     CMD_LEAVE,
     CMD_WIFI_CONNECTED,
+    CMD_REFRESH,
 } market_cmd_t;
 
 static SemaphoreHandle_t s_lock;
@@ -138,6 +140,40 @@ static void save_cache_to_nvs(const market_quote_t *quote)
     }
 }
 
+
+static void resolve_instrument(char *symbol, size_t sym_cap,
+                               char *tick_type, size_t type_cap,
+                               char *display, size_t disp_cap)
+{
+    app_settings_t cfg;
+    settings_store_get(&cfg);
+    const char *instr = cfg.market_instrument;
+    const char *colon = strchr(instr, ':');
+    const char *sym = (colon != NULL) ? colon + 1 : instr;
+    if (sym[0] == '\0') {
+        sym = DATABULL_DEFAULT_SYMBOL;
+    }
+    snprintf(symbol, sym_cap, "%s", sym);
+
+    const char *name = NULL;
+    const char *type = "stock";
+    if (strcmp(instr, "SSE:000001") == 0) {
+        name = "上证指数"; type = "index";
+    } else if (strcmp(instr, "SZSE:399001") == 0) {
+        name = "深证成指"; type = "index";
+    } else if (strcmp(instr, "SZSE:399006") == 0) {
+        name = "创业板指"; type = "index";
+    } else if (strcmp(instr, "SSE:000300") == 0) {
+        name = "沪深300"; type = "index";
+    }
+    if (name == NULL) {
+        snprintf(display, disp_cap, "A股 %s", sym);
+    } else {
+        snprintf(display, disp_cap, "%s", name);
+    }
+    snprintf(tick_type, type_cap, "%s", type);
+}
+
 static void perform_tick_fetch(void)
 {
     lock();
@@ -174,11 +210,16 @@ static void perform_tick_fetch(void)
         return;
     }
 
+    char symbol[16];
+    char tick_type[16];
+    char display_name[40];
+    resolve_instrument(symbol, sizeof(symbol), tick_type, sizeof(tick_type),
+                       display_name, sizeof(display_name));
+
     databull_http_result_t res = {0};
     size_t body_len = 0U;
     esp_err_t err = databull_http_fetch_tick(api_cfg_stock_token(),
-                                             DATABULL_DEFAULT_SYMBOL,
-                                             DATABULL_DEFAULT_TICK_TYPE,
+                                             symbol, tick_type,
                                              body, buf_cap, &body_len, &res);
 
     int64_t now_utc = current_unix_now();
@@ -188,11 +229,8 @@ static void perform_tick_fetch(void)
     market_quote_t parsed = {0};
     if (err == ESP_OK && res.http_status == 200 && !res.truncated && !res.gzip_error) {
         parse_res = market_parse_databull_tick_json(body, body_len,
-                                                    DATABULL_DEFAULT_SYMBOL,
-                                                    DATABULL_DEFAULT_TICK_TYPE,
-                                                    DATABULL_DEFAULT_DISPLAY_NAME,
-                                                    now_utc,
-                                                    &parsed);
+                                                    symbol, tick_type, display_name,
+                                                    now_utc, &parsed);
     }
 
     free(body);
@@ -248,6 +286,8 @@ static void market_task(void *arg)
                 market_scheduler_on_leave(&s_sched);
             } else if (cmd == CMD_WIFI_CONNECTED && wifi_ok) {
                 should_fetch = market_scheduler_on_wifi_connected(&s_sched, now_utc, now_mono);
+            } else if (cmd == CMD_REFRESH) {
+                should_fetch = wifi_ok;
             }
         } else {
             should_fetch = market_scheduler_on_tick(&s_sched, wifi_ok, now_utc, now_mono);
@@ -332,6 +372,15 @@ void market_service_set_active_polling(bool active)
         return;
     }
     market_cmd_t cmd = active ? CMD_ENTER : CMD_LEAVE;
+    (void)xQueueSend(s_queue, &cmd, 0);
+}
+
+void market_service_request_refresh(void)
+{
+    if (!s_ready || s_queue == NULL) {
+        return;
+    }
+    market_cmd_t cmd = CMD_REFRESH;
     (void)xQueueSend(s_queue, &cmd, 0);
 }
 

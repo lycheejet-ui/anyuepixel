@@ -10,6 +10,7 @@
 
 #include "ui_settings.h"
 #include "api_portal.h"
+#include "market_service.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -63,6 +64,10 @@ static lv_obj_t *s_batt_val_lbl;
 static lv_obj_t *s_timeout_val_lbl;
 static lv_obj_t *s_city_val_lbl;
 static lv_obj_t *s_clock_val_lbl;
+static lv_obj_t *s_stock_val_lbl;
+static lv_obj_t *s_stock_overlay;
+static lv_obj_t *s_stock_disp;
+static char s_stock_input[8];
 
 /* 6 个全屏子页容器 */
 static lv_obj_t *s_subpages[7];
@@ -494,6 +499,131 @@ static void on_api_portal_clicked(lv_event_t *e)
     lv_obj_set_style_text_font(bl, ui_theme_font_label(), LV_PART_MAIN);
     lv_obj_center(bl);
     lv_obj_add_event_cb(btn, on_api_exit_clicked, LV_EVENT_CLICKED, ov);
+}
+
+
+static void stock_key_cb(lv_event_t *e)
+{
+    int key = (int)(intptr_t)lv_event_get_user_data(e);
+    size_t len = strlen(s_stock_input);
+    if (key >= 0 && key <= 9) {
+        if (len < 6U) {
+            s_stock_input[len] = (char)('0' + key);
+            s_stock_input[len + 1U] = '\0';
+        }
+    } else if (key == 10) {
+        s_stock_input[0] = '\0';
+    } else if (key == 11) {
+        if (strlen(s_stock_input) != 6U) {
+            lv_label_set_text(s_stock_disp, "请输入6位");
+            return;
+        }
+        const char *ex = NULL;
+        char c = s_stock_input[0];
+        if (c == '6') {
+            ex = "SSE";
+        } else if (c == '0' || c == '3') {
+            ex = "SZSE";
+        } else if (c == '8' || c == '4') {
+            ex = "BSE";
+        }
+        if (ex == NULL) {
+            lv_label_set_text(s_stock_disp, "不支持的代码");
+            return;
+        }
+        char instrument[24];
+        snprintf(instrument, sizeof(instrument), "%s:%s", ex, s_stock_input);
+        if (settings_store_save_market_instrument(instrument) != ESP_OK) {
+            lv_label_set_text(s_stock_disp, "保存失败");
+            return;
+        }
+        if (s_stock_val_lbl != NULL) {
+            lv_label_set_text(s_stock_val_lbl, s_stock_input);
+        }
+        market_service_request_refresh();
+        if (s_stock_overlay != NULL) {
+            lv_obj_delete(s_stock_overlay);
+            s_stock_overlay = NULL;
+        }
+        return;
+    }
+    if (s_stock_disp != NULL) {
+        lv_label_set_text(s_stock_disp, s_stock_input[0] ? s_stock_input : "------");
+    }
+}
+
+static void stock_close_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_stock_overlay != NULL) {
+        lv_obj_delete(s_stock_overlay);
+        s_stock_overlay = NULL;
+    }
+}
+
+static void on_stock_code_clicked(lv_event_t *e)
+{
+    (void)e;
+    if (s_stock_overlay != NULL) {
+        return;
+    }
+    app_settings_t cfg;
+    settings_store_get(&cfg);
+    const char *colon = strchr(cfg.market_instrument, ':');
+    const char *code = colon ? colon + 1 : cfg.market_instrument;
+    if (strlen(code) == 6U) {
+        memcpy(s_stock_input, code, 7U);
+    } else {
+        s_stock_input[0] = '\0';
+    }
+
+    s_stock_overlay = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(s_stock_overlay, 440, 430);
+    lv_obj_center(s_stock_overlay);
+    lv_obj_set_style_bg_color(s_stock_overlay, lv_color_hex(UI_THEME_COLOR_CARD), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_stock_overlay, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(s_stock_overlay, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(s_stock_overlay, lv_color_hex(UI_THEME_COLOR_BORDER), LV_PART_MAIN);
+    lv_obj_set_style_radius(s_stock_overlay, 24, LV_PART_MAIN);
+
+    lv_obj_t *title = lv_label_create(s_stock_overlay);
+    lv_label_set_text(title, "股票代码");
+    lv_obj_set_style_text_font(title, ui_theme_font_label(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(title, lv_color_hex(UI_THEME_COLOR_TEXT_PRIMARY), LV_PART_MAIN);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 8);
+
+    lv_obj_t *close_btn = lv_button_create(s_stock_overlay);
+    lv_obj_set_size(close_btn, 48, 40);
+    lv_obj_align(close_btn, LV_ALIGN_TOP_RIGHT, -8, 4);
+    lv_obj_set_style_bg_color(close_btn, lv_color_hex(0x1D2A38), LV_PART_MAIN);
+    lv_obj_add_event_cb(close_btn, stock_close_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *close_lbl = lv_label_create(close_btn);
+    lv_label_set_text(close_lbl, "×");
+    lv_obj_set_style_text_font(close_lbl, ui_theme_font_label(), LV_PART_MAIN);
+    lv_obj_center(close_lbl);
+
+    s_stock_disp = lv_label_create(s_stock_overlay);
+    lv_label_set_text(s_stock_disp, s_stock_input);
+    lv_obj_set_style_text_font(s_stock_disp, ui_theme_font_title(), LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_stock_disp, lv_color_hex(UI_THEME_COLOR_ACCENT_CYAN), LV_PART_MAIN);
+    lv_obj_align(s_stock_disp, LV_ALIGN_TOP_MID, 0, 46);
+
+    static const char *keys[12] = {"1","2","3","4","5","6","7","8","9","清除","0","确定"};
+    for (int i = 0; i < 12; i++) {
+        lv_obj_t *btn = lv_button_create(s_stock_overlay);
+        lv_obj_set_size(btn, 116, 62);
+        int col = i % 3;
+        int row = i / 3;
+        lv_obj_set_pos(btn, 26 + col * 130, 118 + row * 72);
+        lv_obj_set_style_bg_color(btn, lv_color_hex(i == 11 ? UI_THEME_COLOR_BRAND_RED : 0x1D2A38), LV_PART_MAIN);
+        lv_obj_set_style_radius(btn, 14, LV_PART_MAIN);
+        int key = (i == 9) ? 10 : (i == 11) ? 11 : (i == 10) ? 0 : (i + 1);
+        lv_obj_add_event_cb(btn, stock_key_cb, LV_EVENT_CLICKED, (void *)(intptr_t)key);
+        lv_obj_t *lbl = lv_label_create(btn);
+        lv_label_set_text(lbl, keys[i]);
+        lv_obj_set_style_text_font(lbl, ui_theme_font_label(), LV_PART_MAIN);
+        lv_obj_center(lbl);
+    }
 }
 
 static lv_obj_t *create_main_setting_row(lv_obj_t *parent,
@@ -961,6 +1091,8 @@ void ui_settings_init(lv_obj_t *parent)
     create_main_setting_row(s_list, "天气城市", "广州", UI_THEME_COLOR_ACCENT_CYAN,
                             on_open_subpage_clicked, (void *)(intptr_t)SUBPAGE_CITY,
                             &s_city_val_lbl);
+    create_main_setting_row(s_list, "股票代码", "000001", UI_THEME_COLOR_ACCENT_CYAN,
+                            on_stock_code_clicked, NULL, &s_stock_val_lbl);
     create_main_setting_row(s_list, "时间制式", "24 小时", UI_THEME_COLOR_ACCENT_CYAN,
                             on_clock_format_clicked, NULL, &s_clock_val_lbl);
     create_main_setting_row(s_list, "API 设置", "配置", UI_THEME_COLOR_ACCENT_CYAN,
@@ -1106,6 +1238,10 @@ void ui_settings_refresh(const power_snapshot_t *snap)
     }
     if (s_clock_val_lbl != NULL) {
         lv_label_set_text(s_clock_val_lbl, cfg.clock_24h ? "24 小时" : "12 小时");
+    }
+    if (s_stock_val_lbl != NULL) {
+        const char *colon = strchr(cfg.market_instrument, ':');
+        lv_label_set_text(s_stock_val_lbl, colon ? colon + 1 : cfg.market_instrument);
     }
     int city_idx = 0;
     for (int i = 0; i < CITY_OPT_COUNT; i++) {
