@@ -9,6 +9,12 @@
 #include "freertos/semphr.h"
 #include "nvs.h"
 
+#if !CONFIG_ANYUE_PUBLIC_BUILD
+#include "deepseek_secrets.h"
+#include "showapi_secrets.h"
+#include "databull_secrets.h"
+#endif
+
 #ifndef DEEPSEEK_API_KEY
 #define DEEPSEEK_API_KEY ""
 #endif
