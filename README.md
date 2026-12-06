@@ -6,6 +6,34 @@
 
 ---
 
+## 交付入口
+
+**硬件以实际工程为准：ESP32-S3-Touch-AMOLED-2.16（8 MB PSRAM / 16 MB Flash）。任务书中出现的 ESP32-C6 与本工程不兼容。**
+
+### 客户 / 产品
+
+- [用户手册](USER_MANUAL.md)
+- [硬件采购与烧录](FIRMWARE_INSTALLATION.md)
+- [API 配置与维护](API_MAINTENANCE.md)
+- [客户交付包](customer-delivery/)
+
+### 开发
+
+- [项目审计](PROJECT_AUDIT.md)
+- [开发文档](docs/DEVELOPMENT.md)
+- [系统架构](docs/ARCHITECTURE.md)
+- [API 参考](docs/API_REFERENCE.md)
+- [发布流程](docs/RELEASE_PROCESS.md)
+
+### 当前交付状态
+
+- 固件可构建、可运行；
+- **设备端 API 配置功能尚未实现**，换 Key 仍需重编译；
+- 公开固件前必须使用空 Key 构建，避免密钥泄露；
+- 详见 [DELIVERY_REPORT.md](DELIVERY_REPORT.md)。
+
+---
+
 ## 当前进度
 
 | 阶段 | 内容 | 状态 |
