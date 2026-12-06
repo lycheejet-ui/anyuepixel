@@ -8,7 +8,7 @@
 
 ## 交付入口
 
-**硬件以实际工程为准：ESP32-S3-Touch-AMOLED-2.16（8 MB PSRAM / 16 MB Flash）。任务书中出现的 ESP32-C6 与本工程不兼容。**
+**硬件：ESP32-S3-Touch-AMOLED-2.16（8 MB PSRAM / 16 MB Flash）。**
 
 ### 客户 / 产品
 

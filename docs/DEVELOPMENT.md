@@ -2,7 +2,7 @@
 
 ## 1. 硬件
 
-- **ESP32-S3R8**（不是 ESP32-C6）
+- **ESP32-S3R8**（ESP32-S3-Touch-AMOLED-2.16）
 - 8 MB PSRAM，16 MB Flash
 - Waveshare ESP32-S3-Touch-AMOLED-2.16，BSP `waveshare/esp32_s3_touch_amoled_2_16` 2.0.1
 - 480×480 CO5300 AMOLED，电容触摸
